@@ -32,6 +32,7 @@ public static class DevToolsApi
         ["/hover"] = new(true, "move the real mouse over a node (mode=mouse only)", Hover),
         ["/scroll"] = new(true, "real mouse wheel over a node. dy=-3 (negative=down)", Scroll),
         ["/type"] = new(true, "type text into a node (or the focused control). text= (or request body)", TypeText),
+        ["/pointer"] = new(true, "in-process synthetic click (PointerPressed+Released routed events, no OS input, works with the screen locked) at a node's centre, raised on the hit-tested element. button=left|right mods=shift+ctrl. No drag", Pointer),
         ["/key"] = new(true, "press a key. key=Enter mods=ctrl+shift node= (default: focused control)", Key),
         ["/focus"] = new(true, "focus a node", Focus),
         ["/prop"] = new(true, "set an Avalonia property. node=|selector name=IsChecked value=true", SetProp),
@@ -267,6 +268,16 @@ public static class DevToolsApi
         });
         await Settle(r);
         return Json(r, new { ok = true, key = key.ToString(), mods = mods.ToString() });
+    }
+
+    private static async Task<DevResponse> Pointer(DevRequest r)
+    {
+        var button = r.Get("button") ?? "left";
+        if (button is not ("left" or "right")) throw new DevToolsException("button must be left or right");
+        var mods = Input.ParseModifiers(r.Get("mods"));
+        var hit = await OnUi(() => NodeInfo.Describe(Input.SyntheticClick(Selector.Resolve(r), button == "right", mods)));
+        await Settle(r);
+        return Json(r, new { ok = true, button, mods = mods.ToString(), raisedOn = hit });
     }
 
     private static async Task<DevResponse> Focus(DevRequest r)
