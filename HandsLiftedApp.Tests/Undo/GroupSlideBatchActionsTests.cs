@@ -5,6 +5,7 @@ using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
+using HandsLiftedApp.Data;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -224,6 +225,76 @@ public class GroupSlideBatchActionsTests
 
         Assert.IsFalse(p.UndoStack.CanUndo);
         Assert.AreEqual("A,B,C,D", Paths(g));
+    }
+
+    [TestMethod]
+    public void MoveRange_RaisesAtMostOneItemsChangePerMovedSlide_ForDoUndoAndRedo()
+    {
+        // Each Items change rebuilds every thumbnail on groups whose Slides is a fresh collection per read (PDF,
+        // PowerPoint), so a move must touch only the moved slides, never every slot a moved slide passes.
+        var cases = new (int[] From, int Gap)[]
+        {
+            (new[] { 0 }, 50), // first to the end
+            (new[] { 49 }, 0), // last to the front
+            (new[] { 0, 1, 2 }, 50), // a block to the end
+            (new[] { 3, 20, 41 }, 0), // scattered slides to the front
+            (new[] { 5, 6, 30 }, 25), // into the middle
+        };
+
+        foreach (var (from, gap) in cases)
+        {
+            var p = new PlaylistInstance();
+            var g = Group(p, "G", Enumerable.Range(0, 50).Select(i => $"P{i}").ToArray());
+            var original = Paths(g);
+            var expected = string.Join(",",
+                GroupSlideBatch.ComputeOrder(50, from, gap).Select(i => $"P{i}"));
+            var events = 0;
+            g.Items.CollectionChanged += (_, _) => events++;
+            var label = $"move [{string.Join(",", from)}] to gap {gap}";
+
+            Assert.IsTrue(GroupSlideEdits.MoveRange(g, from, gap));
+            Assert.AreEqual(expected, Paths(g), label);
+            Assert.IsTrue(events <= from.Length, $"{label}: do raised {events} Items changes");
+
+            events = 0;
+            p.UndoStack.Undo();
+            Assert.AreEqual(original, Paths(g), $"{label}: undo");
+            Assert.IsTrue(events <= from.Length, $"{label}: undo raised {events} Items changes");
+
+            events = 0;
+            p.UndoStack.Redo();
+            Assert.AreEqual(expected, Paths(g), $"{label}: redo");
+            Assert.IsTrue(events <= from.Length, $"{label}: redo raised {events} Items changes");
+        }
+    }
+
+    [TestMethod]
+    public void ApplyOrder_EveryBlockMoveOfSixSlides_AndItsInverse_IsExact_WithAtMostKMoves()
+    {
+        const int n = 6;
+        for (var mask = 1; mask < 1 << n; mask++)
+        {
+            var from = Enumerable.Range(0, n).Where(i => (mask & (1 << i)) != 0).ToArray();
+            for (var gap = 0; gap <= n; gap++)
+            {
+                var order = GroupSlideBatch.ComputeOrder(n, from, gap);
+                var items = new TrulyObservableCollection<MediaGroupItem.GroupItem>(
+                    Enumerable.Range(0, n).Select(i => (MediaGroupItem.GroupItem)Media($"{i}")).ToList());
+                var original = items.ToList();
+                var events = 0;
+                items.CollectionChanged += (_, _) => events++;
+
+                GroupSlideBatch.ApplyOrder(items, order);
+                CollectionAssert.AreEqual(order.Select(i => original[i]).ToList(), items.ToList(),
+                    $"[{string.Join(",", from)}] gap {gap}");
+                Assert.IsTrue(events <= from.Length);
+
+                events = 0;
+                GroupSlideBatch.ApplyOrder(items, GroupSlideBatch.Invert(order));
+                CollectionAssert.AreEqual(original, items.ToList(), $"inverse of [{string.Join(",", from)}] gap {gap}");
+                Assert.IsTrue(events <= from.Length);
+            }
+        }
     }
 
     // ---------------- interplay ----------------

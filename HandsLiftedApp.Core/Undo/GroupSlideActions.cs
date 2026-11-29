@@ -79,8 +79,9 @@ namespace HandsLiftedApp.Core.Undo
             var sorted = SortedDistinct(group, fromIndices);
             if (sorted.Length == 0) return false;
             gap = Math.Clamp(gap, 0, group.Items.Count);
-            if (GroupSlideBatch.IsIdentity(GroupSlideBatch.ComputeOrder(group.Items.Count, sorted, gap))) return false;
-            Run(group, new MoveGroupSlidesAction(group, sorted, gap, description, regenerate));
+            var action = new MoveGroupSlidesAction(group, sorted, gap, description, regenerate);
+            if (action.IsIdentity) return false;
+            Run(group, action);
             return true;
         }
 

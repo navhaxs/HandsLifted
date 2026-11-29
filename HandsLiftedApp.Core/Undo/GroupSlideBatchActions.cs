@@ -38,35 +38,64 @@ namespace HandsLiftedApp.Core.Undo
             return inverse;
         }
 
-        /// <summary>Reorders <paramref name="items"/> in place so that position i holds what was at order[i].</summary>
-        public static void ApplyOrder(IList<MediaGroupItem.GroupItem> items, int[] order)
+        /// <summary>
+        /// Reorders <paramref name="items"/> in place so that position i holds what was at order[i], with one
+        /// <c>Move</c> per item that is not part of the longest run already in the right relative order. For a
+        /// block move of k slides (and its inverse) that is at most k <c>Move</c>s, so at most k Items change
+        /// notifications - each of which rebuilds every thumbnail on a PDF/PowerPoint group.
+        /// </summary>
+        public static void ApplyOrder(System.Collections.ObjectModel.ObservableCollection<MediaGroupItem.GroupItem> items,
+            int[] order)
         {
             if (order.Length != items.Count)
                 throw new InvalidOperationException($"Group has {items.Count} slides, expected {order.Length}");
 
+            // Items on the longest increasing subsequence of order already sit in the right relative order: they
+            // stay put ("settled"). Every other item is moved once, in target order, to just after the item that
+            // precedes it in the target order - which is always settled by then, so the settled items stay in
+            // target order throughout and are the whole list at the end.
+            var settled = LongestIncreasingSubsequence(order);
             var current = Enumerable.Range(0, order.Length).ToList(); // current[position] = original index
-            for (var i = 0; i < order.Length; i++)
+            for (var t = 0; t < order.Length; t++)
             {
-                var j = current.IndexOf(order[i]);
-                if (j == i) continue;
-                MoveInList(items, j, i);
-                var v = current[j];
-                current.RemoveAt(j);
-                current.Insert(i, v);
+                var value = order[t];
+                if (settled.Contains(value)) continue;
+
+                var from = current.IndexOf(value);
+                var to = t == 0 ? 0 : current.IndexOf(order[t - 1]) + 1; // insertion point before removal
+                if (from < to) to--; // Move's target index is after the item is taken out
+                settled.Add(value);
+                if (from == to) continue;
+
+                items.Move(from, to);
+                current.RemoveAt(from);
+                current.Insert(to, value);
             }
         }
 
-        private static void MoveInList(IList<MediaGroupItem.GroupItem> items, int from, int to)
+        /// <summary>The values of one longest strictly increasing subsequence of <paramref name="order"/>.</summary>
+        private static HashSet<int> LongestIncreasingSubsequence(int[] order)
         {
-            if (items is System.Collections.ObjectModel.ObservableCollection<MediaGroupItem.GroupItem> oc)
+            var tailIndex = new List<int>(); // tailIndex[len-1] = index in order of the smallest tail of a run of len
+            var previous = new int[order.Length];
+            for (var i = 0; i < order.Length; i++)
             {
-                oc.Move(from, to);
-                return;
+                int lo = 0, hi = tailIndex.Count;
+                while (lo < hi)
+                {
+                    var mid = (lo + hi) / 2;
+                    if (order[tailIndex[mid]] < order[i]) lo = mid + 1;
+                    else hi = mid;
+                }
+
+                previous[i] = lo > 0 ? tailIndex[lo - 1] : -1;
+                if (lo == tailIndex.Count) tailIndex.Add(i);
+                else tailIndex[lo] = i;
             }
 
-            var item = items[from];
-            items.RemoveAt(from);
-            items.Insert(to, item);
+            var result = new HashSet<int>();
+            for (var i = tailIndex.Count > 0 ? tailIndex[^1] : -1; i >= 0; i = previous[i]) result.Add(order[i]);
+            return result;
         }
     }
 
@@ -138,21 +167,22 @@ namespace HandsLiftedApp.Core.Undo
     internal sealed class MoveGroupSlidesAction : GroupSlideAction
     {
         private readonly int[] _from; // ascending, distinct
-        private readonly int _gap;
-        private int[] _order = Array.Empty<int>();
+        private readonly int[] _order;
 
         public MoveGroupSlidesAction(MediaGroupItem group, IReadOnlyList<int> sortedFrom, int gap, string description,
             bool regenerate) : base(group, description, regenerate)
         {
             _from = sortedFrom.ToArray();
-            _gap = gap;
+            _order = GroupSlideBatch.ComputeOrder(group.Items.Count, _from, gap);
         }
+
+        /// <summary>True if the move would leave the order unchanged.</summary>
+        public bool IsIdentity => GroupSlideBatch.IsIdentity(_order);
 
         protected override void DoCore(MediaGroupItem group)
         {
             foreach (var i in _from) ItemAt(group, i);
-            _order = GroupSlideBatch.ComputeOrder(group.Items.Count, _from, _gap);
-            GroupSlideBatch.ApplyOrder(group.Items, _order);
+            GroupSlideBatch.ApplyOrder(group.Items, _order); // throws if the group's slide count changed
         }
 
         protected override void UndoCore(MediaGroupItem group) =>
