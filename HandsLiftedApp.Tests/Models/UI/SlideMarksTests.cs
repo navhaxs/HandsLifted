@@ -226,6 +226,13 @@ public class SlideMarksTests
         Assert.IsTrue(marks.Version > versionBefore);
         CollectionAssert.IsSubsetOf(new[] { "Count", "IsMultiple", "DeleteHeader", "DuplicateHeader", "Version" },
             raised);
+
+        // Clear also forgets the anchor: a shift-click now ranges from the active slide, not the old anchor
+        marks.Click(s[1], g, MarkModifier.None);
+        marks.Clear();
+        g.SelectedSlideIndex = 4;
+        marks.Click(s[5], g, MarkModifier.Shift);
+        CollectionAssert.AreEqual(new[] { 4, 5 }, Marked(marks, g));
         return Task.CompletedTask;
     });
 
@@ -282,6 +289,74 @@ public class SlideMarksTests
         var marks = new SlideMarks();
 
         marks.Click(other.Slides[0], g, MarkModifier.Ctrl);
+
+        Assert.AreEqual(0, marks.Count);
+        Assert.IsNull(marks.OwnerGroupId);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task OwnerGroupRemovedFromPlaylist_ClearsMarks_AndReleasesTheGroup() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 4);
+        var s = g.Slides.ToList();
+        var marks = new SlideMarks();
+        marks.Click(s[0], g, MarkModifier.Ctrl);
+        marks.Click(s[1], g, MarkModifier.Ctrl);
+        Assert.AreEqual("Delete 2 slides", marks.DeleteHeader);
+
+        var raised = new List<string?>();
+        marks.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        p.Items.Remove(g);
+
+        CollectionAssert.Contains(raised, "Count"); // eager: bindings hear about it without anyone reading
+        Assert.AreEqual(0, marks.Count);
+        Assert.IsNull(marks.OwnerGroupId);
+        Assert.IsFalse(marks.IsMultiple);
+        Assert.AreEqual("Delete item", marks.DeleteHeader);
+        Assert.AreEqual("Duplicate", marks.DuplicateHeader);
+        Assert.IsFalse(marks.IsMarked(s[0]));
+
+        // no stale subscription: editing the old group's slides now neither throws nor notifies
+        raised.Clear();
+        g.Slides.RemoveAt(0);
+        g.Slides.Add(new CustomSlide());
+        Assert.AreEqual(0, raised.Count);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task UndoOfGroupDelete_DoesNotResurrectMarks() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 4);
+        var marks = new SlideMarks();
+        marks.Click(g.Slides[0], g, MarkModifier.Ctrl);
+        marks.Click(g.Slides[1], g, MarkModifier.Ctrl);
+
+        p.UndoStack.Execute(new RemovePlaylistItemAction(p, g));
+        Assert.AreEqual(0, marks.Count);
+
+        p.UndoStack.Undo();
+        Assert.IsTrue(p.Items.Any(i => i.UUID == g.UUID)); // the group is back (as a fresh instance)
+        Assert.AreEqual(0, marks.Count);
+        Assert.IsNull(marks.OwnerGroupId);
+        foreach (var slide in p.Items.OfType<MediaGroupItemInstance>().SelectMany(m => m.Slides))
+            Assert.IsFalse(marks.IsMarked(slide));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task PlaylistItemsReplaced_OwnerCountsAsGone_OnNextRead() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 3);
+        var marks = new SlideMarks();
+        marks.Click(g.Slides[0], g, MarkModifier.Ctrl);
+
+        p.Items = new PlaylistItemInstanceCollection<Item>(); // a playlist load swaps the whole collection
 
         Assert.AreEqual(0, marks.Count);
         Assert.IsNull(marks.OwnerGroupId);

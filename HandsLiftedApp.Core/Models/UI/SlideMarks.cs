@@ -27,14 +27,18 @@ namespace HandsLiftedApp.Core.Models.UI
         private readonly HashSet<Slide> _markSet = new();
         private MediaGroupItem? _owner;
         private IItemInstance? _ownerInstance;
+        private INotifyCollectionChanged? _ownerPlaylistItems;
         private MediaGroupItem? _anchorGroup;
         private Slide? _anchor;
         private int _version;
 
         public SlideMarks() { }
 
-        public Guid? OwnerGroupId => _owner?.UUID;
-        public int Count => _marks.Count;
+        // Every read first checks that the owning group is still an item of a playlist and drops the marks if not. The
+        // eager path (OnPlaylistItemsChanged) normally gets there first; this covers a playlist whose Items collection
+        // was replaced wholesale (load), which the subscription cannot see.
+        public Guid? OwnerGroupId { get { EnsureAlive(); return _owner?.UUID; } }
+        public int Count { get { EnsureAlive(); return _marks.Count; } }
         public bool IsMultiple => Count > 1;
         public string DeleteHeader => Count > 1 ? $"Delete {Count} slides" : "Delete item";
         public string DuplicateHeader => Count > 1 ? $"Duplicate {Count} slides" : "Duplicate";
@@ -42,10 +46,15 @@ namespace HandsLiftedApp.Core.Models.UI
         /// <summary>Bumped on every change; views listen to PropertyChanged and re-read <see cref="IsMarked"/>.</summary>
         public int Version => _version;
 
-        public bool IsMarked(Slide slide) => _markSet.Contains(slide);
+        public bool IsMarked(Slide slide)
+        {
+            EnsureAlive();
+            return _markSet.Contains(slide);
+        }
 
         public void Click(Slide slide, MediaGroupItem group, MarkModifier modifier)
         {
+            EnsureAlive();
             if (group is not IItemInstance instance) return;
             var index = instance.Slides.IndexOf(slide);
             if (index < 0) return;
@@ -98,6 +107,7 @@ namespace HandsLiftedApp.Core.Models.UI
         /// <summary>The marked slides (in <c>Slides</c> order) if <paramref name="slide"/> is marked in the group, else just it.</summary>
         public IReadOnlyList<Slide> Resolve(Slide slide, MediaGroupItem group)
         {
+            EnsureAlive();
             if (_owner != group || !_markSet.Contains(slide) || group is not IItemInstance instance)
                 return new[] { slide };
             return instance.Slides.Where(_markSet.Contains).ToList();
@@ -122,6 +132,8 @@ namespace HandsLiftedApp.Core.Models.UI
             var had = _marks.Count > 0 || _owner != null;
             _marks.Clear();
             _markSet.Clear();
+            _anchorGroup = null;
+            _anchor = null;
             SetOwner(null, null);
             if (had) Changed();
         }
@@ -148,10 +160,21 @@ namespace HandsLiftedApp.Core.Models.UI
         {
             if (_owner == group) return;
             if (_ownerInstance != null) _ownerInstance.Slides.CollectionChanged -= OnSlidesChanged;
+            if (_ownerPlaylistItems != null) _ownerPlaylistItems.CollectionChanged -= OnPlaylistItemsChanged;
             _owner = group;
             _ownerInstance = instance;
+            _ownerPlaylistItems = group == null ? null : GroupSlideEdits.PlaylistOf(group)?.Items as INotifyCollectionChanged;
             if (_ownerInstance != null) _ownerInstance.Slides.CollectionChanged += OnSlidesChanged;
+            if (_ownerPlaylistItems != null) _ownerPlaylistItems.CollectionChanged += OnPlaylistItemsChanged;
         }
+
+        /// <summary>Drops everything (and the subscriptions) once the owning group is no longer in a playlist.</summary>
+        private void EnsureAlive()
+        {
+            if (_owner != null && GroupSlideEdits.PlaylistOf(_owner) == null) Clear();
+        }
+
+        private void OnPlaylistItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => EnsureAlive();
 
         /// <summary>Drops marks whose slide left the group (add, remove, reset); a pure move keeps them all.</summary>
         private void OnSlidesChanged(object? sender, NotifyCollectionChangedEventArgs e)
