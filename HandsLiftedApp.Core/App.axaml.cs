@@ -24,6 +24,8 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        // Slide thumbnails (HandsLiftedApp.Controls) reach the marks through this seam: Controls cannot reference Core.
+        HandsLiftedApp.Controls.Behaviours.SlideMarkHost.Current = HandsLiftedApp.Core.Models.UI.SlideMarks.Instance;
 #if DEBUG
         if (!_developerToolsAttached)
         {

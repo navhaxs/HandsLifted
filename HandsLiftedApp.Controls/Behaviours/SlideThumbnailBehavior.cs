@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -15,7 +17,11 @@ using Serilog;
 namespace HandsLiftedApp.Controls.Behaviours
 {
     /// <summary>
-    /// A behavior that allows controls to be moved around the canvas using RenderTransform of <see cref="Behavior.AssociatedObject"/>.
+    /// Slide thumbnail input: a plain left click navigates to the slide; in a media group, shift/ctrl + left click
+    /// marks slides (<see cref="SlideMarkHost"/>) without navigating; a left drag starts a slide drag-and-drop
+    /// (all marked slides when a marked slide is dragged). Right-click never navigates. Also keeps the
+    /// <c>marked</c> class of the owning <see cref="ListBoxItem"/> in sync with the marks.
+    /// Attached inside the ListBoxItem template, so <see cref="Behavior.AssociatedObject"/> is a template part.
     /// </summary>
     public sealed class SlideThumbnailBehavior : Behavior<Control>
     {
@@ -25,10 +31,21 @@ namespace HandsLiftedApp.Controls.Behaviours
         public static readonly StyledProperty<Control?> TargetControlProperty =
             AvaloniaProperty.Register<DragControlBehavior, Control?>(nameof(TargetControl));
 
+        private const string MarkedClass = "marked";
+
         private Control? _parent;
         private Point? _pointerPressedInitialPoint;
         private PointerPressedEventArgs? _pointerPressedEventArgs;
-        private int _insertIndex;
+
+        // The press this behavior saw, consumed by the matching release.
+        private MouseButton _pressedButton = MouseButton.None;
+        private KeyModifiers _pressedModifiers;
+
+        // True from the moment a drag starts until the next press: a release that ends a drag never navigates.
+        private bool _dragStarted;
+        private bool _isDragging;
+
+        private ISlideMarkHost? _subscribedHost;
 
         /// <summary>
         /// Gets or sets the target control to be moved around instead of <see cref="IBehavior.AssociatedObject"/>. This is a avalonia property.
@@ -38,11 +55,6 @@ namespace HandsLiftedApp.Controls.Behaviours
         {
             get => GetValue(TargetControlProperty);
             set => SetValue(TargetControlProperty, value);
-        }
-
-        /// <inheritdoc />
-        protected override void OnAttachedToVisualTree()
-        {
         }
 
         protected override void OnAttached()
@@ -55,6 +67,7 @@ namespace HandsLiftedApp.Controls.Behaviours
                 source.PointerPressed += Source_PointerPressed;
                 source.PointerMoved += Source_PointerMoved;
                 source.PointerReleased += Source_PointerReleased;
+                source.DataContextChanged += Source_DataContextChanged;
             }
         }
 
@@ -67,55 +80,129 @@ namespace HandsLiftedApp.Controls.Behaviours
             {
                 source.PointerPressed -= Source_PointerPressed;
                 source.PointerMoved -= Source_PointerMoved;
-                source.PointerReleased += Source_PointerReleased;
-
+                source.PointerReleased -= Source_PointerReleased;
+                source.DataContextChanged -= Source_DataContextChanged;
             }
 
+            UnsubscribeMarks();
             _parent = null;
         }
 
-        /// <inheritdoc />
+        // Subscribe to the app-wide marks only while in the visual tree, so a thumbnail that leaves the tree is not
+        // kept alive by the static marks instance.
+        protected override void OnAttachedToVisualTree()
+        {
+            UnsubscribeMarks();
+            _subscribedHost = SlideMarkHost.Current;
+            if (_subscribedHost != null) _subscribedHost.PropertyChanged += Marks_PropertyChanged;
+            SyncMarkedClass();
+        }
+
         protected override void OnDetachedFromVisualTree()
         {
+            UnsubscribeMarks();
         }
+
+        private void UnsubscribeMarks()
+        {
+            if (_subscribedHost != null) _subscribedHost.PropertyChanged -= Marks_PropertyChanged;
+            _subscribedHost = null;
+        }
+
+        private void Marks_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ISlideMarkHost.Count) || e.PropertyName == "Version") SyncMarkedClass();
+        }
+
+        private void Source_DataContextChanged(object? sender, EventArgs e) => SyncMarkedClass();
+
+        private void SyncMarkedClass()
+        {
+            if (AssociatedObject is not { } source) return;
+            if (FindListBoxItem(source) is not { } listBoxItem) return;
+            var marked = SlideMarkHost.Current is { } host && source.DataContext is Slide slide && host.IsMarked(slide);
+            listBoxItem.Classes.Set(MarkedClass, marked);
+        }
+
+        private static ListBoxItem? FindListBoxItem(Control source) =>
+            source.TemplatedParent as ListBoxItem ?? ControlExtension.FindAncestor<ListBoxItem>(source);
+
+        /// <summary>The marks host when <paramref name="group"/> takes part in marking, else null.</summary>
+        private static ISlideMarkHost? MarkHostFor(Item? group) =>
+            SlideMarkHost.Current is { } host && host.CanMark(group) ? host : null;
 
         private void Source_PointerPressed(object? sender, PointerPressedEventArgs e)
         {
             var target = TargetControl ?? AssociatedObject;
             if (target is { })
             {
-                _pointerPressedInitialPoint = e.GetPosition(_parent);
-                _pointerPressedEventArgs = e;
+                var kind = e.GetCurrentPoint(target).Properties.PointerUpdateKind;
+                _pressedButton = kind switch
+                {
+                    PointerUpdateKind.LeftButtonPressed => MouseButton.Left,
+                    PointerUpdateKind.RightButtonPressed => MouseButton.Right,
+                    PointerUpdateKind.MiddleButtonPressed => MouseButton.Middle,
+                    _ => MouseButton.None,
+                };
+                _pressedModifiers = e.KeyModifiers;
+                _dragStarted = false;
+
+                if (_pressedButton == MouseButton.Left)
+                {
+                    // Only a left press can turn into a drag.
+                    _pointerPressedInitialPoint = e.GetPosition(_parent);
+                    _pointerPressedEventArgs = e;
+                }
+                else
+                {
+                    _pointerPressedInitialPoint = null;
+                    _pointerPressedEventArgs = null;
+                }
+
+                if (_pressedButton == MouseButton.Right && target.DataContext is Slide slide
+                    && SlideMarkHost.Current is { Count: > 0 } host && !host.IsMarked(slide))
+                {
+                    // The context menu then acts on this slide alone; a marked slide keeps the marks for the menu.
+                    host.Clear();
+                }
 
                 // prevent default ListBox behaviour which would update the SelectedItemIndex (due to data binding) on click event, we want to control slide navigation ourselves - and NOT do anything if this becomes a drag event
                 e.Handled = true;
             }
-        }    
-        
+        }
+
         private void Source_PointerReleased(object? sender, PointerReleasedEventArgs e)
         {
+            var pressedButton = _pressedButton;
+            var pressedModifiers = _pressedModifiers;
+            var dragged = _dragStarted || _isDragging;
+
+            _pressedButton = MouseButton.None;
+            _pointerPressedInitialPoint = null;
+            _pointerPressedEventArgs = null;
+            _dragStarted = false;
+
+            // Only a left click (press and release here, no drag in between) does anything. Right-click never
+            // navigates: it opens the context menu, and taking the projector with it would be a live accident.
+            if (pressedButton != MouseButton.Left || e.InitialPressMouseButton != MouseButton.Left || dragged) return;
+
             var target = TargetControl ?? AssociatedObject;
             if (target is { } && sender is Control parent)
             {
-                _pointerPressedInitialPoint = null;
-                _pointerPressedEventArgs = null;
-
                 var parentListBox = ControlExtension.FindAncestor<ListBoxWithoutKey>(parent);
-                var parentListBoxItem = ControlExtension.FindAncestor<ListBoxItem>(parent);
-                var sourceListBoxIndex = -1;
-                for (var idx = 0; idx < parentListBox.Items.Count; idx++)
-                {
-                    if (parentListBox.ContainerFromIndex(idx) == parentListBoxItem) 
-                    {
-                        sourceListBoxIndex = idx;
-                        break;
-                    }
-                }
+                var sourceListBoxIndex = IndexInListBox(parent, parentListBox);
 
                 if (parent.DataContext is Slide slide && sourceListBoxIndex > -1)
                 {
                     if (parentListBox.DataContext is Item item)
                     {
+                        if (MarkHostFor(item) is { } marks && item is MediaGroupItem group)
+                        {
+                            var gesture = GestureFor(pressedModifiers);
+                            marks.Click(slide, group, gesture);
+                            if (gesture != SlideMarkGesture.None) return; // marking never navigates
+                        }
+
                         var slideReference = new SlideReference()
                             { ItemUUID = item.UUID, SlideIndex = sourceListBoxIndex };
                         Log.Information("OnSlideClickCommand {SlideReference}", slideReference);
@@ -126,14 +213,32 @@ namespace HandsLiftedApp.Controls.Behaviours
             }
         }
 
-        private bool _isDragging = false;
-        
+        private static SlideMarkGesture GestureFor(KeyModifiers modifiers)
+        {
+            if (modifiers.HasFlag(KeyModifiers.Shift)) return SlideMarkGesture.Shift;
+            if (modifiers.HasFlag(KeyModifiers.Control) || modifiers.HasFlag(KeyModifiers.Meta)) return SlideMarkGesture.Ctrl;
+            return SlideMarkGesture.None;
+        }
+
+        private static int IndexInListBox(Control parent, ListBoxWithoutKey? parentListBox)
+        {
+            if (parentListBox == null) return -1;
+            var parentListBoxItem = ControlExtension.FindAncestor<ListBoxItem>(parent);
+            for (var idx = 0; idx < parentListBox.Items.Count; idx++)
+            {
+                if (parentListBox.ContainerFromIndex(idx) == parentListBoxItem)
+                    return idx;
+            }
+
+            return -1;
+        }
+
         private void Source_PointerMoved(object? sender, PointerEventArgs e)
         {
             var target = TargetControl ?? AssociatedObject;
             if (target is { })
             {
-                if (!_isDragging && _pointerPressedInitialPoint != null)
+                if (!_isDragging && _pointerPressedInitialPoint != null && _pressedButton == MouseButton.Left)
                 {
                     Point pos = e.GetPosition(_parent);
                     if (Math.Abs(pos.Y - _pointerPressedInitialPoint.Value.Y) > 6 || Math.Abs(pos.X - _pointerPressedInitialPoint.Value.X) > 6) // deadzone
@@ -148,36 +253,60 @@ namespace HandsLiftedApp.Controls.Behaviours
         private async void StartDrag(Control parent, PointerPressedEventArgs e)
         {
             _isDragging = true;
-
-            var dragData = new DataTransfer();
-            var topLevel = TopLevel.GetTopLevel(parent);
-            
-            var parentListBox = ControlExtension.FindAncestor<ListBoxWithoutKey>(parent);
-            var parentListBoxItem = ControlExtension.FindAncestor<ListBoxItem>(parent);
-            var sourceListBoxIndex = -1;
-            for (var idx = 0; idx < parentListBox.Items.Count; idx++)
-            {
-                if (parentListBox.ContainerFromIndex(idx) == parentListBoxItem) 
-                {
-                    sourceListBoxIndex = idx;
-                    break;
-                }
-            }
-
-            if (parent.DataContext is Slide && sourceListBoxIndex > -1)
-            {
-                if (parentListBox.DataContext is Item sourceItem)
-                {
-                    dragData.Add(DataTransferItem.Create(SlideDragDropCustomDataFormat.Format,
-                        new SlideDragDropCustomDataFormat() { SourceItemUUID = sourceItem.UUID, SourceSlideIndex = sourceListBoxIndex }));
-
-                    var result = await DragDrop.DoDragDropAsync(e, dragData, DragDropEffects.Copy);
-                }
-            }
-            
-            _isDragging = false;
+            _dragStarted = true;
             _pointerPressedInitialPoint = null;
+            _pointerPressedEventArgs = null;
+
+            try
+            {
+                var dragData = new DataTransfer();
+
+                var parentListBox = ControlExtension.FindAncestor<ListBoxWithoutKey>(parent);
+                var sourceListBoxIndex = IndexInListBox(parent, parentListBox);
+
+                if (parent.DataContext is Slide slide && sourceListBoxIndex > -1)
+                {
+                    if (parentListBox!.DataContext is Item sourceItem)
+                    {
+                        IReadOnlyList<int> indices = new[] { sourceListBoxIndex };
+                        if (MarkHostFor(sourceItem) is { } marks && sourceItem is MediaGroupItem group)
+                        {
+                            if (marks.IsMarked(slide))
+                            {
+                                var resolved = marks.ResolveIndices(slide, group);
+                                if (resolved.Count > 0) indices = resolved;
+                            }
+                            else if (marks.Count > 0)
+                            {
+                                // Dragging an unmarked slide drags it alone and drops the marks.
+                                marks.Clear();
+                            }
+                        }
+
+                        dragData.Add(DataTransferItem.Create(SlideDragDropCustomDataFormat.Format,
+                            new SlideDragDropCustomDataFormat()
+                            {
+                                SourceItemUUID = sourceItem.UUID,
+                                SourceSlideIndex = indices[0],
+                                SourceSlideIndices = indices,
+                            }));
+
+                        await DragDrop.DoDragDropAsync(e, dragData, DragDropEffects.Copy);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Slide drag failed");
+            }
+            finally
+            {
+                // _dragStarted stays true until the next press, so a release that arrives after the drag ends
+                // still does not navigate.
+                _isDragging = false;
+                _pointerPressedInitialPoint = null;
+                _pointerPressedEventArgs = null;
+            }
         }
     }
-    
 }

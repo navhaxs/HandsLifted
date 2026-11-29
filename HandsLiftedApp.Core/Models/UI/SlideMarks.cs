@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using HandsLiftedApp.Controls.Behaviours;
 using HandsLiftedApp.Core.Models.RuntimeData;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Data.Models.Items;
@@ -18,7 +19,7 @@ namespace HandsLiftedApp.Core.Models.UI
     /// pruned when their slide leaves the group. They are not undoable and undo never restores them.
     /// UI thread only.
     /// </summary>
-    public sealed class SlideMarks : ReactiveObject
+    public sealed class SlideMarks : ReactiveObject, ISlideMarkHost
     {
         /// <summary>The app-wide marks: one group at a time can have marked slides.</summary>
         public static SlideMarks Instance { get; } = new();
@@ -137,6 +138,17 @@ namespace HandsLiftedApp.Core.Models.UI
             SetOwner(null, null);
             if (had) Changed();
         }
+
+        // ISlideMarkHost: the seam SlideThumbnailBehavior (HandsLiftedApp.Controls, which cannot see Core) calls through.
+        bool ISlideMarkHost.CanMark(Item? group) => group is MediaGroupItem and IItemInstance;
+
+        void ISlideMarkHost.Click(Slide slide, MediaGroupItem group, SlideMarkGesture gesture) =>
+            Click(slide, group, gesture switch
+            {
+                SlideMarkGesture.Shift => MarkModifier.Shift,
+                SlideMarkGesture.Ctrl => MarkModifier.Ctrl,
+                _ => MarkModifier.None,
+            });
 
         private void ClearIfOtherOwner(MediaGroupItem group)
         {
