@@ -54,7 +54,9 @@ projector) and every action on a marking must be **undoable/redoable as one step
   `ChangeMediaCommand`, `EditCustomSlideCommand`) and receive `(slide, group)` from a `MultiBinding` in
   `ListBoxItem.axaml`. Drop is `ItemSlidesView.SetupDnd` -> `MoveSlideCommand` -> `MainViewModel` handler.
   Payload `SlideDragDropCustomDataFormat` has one `SourceSlideIndex`.
-- `Controls` can see `Core` types (the behavior already uses `HandsLiftedApp.Core.*`), so the marks class can live in Core.
+- `HandsLiftedApp.Controls` cannot reference `Core` (Core references Controls). The marks class lives in Core and the
+  behavior reaches it through a small bridge in Controls (`ISlideMarkHost` / `SlideMarkHost.Current`, set at app start);
+  the menu XAML binds through `$parent[Window].DataContext.SlideMarks`.
 - Popup rule from CLAUDE.md: the slide ContextMenu is hosted in a popup; do not resolve the Window via
   `TopLevel.GetTopLevel` from inside it, and click it through in the running app, not only headless.
 
