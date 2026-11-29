@@ -129,20 +129,34 @@ public class SlideMenuCommandsTests
     });
 
     [TestMethod]
-    public Task Delete_MarkedSlides_ThenUndo_PrunesMarks_NoStaleReferences() => DispatcherTestThread.Run(async () =>
+    public Task Delete_MarkedSlides_ThenUndo_PrunesMarks_NoStaleReferences() => DispatcherTestThread.Run(() =>
     {
         var vm = new MainViewModel();
         var g = SlideGroup(vm.Playlist, 5);
         var s = g.Slides.ToList();
         SlideMarks.Instance.Click(s[1], g, MarkModifier.Ctrl);
         SlideMarks.Instance.Click(s[2], g, MarkModifier.Ctrl);
-        await Run(vm.DeleteSlideCommand, Param(s[1], g));
+        SlideMarks.Instance.Click(s[3], g, MarkModifier.Ctrl);
+
+        // directly, not via the menu command (which Clears the marks itself): only the pruning is at work here
+        Core.Undo.GroupSlideEdits.RemoveRange(g, new[] { 1, 2 });
+
+        Assert.AreEqual(1, SlideMarks.Instance.Count, "the removed slides' marks were pruned");
+        Assert.IsFalse(SlideMarks.Instance.IsMarked(s[1]));
+        Assert.IsFalse(SlideMarks.Instance.IsMarked(s[2]));
+        Assert.IsTrue(SlideMarks.Instance.IsMarked(s[3]), "the surviving mark stays");
+        Assert.AreEqual(g.UUID, SlideMarks.Instance.OwnerGroupId);
 
         vm.Playlist.UndoStack.Undo();
 
-        Assert.AreEqual(0, SlideMarks.Instance.Count, "undo never restores marks");
-        Assert.IsTrue(g.Slides.All(x => !SlideMarks.Instance.IsMarked(x)));
-        Assert.IsFalse(s.Where(x => !g.Slides.Contains(x)).Any(SlideMarks.Instance.IsMarked), "no stale slide stays marked");
+        Assert.AreSame(s[1], g.Slides[1], "precondition: undo brought the very same slides back");
+        Assert.AreEqual(1, SlideMarks.Instance.Count, "undo never restores marks");
+        Assert.IsFalse(SlideMarks.Instance.IsMarked(s[1]));
+        Assert.IsFalse(SlideMarks.Instance.IsMarked(s[2]));
+        Assert.IsTrue(SlideMarks.Instance.IsMarked(s[3]));
+        CollectionAssert.AreEqual(new[] { s[3] }, SlideMarks.Instance.Resolve(s[3], g).ToArray(),
+            "no stale slide is resolved as marked");
+        return Task.CompletedTask;
     });
 
     [TestMethod]

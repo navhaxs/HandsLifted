@@ -7,6 +7,7 @@ using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
+using HandsLiftedApp.Data;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
@@ -345,6 +346,118 @@ public class SlideMarksTests
         Assert.IsNull(marks.OwnerGroupId);
         foreach (var slide in p.Items.OfType<MediaGroupItemInstance>().SelectMany(m => m.Slides))
             Assert.IsFalse(marks.IsMarked(slide));
+        return Task.CompletedTask;
+    });
+
+    // ---------------- groups whose Slides is a fresh collection per read (PDF, PowerPoint, ...) ----------------
+
+    private static List<MediaGroupItem.GroupItem> NewSlideItems(int n) => Enumerable.Range(0, n)
+        .Select(_ => (MediaGroupItem.GroupItem)new MediaGroupItem.SlideItem { SlideData = new CustomSlide() })
+        .ToList();
+
+    /// <summary>A PDF group backed by SlideItems (no files needed). Its Slides is rebuilt on every read.</summary>
+    private static PDFSlidesGroupItemInstance PdfGroup(PlaylistInstance p, int n)
+    {
+        var g = new PDFSlidesGroupItemInstance(p) { Title = "PDF" };
+        foreach (var item in NewSlideItems(n)) g.Items.Add(item);
+        p.Items.Add(g);
+        g.GenerateSlides();
+        p.UndoStack.Clear();
+        return g;
+    }
+
+    /// <summary>What a PDF/PowerPoint re-import does: new Items, then GenerateSlides makes NEW slide objects.</summary>
+    private static void Reimport(PDFSlidesGroupItemInstance g, int n)
+    {
+        g.Items = new TrulyObservableCollection<MediaGroupItem.GroupItem>(NewSlideItems(n));
+        g.GenerateSlides();
+    }
+
+    [TestMethod]
+    public Task RebuiltSlidesGroup_PrunesMarkedSlideRemoved() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = PdfGroup(p, 4);
+        Assert.AreNotSame(g.Slides, g.Slides, "precondition: Slides is a fresh collection per read");
+        var s = g.Slides.ToList();
+        var marks = new SlideMarks();
+        marks.Click(s[1], g, MarkModifier.Ctrl);
+        marks.Click(s[2], g, MarkModifier.Ctrl);
+
+        GroupSlideEdits.RemoveAt(g, 1);
+
+        Assert.AreEqual(1, marks.Count);
+        Assert.IsTrue(marks.IsMarked(s[2]));
+        Assert.IsFalse(marks.IsMarked(s[1]));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task RebuiltSlidesGroup_Regenerated_ClearsMarks_Eagerly() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = PdfGroup(p, 4);
+        var marks = new SlideMarks();
+        marks.Click(g.Slides[0], g, MarkModifier.Ctrl);
+        marks.Click(g.Slides[1], g, MarkModifier.Ctrl);
+        var raised = new List<string?>();
+        marks.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        Reimport(g, 4);
+
+        CollectionAssert.Contains(raised, "Version"); // thumbnails hear about it without anyone reading
+        Assert.AreEqual(0, marks.Count);
+        Assert.IsNull(marks.OwnerGroupId);
+        foreach (var slide in g.Slides) Assert.IsFalse(marks.IsMarked(slide));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task RebuiltSlidesGroup_RegeneratedOnWorkerThread_ClearsMarksOnUiThread() => DispatcherTestThread.Run(async () =>
+    {
+        var p = new PlaylistInstance();
+        var g = PdfGroup(p, 4);
+        var marks = new SlideMarks();
+        marks.Click(g.Slides[0], g, MarkModifier.Ctrl);
+        marks.Click(g.Slides[2], g, MarkModifier.Ctrl);
+        var uiThread = System.Environment.CurrentManagedThreadId;
+        var raisedOn = new List<int>();
+        marks.PropertyChanged += (_, _) => { lock (raisedOn) raisedOn.Add(System.Environment.CurrentManagedThreadId); };
+
+        // as PDFSlidesGroupItemInstance.ApplySlidesFromDirectory does on the import worker thread
+        await Task.Run(() => Reimport(g, 3));
+
+        var deadline = System.DateTime.UtcNow.AddSeconds(5);
+        while (marks.Count != 0 && System.DateTime.UtcNow < deadline)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10);
+        }
+
+        Assert.AreEqual(0, marks.Count);
+        Assert.IsNull(marks.OwnerGroupId);
+        lock (raisedOn)
+        {
+            Assert.IsTrue(raisedOn.Count > 0, "the marks announced the change");
+            Assert.IsTrue(raisedOn.All(t => t == uiThread), "PropertyChanged raised off the UI thread");
+        }
+    });
+
+    [TestMethod]
+    public Task MediaGroup_MarksStillSurviveRegenerate() => DispatcherTestThread.Run(() =>
+    {
+        var g = SlideGroup(new PlaylistInstance(), 4);
+        var s = g.Slides.ToList();
+        var marks = new SlideMarks();
+        marks.Click(s[1], g, MarkModifier.Ctrl);
+        marks.Click(s[3], g, MarkModifier.Ctrl);
+
+        g.GenerateSlides();
+        GroupSlideEdits.MoveRange(g, new[] { 3 }, 0);
+
+        Assert.AreEqual(2, marks.Count);
+        Assert.IsTrue(marks.IsMarked(s[1]));
+        Assert.IsTrue(marks.IsMarked(s[3]));
         return Task.CompletedTask;
     });
 

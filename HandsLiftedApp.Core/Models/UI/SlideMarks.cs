@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
+using Avalonia.Threading;
 using HandsLiftedApp.Controls.Behaviours;
 using HandsLiftedApp.Core.Models.RuntimeData;
 using HandsLiftedApp.Core.Undo;
@@ -16,8 +18,9 @@ namespace HandsLiftedApp.Core.Models.UI
     /// <summary>
     /// The set of slides "marked" (shift/ctrl-clicked) in one media group's thumbnail strip. Marking never changes the
     /// active slide. Marks hold <see cref="Slide"/> references (never indices), belong to exactly one group, and are
-    /// pruned when their slide leaves the group. They are not undoable and undo never restores them.
-    /// UI thread only.
+    /// pruned when their slide leaves the group (on groups that rebuild their slide objects on every regenerate -
+    /// PDF, PowerPoint, Google Slides, online video - that means a regenerate drops them all). They are not undoable
+    /// and undo never restores them. UI thread only (an off-thread Slides change of the owner is marshalled).
     /// </summary>
     public sealed class SlideMarks : ReactiveObject, ISlideMarkHost
     {
@@ -28,6 +31,7 @@ namespace HandsLiftedApp.Core.Models.UI
         private readonly HashSet<Slide> _markSet = new();
         private MediaGroupItem? _owner;
         private IItemInstance? _ownerInstance;
+        private INotifyCollectionChanged? _ownerSlides;
         private INotifyCollectionChanged? _ownerPlaylistItems;
         private MediaGroupItem? _anchorGroup;
         private Slide? _anchor;
@@ -171,13 +175,36 @@ namespace HandsLiftedApp.Core.Models.UI
         private void SetOwner(MediaGroupItem? group, IItemInstance? instance)
         {
             if (_owner == group) return;
-            if (_ownerInstance != null) _ownerInstance.Slides.CollectionChanged -= OnSlidesChanged;
+            if (_ownerSlides != null) _ownerSlides.CollectionChanged -= OnSlidesChanged;
+            if (_owner != null) _owner.PropertyChanged -= OnOwnerPropertyChanged;
             if (_ownerPlaylistItems != null) _ownerPlaylistItems.CollectionChanged -= OnPlaylistItemsChanged;
             _owner = group;
             _ownerInstance = instance;
+            // MediaGroupItemInstance keeps one Slides collection and edits it in place: its CollectionChanged sees
+            // every edit. PDF / PowerPoint / Google Slides / online-video groups return a fresh copy per read and
+            // build NEW slide objects on every GenerateSlides; for those only PropertyChanged(Slides) is heard.
+            _ownerSlides = instance?.Slides;
             _ownerPlaylistItems = group == null ? null : GroupSlideEdits.PlaylistOf(group)?.Items as INotifyCollectionChanged;
-            if (_ownerInstance != null) _ownerInstance.Slides.CollectionChanged += OnSlidesChanged;
+            if (_ownerSlides != null) _ownerSlides.CollectionChanged += OnSlidesChanged;
+            if (_owner != null) _owner.PropertyChanged += OnOwnerPropertyChanged;
             if (_ownerPlaylistItems != null) _ownerPlaylistItems.CollectionChanged += OnPlaylistItemsChanged;
+        }
+
+        /// <summary>
+        /// The owner says its Slides changed (raised on every Items edit and every GenerateSlides): prune against
+        /// a fresh read. A re-import raises this on the import worker thread, so the prune is marshalled to the UI
+        /// thread - it raises PropertyChanged that thumbnails turn into ListBoxItem class changes.
+        /// </summary>
+        private void OnOwnerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(IItemInstance.Slides)) return;
+            if (Dispatcher.UIThread.CheckAccess()) PruneFrom(sender);
+            else Dispatcher.UIThread.Post(() => PruneFrom(sender));
+        }
+
+        private void PruneFrom(object? owner)
+        {
+            if (owner != null && ReferenceEquals(owner, _owner)) Prune();
         }
 
         /// <summary>Drops everything (and the subscriptions) once the owning group is no longer in a playlist.</summary>
@@ -191,14 +218,25 @@ namespace HandsLiftedApp.Core.Models.UI
         /// <summary>Drops marks whose slide left the group (add, remove, reset); a pure move keeps them all.</summary>
         private void OnSlidesChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            if (_owner == null || _ownerInstance == null) return;
             if (e.Action == NotifyCollectionChangedAction.Move) return;
+            Prune();
+        }
+
+        private void Prune()
+        {
+            if (_owner == null || _ownerInstance == null) return;
 
             var gone = GroupSlideEdits.PlaylistOf(_owner) == null;
             var present = gone ? new HashSet<Slide>() : _ownerInstance.Slides.ToHashSet();
             var before = _marks.Count;
             _marks.RemoveAll(s => !present.Contains(s));
             _markSet.IntersectWith(present);
+            if (_anchor != null && _anchorGroup == _owner && !present.Contains(_anchor))
+            {
+                // a dead anchor ranges like no anchor (AnchorIndex); drop it so it doesn't keep its slide alive
+                _anchorGroup = null;
+                _anchor = null;
+            }
 
             if (_marks.Count == 0)
             {
