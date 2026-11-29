@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData;
@@ -48,6 +49,48 @@ namespace HandsLiftedApp.Core.Undo
         {
             if (fromIndex == toIndex) return;
             Run(group, new MoveGroupSlideAction(group, fromIndex, toIndex, description, regenerate));
+        }
+
+        /// <summary>Deletes several slides as one undo step. Indices are in the group's current order.</summary>
+        public static void RemoveRange(MediaGroupItem group, IReadOnlyList<int> indices,
+            string description = "Delete Slides", bool regenerate = true)
+        {
+            var sorted = SortedDistinct(group, indices);
+            if (sorted.Length == 0) return;
+            Run(group, new RemoveGroupSlidesAction(group, sorted, description, regenerate));
+        }
+
+        /// <summary>Inserts several slides as one contiguous block, as one undo step.</summary>
+        public static void InsertRange(MediaGroupItem group, int index, IReadOnlyList<MediaGroupItem.GroupItem> items,
+            string description = "Add Slides", bool regenerate = true)
+        {
+            if (items.Count == 0) return;
+            Run(group, new InsertGroupSlidesAction(group, index, items, description, regenerate));
+        }
+
+        /// <summary>
+        /// Moves the slides at <paramref name="fromIndices"/> as one block, keeping their relative order, to the
+        /// insertion point <paramref name="gap"/> (0..count, in the original index space), as one undo step.
+        /// Returns false, recording nothing, if that would leave the order unchanged.
+        /// </summary>
+        public static bool MoveRange(MediaGroupItem group, IReadOnlyList<int> fromIndices, int gap,
+            string description = "Move Slides", bool regenerate = true)
+        {
+            var sorted = SortedDistinct(group, fromIndices);
+            if (sorted.Length == 0) return false;
+            gap = Math.Clamp(gap, 0, group.Items.Count);
+            if (GroupSlideBatch.IsIdentity(GroupSlideBatch.ComputeOrder(group.Items.Count, sorted, gap))) return false;
+            Run(group, new MoveGroupSlidesAction(group, sorted, gap, description, regenerate));
+            return true;
+        }
+
+        private static int[] SortedDistinct(MediaGroupItem group, IReadOnlyList<int> indices)
+        {
+            var sorted = indices.Distinct().OrderBy(i => i).ToArray();
+            foreach (var i in sorted)
+                if (i < 0 || i >= group.Items.Count)
+                    throw new InvalidOperationException($"No slide at index {i} (group has {group.Items.Count})");
+            return sorted;
         }
 
         public static void SetMediaPath(MediaGroupItem group, int index, string? newPath,
