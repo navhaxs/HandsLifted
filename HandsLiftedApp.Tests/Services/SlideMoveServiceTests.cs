@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
@@ -9,8 +11,10 @@ using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using ReactiveUI;
 
 namespace HandsLiftedApp.Tests.Services;
 
@@ -141,6 +145,38 @@ public class SlideMoveServiceTests
         Assert.AreEqual(1 + 1, g2.SelectedSlideIndex);
         return Task.CompletedTask;
     });
+
+    [TestMethod]
+    [DataRow(new[] { 1, 2 }, 2, 1)] // stale source index past the end: would flash blank
+    [DataRow(new[] { 1 }, 1, 0)] // stale source index now on the next slide: would flash that slide
+    public Task CrossGroup_MovingTheActiveSlide_NeverEmitsAnotherActiveSlide(int[] indices, int active, int gap) =>
+        DispatcherTestThread.Run(() =>
+        {
+            var p = new PlaylistInstance();
+            var g1 = SlideGroup(p, 4);
+            var g2 = SlideGroup(p, 2);
+            p.SelectedItemIndex = 0;
+            g1.SelectedSlideIndex = active;
+            g2.SelectedSlideIndex = 0;
+            Dispatcher.UIThread.RunJobs();
+            var live = g1.Slides[active];
+            Assert.AreSame(live, p.ActiveSlide, "precondition");
+
+            var emitted = new List<Slide?>();
+            using var _ = p.WhenAnyValue(x => x.ActiveSlide).Subscribe(s => emitted.Add(s));
+
+            Assert.IsTrue(SlideMoveService.Execute(p, Cmd(g1, indices, g2, gap)));
+            Dispatcher.UIThread.RunJobs();
+
+            // the projector must stay on the live slide (now in g2): no blank or other slide in between
+            Assert.IsTrue(emitted.All(s => ReferenceEquals(s, live)),
+                "emitted: " + string.Join(", ", emitted.Select(s => s?.GetType().Name ?? "null")));
+            Assert.AreSame(live, p.ActiveSlide);
+            Assert.AreEqual(-1, g1.SelectedSlideIndex);
+            Assert.AreEqual(gap + Array.IndexOf(indices, active), g2.SelectedSlideIndex);
+            Assert.AreSame(g2, p.SelectedItem);
+            return Task.CompletedTask;
+        });
 
     [TestMethod]
     public Task CrossGroup_ActiveSlideNotMoved_BothGroupsKeepTheirActiveSlide() => DispatcherTestThread.Run(() =>

@@ -73,6 +73,17 @@ namespace HandsLiftedApp.Core.Services
             using (GroupSlideEdits.BeginTransaction(destGroup, Description))
             {
                 GroupSlideEdits.InsertRange(destGroup, gap, itemsToMove, Description);
+
+                if (isMovingActiveSlide)
+                {
+                    // Follow the live slide into the destination BEFORE the source loses it: while the source is
+                    // the selected item, any change of its active slide goes straight to the projector (the
+                    // main-thread scheduler runs inline), so removing first would flash a blank - or whichever
+                    // slide slid into the old index - before the moved slide went live again.
+                    destInstance.SelectedSlideIndex = Math.Min(gap + activeRank, destInstance.Slides.Count - 1);
+                    playlist.SelectedItemIndex = destGroup.Index;
+                }
+
                 GroupSlideEdits.RemoveRange(sourceGroup, indices, Description);
             }
 
@@ -86,13 +97,6 @@ namespace HandsLiftedApp.Core.Services
             {
                 // recalculate selectedSlideIndex
                 destInstance.SelectedSlideIndex = destInstance.Slides.IndexOf(destPreviousSelectedSlide);
-            }
-
-            // bring focus to the new item if we just moved the 'active slide'
-            if (isMovingActiveSlide)
-            {
-                destInstance.SelectedSlideIndex = Math.Min(gap + activeRank, destInstance.Slides.Count - 1);
-                playlist.SelectedItemIndex = destGroup.Index;
             }
 
             return true;
