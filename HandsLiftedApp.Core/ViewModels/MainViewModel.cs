@@ -753,78 +753,7 @@ public class MainViewModel : ViewModelBase
             });
 
         MessageBus.Current.Listen<MoveSlideCommand>()
-            .Subscribe((moveSlideCommand) =>
-            {
-                // rules: source and dest items must both be MEDIA GROUP ITEM
-                var sourceItem = Playlist.Items.FirstOrDefault(item => item.UUID == moveSlideCommand.SourceItemUUID);
-                var destItem = Playlist.Items.FirstOrDefault(item => item.UUID == moveSlideCommand.DestItemUUID);
-
-                if (sourceItem is MediaGroupItem sourceItemAsGroup and IItemInstance sourceItemInstance &&
-                    destItem is MediaGroupItem destItemAsGroup and IItemInstance destItemInstance)
-                {
-                    if (sourceItemInstance == destItemInstance)
-                    {
-                        var calcDestSlideIndex =
-                            Math.Min(moveSlideCommand.DestSlideIndex, sourceItemAsGroup.Items.Count - 1);
-                        if (moveSlideCommand.SourceSlideIndex == calcDestSlideIndex)
-                        {
-                            // do nothing
-                            return;
-                        }
-
-                        // GroupSlideEdits rebuilds the slides and restores the selected slide by reference -
-                        // re-ordering slides must not affect the selected slide. Works without a flicker because
-                        // MediaGroupItemInstance.GenerateSlides() reuses existing Slide instances (by GroupItem
-                        // identity) and updates Slides in place (Move/Insert/Remove) instead of replacing the collection.
-                        GroupSlideEdits.Move(sourceItemAsGroup, moveSlideCommand.SourceSlideIndex, calcDestSlideIndex,
-                            "Move Slide");
-                    }
-                    else
-                    {
-                        var itemToMove = sourceItemAsGroup.Items.ElementAtOrDefault(moveSlideCommand.SourceSlideIndex);
-                        if (itemToMove == null)
-                            return;
-
-                        bool isMovingActiveSlide = Playlist.SelectedItem == sourceItemInstance &&
-                                                   sourceItemInstance.SelectedSlideIndex ==
-                                                   moveSlideCommand.SourceSlideIndex;
-                        var sourceItemPreviousSelectedSlide =
-                            sourceItemInstance.Slides.ElementAtOrDefault(sourceItemInstance.SelectedSlideIndex);
-                        var destItemPreviousSelectedSlide =
-                            destItemInstance.Slides.ElementAtOrDefault(destItemInstance.SelectedSlideIndex);
-
-                        // one undo step: insert into the destination + remove from the source
-                        using (GroupSlideEdits.BeginTransaction(destItemAsGroup, "Move Slide"))
-                        {
-                            GroupSlideEdits.Insert(destItemAsGroup, moveSlideCommand.DestSlideIndex, itemToMove,
-                                "Move Slide");
-                            GroupSlideEdits.RemoveAt(sourceItemAsGroup, moveSlideCommand.SourceSlideIndex,
-                                "Move Slide");
-                        }
-
-                        if (sourceItemPreviousSelectedSlide != null)
-                        {
-                            // recalculate selectedSlideIndex (may become -1)
-                            sourceItemInstance.SelectedSlideIndex =
-                                sourceItemInstance.Slides.IndexOf(sourceItemPreviousSelectedSlide);
-                        }
-
-                        if (destItemPreviousSelectedSlide != null && !isMovingActiveSlide)
-                        {
-                            // recalculate selectedSlideIndex
-                            destItemInstance.SelectedSlideIndex =
-                                destItemInstance.Slides.IndexOf(destItemPreviousSelectedSlide);
-                        }
-
-                        // bring focus to new item if we just moved the 'active slide'
-                        if (isMovingActiveSlide)
-                        {
-                            destItemInstance.SelectedSlideIndex = moveSlideCommand.DestSlideIndex;
-                            Playlist.SelectedItemIndex = destItemAsGroup.Index;
-                        }
-                    }
-                }
-            });
+            .Subscribe(moveSlideCommand => SlideMoveService.Execute(Playlist, moveSlideCommand));
 
         MessageBus.Current.Listen<AddFilesToGroupItemCommand>()
             .Subscribe(command =>

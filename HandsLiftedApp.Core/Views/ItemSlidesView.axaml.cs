@@ -295,6 +295,9 @@ namespace HandsLiftedApp.Controls
                         {
                             SourceItemUUID = sourceSlideReference.SourceItemUUID,
                             SourceSlideIndex = sourceSlideReference.SourceSlideIndex,
+                            SourceSlideIndices = sourceSlideReference.SourceSlideIndices is { Count: > 0 } dragged
+                                ? dragged
+                                : new[] { sourceSlideReference.SourceSlideIndex },
                             DestItemUUID = destItem.UUID,
                             DestSlideIndex = destSlideIndex
                         });

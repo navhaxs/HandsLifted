@@ -20,7 +20,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         {
             ParentPlaylist = parentPlaylist;
             // SelectedSlideIndex is an index into Slides. Callers that reorder slides (see
-            // MainViewModel's MoveSlideCommand handler) must recalculate it by locating the
+            // SlideMoveService) must recalculate it by locating the
             // previously-selected Slide instance in the post-reorder Slides collection.
             _activeSlide = this.WhenAnyValue(x => x.SelectedSlideIndex, x => x.Slides, (selectedSlideIndex, slides) =>
                 {
