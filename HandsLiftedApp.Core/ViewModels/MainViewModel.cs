@@ -167,13 +167,15 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is MediaGroupItem group and IItemInstance groupInstance)
+                    if (groupItem is MediaGroupItem group and IItemInstance)
                     {
-                        int index = groupInstance.Slides.IndexOf(slide);
-                        if (index >= 0 && index < group.Items.Count)
+                        // The marked slides if this one is marked, else just this one. One undo step; rebuilds the
+                        // slides and keeps the selected slide selected (unless it was among those deleted).
+                        var indices = SlideMarks.Instance.ResolveIndices(slide, group);
+                        if (indices.Count > 0)
                         {
-                            // rebuilds the slides and keeps the selected slide selected (unless it was the one deleted)
-                            GroupSlideEdits.RemoveAt(group, index, "Delete Slide");
+                            GroupSlideEdits.RemoveRange(group, indices, indices.Count > 1 ? "Delete Slides" : "Delete Slide");
+                            SlideMarks.Instance.Clear();
                         }
                     }
                 }
@@ -272,13 +274,16 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is MediaGroupItem group and IItemInstance groupInstance)
+                    if (groupItem is MediaGroupItem group and IItemInstance)
                     {
-                        int index = groupInstance.Slides.IndexOf(slide);
-                        if (index < 0 || index >= group.Items.Count) return;
+                        // Copies of the marked slides (or just this one) go in as one block right after the last of them.
+                        var indices = SlideMarks.Instance.ResolveIndices(slide, group);
+                        if (indices.Count == 0) return;
 
-                        var duplicatedItem = group.Items[index].Clone();
-                        GroupSlideEdits.Insert(group, index + 1, duplicatedItem, "Duplicate Slide");
+                        var clones = indices.Select(i => group.Items[i].Clone()).ToList();
+                        GroupSlideEdits.InsertRange(group, indices.Max() + 1, clones,
+                            indices.Count > 1 ? "Duplicate Slides" : "Duplicate Slide");
+                        SlideMarks.Instance.Clear();
                     }
                 }
                 catch (Exception e)
@@ -298,6 +303,10 @@ public class MainViewModel : ViewModelBase
                 Playlist.DirtyTracker.Refresh();
                 AutoSaveInBackground("timer");
             });
+
+        // Marked slides belong to one group of one playlist: opening or replacing the playlist drops them.
+        this.WhenAnyValue(x => x.Playlist)
+            .Subscribe(_ => SlideMarks.Instance.Clear());
 
         // Dirty tracking: change events are hints, the tracker confirms against the saved baseline
         // (so an edit that was undone/reverted clears the indicator, and nothing depends on auto-save).
@@ -876,6 +885,9 @@ public class MainViewModel : ViewModelBase
 
     public Interaction<FilePickerOpenOptions?, IReadOnlyList<IStorageFile>?> ShowOpenFileDialog { get; }
     public ReactiveCommand<object, Unit> SlideSplitFromHere { get; }
+    /// <summary>The app-wide marked slides, exposed so the slide context menu (in HandsLiftedApp.Controls, which cannot see Core) can bind its headers and visibility through the window's DataContext.</summary>
+    public SlideMarks SlideMarks => SlideMarks.Instance;
+
     public ReactiveCommand<object, Unit> DeleteSlideCommand { get; }
     public ReactiveCommand<object, Unit> DeleteItemCommand { get; }
     public ReactiveCommand<object, Unit> ChangeMediaCommand { get; }

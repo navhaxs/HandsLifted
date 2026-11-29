@@ -141,6 +141,68 @@ public class SlideMarksUiTests
         });
     }
 
+    private static MenuItem[] MenuItems(ListBoxItem item) => item.ContextMenu!.Items.OfType<MenuItem>().ToArray();
+
+    private static string HeaderOf(MenuItem m) => m.Header?.ToString() ?? "";
+
+    [TestMethod]
+    public async Task ContextMenu_OnMarkedSlide_ShowsCountHeader_AndDeletes()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var (window, g) = Open();
+            var items = Items(window, g);
+            window.Click(Thumb(items[0]));
+            window.ClickWith(Thumb(items[1]), RawInputModifiers.Control);
+            window.ClickWith(Thumb(items[2]), RawInputModifiers.Control);
+            window.ClickWith(Thumb(items[3]), RawInputModifiers.Control);
+            Assert.AreEqual(3, SlideMarks.Instance.Count);
+
+            // Right-click a marked slide (the menu then acts on all marks), and open its menu.
+            window.RightClick(Thumb(items[2]));
+            var menu = items[2].ContextMenu!;
+            menu.Open(items[2]);
+            UiTestHelpers.Settle();
+
+            var all = MenuItems(items[2]);
+            var delete = all.FirstOrDefault(m => HeaderOf(m) == "Delete 3 slides");
+            Assert.IsNotNull(delete, "headers: " + string.Join(" | ", all.Select(HeaderOf)));
+            Assert.IsTrue(delete!.IsVisible, "the slide Delete item is hidden");
+            Assert.AreEqual("Duplicate 3 slides", all.Where(m => m.IsVisible).Select(HeaderOf).FirstOrDefault(h => h.StartsWith("Duplicate")));
+            Assert.IsFalse(all.First(m => HeaderOf(m) == "Edit...").IsVisible, "Edit... must hide with several slides marked");
+            Assert.IsFalse(all.First(m => HeaderOf(m) == "Change Media...").IsVisible, "Change Media... must hide with several slides marked");
+            window.Screenshot("slide-marks-context-menu");
+
+            var before = g.Items.Count;
+            delete.ClickInPopup();
+            UiTestHelpers.Settle();
+
+            Assert.AreEqual(before - 3, g.Items.Count);
+            Assert.AreEqual(0, SlideMarks.Instance.Count, "marks were not cleared after the action");
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public async Task ContextMenu_OnSingleSlide_KeepsPlainHeaders_AndShowsEdit()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var (window, g) = Open();
+            var items = Items(window, g);
+
+            window.RightClick(Thumb(items[1]));
+            items[1].ContextMenu!.Open(items[1]);
+            UiTestHelpers.Settle();
+
+            var all = MenuItems(items[1]);
+            Assert.IsTrue(all.Any(m => HeaderOf(m) == "Delete item" && m.IsVisible));
+            Assert.IsTrue(all.Any(m => HeaderOf(m) == "Duplicate" && m.IsVisible));
+            Assert.IsTrue(all.First(m => HeaderOf(m) == "Edit...").IsVisible, "Edit... must show for a single custom slide");
+            window.Close();
+        });
+    }
+
     [TestMethod]
     public async Task Advancing_ByMessage_LeavesMarksAlone()
     {

@@ -227,13 +227,31 @@
                     <!--     Command="{Binding $parent[Window].DataContext.MoveDownItemCommand}" -->
                     <!--     CommandParameter="{Binding}" -->
                     <!--     Header="Move Down" /> -->
+                    <!--
+                        With several slides marked, Edit/Change Media do not apply (they act on one slide) and
+                        Delete/Duplicate show the count. The marks come through the window's DataContext
+                        (MainViewModel.SlideMarks) because this project cannot reference Core.
+                    -->
                     <MenuItem Command="{Binding $parent[Window].DataContext.EditCustomSlideCommand}"
                               CommandParameter="{Binding}"
-                              Header="Edit..."
-                              IsVisible="{Binding Converter={StaticResource isCustomSlideConverter}}" />
+                              Header="Edit...">
+                        <MenuItem.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Converter="{StaticResource isCustomSlideConverter}" />
+                                <Binding Path="$parent[Window].DataContext.SlideMarks.IsMultiple"
+                                         Converter="{x:Static BoolConverters.Not}" />
+                            </MultiBinding>
+                        </MenuItem.IsVisible>
+                    </MenuItem>
                     <MenuItem Command="{Binding $parent[Window].DataContext.ChangeMediaCommand}"
-                              Header="Change Media..."
-                              IsVisible="{Binding Converter={StaticResource isMediaBackedSlideConverter}}">
+                              Header="Change Media...">
+                        <MenuItem.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Converter="{StaticResource isMediaBackedSlideConverter}" />
+                                <Binding Path="$parent[Window].DataContext.SlideMarks.IsMultiple"
+                                         Converter="{x:Static BoolConverters.Not}" />
+                            </MultiBinding>
+                        </MenuItem.IsVisible>
                         <MenuItem.CommandParameter>
                             <MultiBinding>
                                 <Binding />
@@ -242,7 +260,7 @@
                         </MenuItem.CommandParameter>
                     </MenuItem>
                     <MenuItem Command="{Binding $parent[Window].DataContext.DuplicateSlideCommand}"
-                              Header="Duplicate"
+                              Header="{Binding $parent[Window].DataContext.SlideMarks.DuplicateHeader, FallbackValue=Duplicate}"
                               IsVisible="{Binding Converter={StaticResource isDuplicatableSlideConverter}}">
                         <MenuItem.CommandParameter>
                             <MultiBinding>
@@ -252,7 +270,7 @@
                         </MenuItem.CommandParameter>
                     </MenuItem>
                     <MenuItem Command="{Binding $parent[Window].DataContext.DeleteSlideCommand}"
-                              Header="Delete item"
+                              Header="{Binding $parent[Window].DataContext.SlideMarks.DeleteHeader, FallbackValue='Delete item'}"
                               IsVisible="{Binding Converter={StaticResource isDuplicatableSlideConverter}}">
                         <MenuItem.CommandParameter>
                             <MultiBinding>
