@@ -255,7 +255,49 @@ public class GroupSlideBatchActionsTests
     }
 
     [TestMethod]
-    public void BatchActions_RegenerateOncePerDo_SlidesStayConsistentWithItems()
+    public void BatchActions_RegenerateExactlyOncePerDoUndoRedo()
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 10);
+        // "Slides" changed is raised once per GenerateSlides call, but ALSO once per Items mutation
+        // (MediaGroupItem._items_CollectionChanged), so subtract the latter to count regenerations.
+        var slidesChanged = 0;
+        var itemsMutations = 0;
+        g.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MediaGroupItemInstance.Slides)) slidesChanged++;
+        };
+        g.Items.CollectionChanged += (_, _) => itemsMutations++;
+
+        void Expect(string step, Action act)
+        {
+            slidesChanged = 0;
+            itemsMutations = 0;
+            act();
+            Assert.IsTrue(itemsMutations > 0, $"{step} should have edited Items");
+            Assert.AreEqual(1, slidesChanged - itemsMutations, $"{step} should regenerate the slides exactly once");
+        }
+
+        var indices = new[] { 0, 2, 4, 6, 8 };
+        Expect("RemoveRange", () => GroupSlideEdits.RemoveRange(g, indices));
+        Expect("undo RemoveRange", () => p.UndoStack.Undo());
+        Expect("redo RemoveRange", () => p.UndoStack.Redo());
+        Expect("undo RemoveRange again", () => p.UndoStack.Undo());
+
+        Expect("MoveRange", () => GroupSlideEdits.MoveRange(g, indices, 10));
+        Expect("undo MoveRange", () => p.UndoStack.Undo());
+        Expect("redo MoveRange", () => p.UndoStack.Redo());
+        Expect("undo MoveRange again", () => p.UndoStack.Undo());
+
+        Expect("InsertRange", () => GroupSlideEdits.InsertRange(g, 3, Enumerable.Range(0, 5)
+            .Select(_ => (MediaGroupItem.GroupItem)new MediaGroupItem.SlideItem { SlideData = new CustomSlide() })
+            .ToList()));
+        Expect("undo InsertRange", () => p.UndoStack.Undo());
+        Expect("redo InsertRange", () => p.UndoStack.Redo());
+    }
+
+    [TestMethod]
+    public void BatchActions_SlidesStayConsistentWithItems()
     {
         var p = new PlaylistInstance();
         var g = SlideGroup(p, 4);
