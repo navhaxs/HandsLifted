@@ -160,6 +160,24 @@ public class SlideMenuCommandsTests
     });
 
     [TestMethod]
+    public Task PlaylistItemsReplacedByLoad_ClearsMarksEagerly() => DispatcherTestThread.Run(() =>
+    {
+        var vm = new MainViewModel();
+        var g = SlideGroup(vm.Playlist, 5);
+        SlideMarks.Instance.Click(g.Slides[1], g, MarkModifier.Ctrl);
+        SlideMarks.Instance.Click(g.Slides[2], g, MarkModifier.Ctrl);
+        var raised = new System.Collections.Generic.List<string?>();
+        SlideMarks.Instance.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        // a playlist load keeps the PlaylistInstance and swaps its Items
+        vm.Playlist.Items = new PlaylistItemInstanceCollection<Item>();
+
+        CollectionAssert.Contains(raised, "Version", "bindings hear about it without anyone reading the marks");
+        Assert.AreEqual(0, SlideMarks.Instance.Count);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task PlaylistReplaced_ClearsMarks() => DispatcherTestThread.Run(() =>
     {
         var vm = new MainViewModel();

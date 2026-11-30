@@ -307,6 +307,9 @@ public class MainViewModel : ViewModelBase
         // Marked slides belong to one group of one playlist: opening or replacing the playlist drops them.
         this.WhenAnyValue(x => x.Playlist)
             .Subscribe(_ => SlideMarks.Instance.Clear());
+        // ...and so does a load, which replaces Items on the same playlist (SlideMarks.EnsureAlive is the safety net)
+        this.WhenAnyValue(x => x.Playlist.Items)
+            .Subscribe(_ => SlideMarks.Instance.Clear());
 
         // Dirty tracking: change events are hints, the tracker confirms against the saved baseline
         // (so an edit that was undone/reverted clears the indicator, and nothing depends on auto-save).
@@ -753,7 +756,19 @@ public class MainViewModel : ViewModelBase
             });
 
         MessageBus.Current.Listen<MoveSlideCommand>()
-            .Subscribe(moveSlideCommand => SlideMoveService.Execute(Playlist, moveSlideCommand));
+            .Subscribe(moveSlideCommand =>
+            {
+                // never let a failed move escape into the drop handler or end this subscription
+                try
+                {
+                    SlideMoveService.Execute(Playlist, moveSlideCommand);
+                }
+                catch (Exception e)
+                {
+                    Log.Error(e, "Moving slides failed - from {SourceItem} to {DestItem}",
+                        moveSlideCommand.SourceItemUUID, moveSlideCommand.DestItemUUID);
+                }
+            });
 
         MessageBus.Current.Listen<AddFilesToGroupItemCommand>()
             .Subscribe(command =>
