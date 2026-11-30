@@ -16,6 +16,12 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
     public interface ISlideKeyed
     {
         IReadOnlyList<string?>? SlideKeys { get; }
+
+        /// <summary>
+        /// The Sync key of this group item, found by identity so it stays right after the slides are moved,
+        /// deleted or inserted. Null for an item that wasn't produced by the last Sync.
+        /// </summary>
+        string? SlideKeyOf(MediaGroupItem.GroupItem item);
     }
 
     /// <summary>
@@ -41,18 +47,18 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
         }
 
         /// <summary>
-        /// The key of the slide behind <c>group.Items[index]</c>: the group's Sync key when it has one for every
-        /// item, else (as for a PDF that hasn't been synced in this session) a hash of the item's image.
-        /// Null when it can't be told.
+        /// The key of the slide behind <c>group.Items[index]</c>: the item's Sync key (looked up by item identity,
+        /// so moves/deletes/inserts since the Sync can't make it point at another slide), else (an item added since,
+        /// or a group not yet synced in this session) a hash of the item's image. Null when it can't be told.
         /// </summary>
         internal static string? KeyFor(MediaGroupItem group, int index)
         {
             if (index < 0 || index >= group.Items.Count) return null;
+            var item = group.Items[index];
 
-            if (group is ISlideKeyed { SlideKeys: { } keys } && keys.Count == group.Items.Count)
-                return keys[index];
+            if (group is ISlideKeyed keyed && keyed.SlideKeyOf(item) is { } key) return key;
 
-            return group.Items[index] is MediaGroupItem.MediaItem { SourceMediaFilePath: { Length: > 0 } path }
+            return item is MediaGroupItem.MediaItem { SourceMediaFilePath: { Length: > 0 } path }
                 ? KeysFor(new[] { path }, null)[0]
                 : null;
         }

@@ -71,10 +71,15 @@ public class GroupSlideHiddenTests
     private static string SlidesHidden(IItemInstance g) =>
         string.Concat(g.Slides.Select(s => s.IsHidden ? "h" : "v"));
 
-    private static void SetSlideKeys(MediaGroupItem group, params string?[] keys) =>
-        typeof(PDFSlidesGroupItemInstance)
-            .GetField("_slideKeys", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(group, keys.ToList());
+    /// <summary>Registers Sync keys for the group's current items, the way a Sync does (same fields, same Reset).</summary>
+    private static void SetSlideKeys(PDFSlidesGroupItemInstance group, params string?[] keys)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var list = keys.ToList();
+        typeof(PDFSlidesGroupItemInstance).GetField("_slideKeys", flags)!.SetValue(group, list);
+        var map = (SlideKeyMap)typeof(PDFSlidesGroupItemInstance).GetField("_slideKeyMap", flags)!.GetValue(group)!;
+        map.Reset(group.Items.ToList(), list);
+    }
 
     // ---------------- hide / unhide ----------------
 
@@ -231,10 +236,58 @@ public class GroupSlideHiddenTests
     });
 
     [TestMethod]
+    public Task Hide_AfterMove_UsesTheKeyOfTheMovedItem_NotTheKeyAtThatIndex() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var pdf = Pdf(p, 3);
+        SetSlideKeys(pdf, "id:1", "id:2", "id:3");
+
+        GroupSlideEdits.Move(pdf, 0, 2); // order is now 2,3,1
+        GroupSlideEdits.SetHidden(pdf, new[] { 2 }, true); // the original first slide
+
+        CollectionAssert.AreEqual(new[] { "id:1" }, pdf.HiddenSlideKeys);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Hide_AfterCountPreservingDeleteAndInsert_InsertedItemGetsShaKey() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var pdf = Pdf(p, 3);
+        SetSlideKeys(pdf, "id:1", "id:2", "id:3");
+
+        GroupSlideEdits.RemoveAt(pdf, 1);
+        var newPath = Path.Combine(_tempDir, "inserted.png");
+        File.WriteAllBytes(newPath, new byte[] { 9, 9, 9 });
+        GroupSlideEdits.Insert(pdf, 1, Media(newPath)); // same count again
+        GroupSlideEdits.SetHidden(pdf, new[] { 1 }, true);
+
+        Assert.AreEqual(1, pdf.HiddenSlideKeys.Count);
+        StringAssert.StartsWith(pdf.HiddenSlideKeys[0], "sha:");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Hide_TwoSlidesWithTheSameKey_UnhideOne_LeavesOneOccurrence() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var pdf = Pdf(p, 3);
+        SetSlideKeys(pdf, "sha:SAME", "sha:SAME", "id:3");
+
+        GroupSlideEdits.SetHidden(pdf, new[] { 0, 1 }, true);
+        CollectionAssert.AreEqual(new[] { "sha:SAME", "sha:SAME" }, pdf.HiddenSlideKeys);
+
+        GroupSlideEdits.SetHidden(pdf, new[] { 0 }, false);
+        CollectionAssert.AreEqual(new[] { "sha:SAME" }, pdf.HiddenSlideKeys);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task Hide_NullKey_IsSkipped() => DispatcherTestThread.Run(() =>
     {
         var p = new PlaylistInstance();
         var pdf = Pdf(p, 3);
+        ((MediaGroupItem.MediaItem)pdf.Items[1]).SourceMediaFilePath = Path.Combine(_tempDir, "clip.mp4"); // unkeyable
         SetSlideKeys(pdf, "id:1", null, "id:3");
 
         GroupSlideEdits.SetHidden(pdf, new[] { 1, 2 }, true);

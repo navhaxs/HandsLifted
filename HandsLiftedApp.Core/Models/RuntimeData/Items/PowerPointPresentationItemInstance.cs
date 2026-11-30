@@ -329,6 +329,10 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         public IReadOnlyList<string?>? SlideKeys => _slideKeys;
 
+        private readonly SlideKeyMap _slideKeyMap = new();
+
+        public string? SlideKeyOf(GroupItem item) => _slideKeyMap.Get(item);
+
         // PowerPoint slide ids of the last export (null/empty when unavailable, e.g. a legacy .ppt)
         private List<string>? _shownSlideIds;
 
@@ -346,6 +350,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
             var newKeys = SlideIdentity.KeysFor(files, _shownSlideIds);
             _slideKeys = newKeys;
+            _slideKeyMap.Reset(newItems, newKeys);
 
             Items = newItems;
             LastSyncWarning = ReadSyncWarnings(targetDirectory);

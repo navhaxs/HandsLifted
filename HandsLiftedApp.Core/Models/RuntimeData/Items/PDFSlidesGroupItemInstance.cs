@@ -187,6 +187,10 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         public IReadOnlyList<string?>? SlideKeys => _slideKeys;
 
+        private readonly SlideKeyMap _slideKeyMap = new();
+
+        public string? SlideKeyOf(GroupItem item) => _slideKeyMap.Get(item);
+
         private void ApplySlidesFromDirectory(string targetDirectory)
         {
             var oldKeys = _slideKeys;
@@ -208,6 +212,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             // PDF pages have no ids: slides are told apart by their image
             var newKeys = SlideIdentity.KeysFor(files, null);
             _slideKeys = newKeys;
+            _slideKeyMap.Reset(newItems, newKeys);
 
             Items = newItems;
 

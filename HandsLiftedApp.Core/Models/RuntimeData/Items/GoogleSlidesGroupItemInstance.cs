@@ -146,6 +146,10 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         public IReadOnlyList<string?>? SlideKeys => _slideKeys;
 
+        private readonly SlideKeyMap _slideKeyMap = new();
+
+        public string? SlideKeyOf(GroupItem item) => _slideKeyMap.Get(item);
+
         public void Sync()
         {
             if (IsBusy)
@@ -235,6 +239,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                             // Google object ids when they line up with the exported pages, else page images
                             var newKeys = SlideIdentity.KeysFor(files, importStats.SlideObjectIds);
                             _slideKeys = newKeys;
+                            _slideKeyMap.Reset(newItems, newKeys);
 
                             Items = newItems;
 
