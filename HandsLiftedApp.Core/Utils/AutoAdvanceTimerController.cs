@@ -133,9 +133,16 @@ namespace HandsLiftedApp.Core.Utils
 
         private void ApplyTimerConfig(object? sender, EventArgs e)
         {
-            // Flag the advance before stopping, so the UI never sees "stopped and not advancing".
+            // Work out the target first: with every slide hidden there is nothing to advance to, so the timer just
+            // stays stopped (the UI shows paused) instead of flagging an advance that never happens.
+            var nextIndex = -1;
             if (timerConfig?.IsEnabled == true && itemInstance is { Slides.Count: > 0 })
-                SetAdvancing(true);
+            {
+                nextIndex = NextSlideIndex(itemInstance);
+                // Flag the advance before stopping, so the UI never sees "stopped and not advancing".
+                if (nextIndex >= 0)
+                    SetAdvancing(true);
+            }
 
             Timer.Stop();
             // Log.Information($"OnElapsed {parentSlidesGroup.UUID}");
@@ -151,9 +158,9 @@ namespace HandsLiftedApp.Core.Utils
                     
             if (itemInstance != null)
             {
-                if (itemInstance.Slides.Count > 0)
+                if (nextIndex >= 0)
                 {
-                    var slideIndex = (itemInstance.SelectedSlideIndex + 1) % itemInstance.Slides.Count;
+                    var slideIndex = nextIndex;
                     Dispatcher.UIThread.InvokeAsync(() =>
                         MessageBus.Current.SendMessage(new NavigateToSlideReferenceAction()
                             { SlideReference = new SlideReference() { SlideIndex = slideIndex } })
@@ -164,6 +171,14 @@ namespace HandsLiftedApp.Core.Utils
 
             MessageBus.Current.SendMessage(new ActionMessage() { Action = ActionMessage.NavigateSlideAction.NextSlide });
         }
+
+        /// <summary>
+        /// The slide autoplay moves to next: the first visible slide after the selected one, wrapping from the last
+        /// back to the start (regardless of IsLooping). -1 when every slide is hidden. Never a hidden slide, because
+        /// navigation refuses hidden targets and the timer would otherwise stall.
+        /// </summary>
+        internal static int NextSlideIndex(IItemInstance item) =>
+            SlideVisibility.NextVisibleIndex(item.Slides, item.SelectedSlideIndex, +1, wrap: true);
         
         public string FormatTimeSpan(TimeSpan timeSpan)
         {
