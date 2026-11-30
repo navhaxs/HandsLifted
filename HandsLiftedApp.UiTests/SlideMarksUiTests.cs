@@ -235,6 +235,7 @@ public class SlideMarksUiTests
             Assert.AreEqual("Duplicate 3 slides", all.Where(m => m.IsVisible).Select(HeaderOf).FirstOrDefault(h => h.StartsWith("Duplicate")));
             Assert.IsFalse(all.First(m => HeaderOf(m) == "Edit...").IsVisible, "Edit... must hide with several slides marked");
             Assert.IsFalse(all.First(m => HeaderOf(m) == "Change Media...").IsVisible, "Change Media... must hide with several slides marked");
+            Assert.IsFalse(all.First(m => HeaderOf(m) == "Split media group from here").IsVisible, "Split media group from here must hide with several slides marked");
             window.Screenshot("slide-marks-context-menu");
 
             var before = g.Items.Count;
@@ -263,6 +264,7 @@ public class SlideMarksUiTests
             Assert.IsTrue(all.Any(m => HeaderOf(m) == "Delete item" && m.IsVisible));
             Assert.IsTrue(all.Any(m => HeaderOf(m) == "Duplicate" && m.IsVisible));
             Assert.IsTrue(all.First(m => HeaderOf(m) == "Edit...").IsVisible, "Edit... must show for a single custom slide");
+            Assert.IsTrue(all.First(m => HeaderOf(m) == "Split media group from here").IsVisible, "Split media group from here must show for a single slide");
             window.Close();
         });
     }

@@ -279,9 +279,16 @@
                             </MultiBinding>
                         </MenuItem.CommandParameter>
                     </MenuItem>
+                    <!--  Splitting acts on one slide (the split point), so it is hidden when several are marked.  -->
                     <MenuItem Command="{Binding $parent[Window].DataContext.SplitGroupFromHereCommand}"
-                              Header="Split media group from here"
-                              IsVisible="{Binding Converter={StaticResource isDuplicatableSlideConverter}}">
+                              Header="Split media group from here">
+                        <MenuItem.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Converter="{StaticResource isDuplicatableSlideConverter}" />
+                                <Binding Path="$parent[Window].DataContext.SlideMarks.IsMultiple"
+                                         Converter="{x:Static BoolConverters.Not}" />
+                            </MultiBinding>
+                        </MenuItem.IsVisible>
                         <MenuItem.CommandParameter>
                             <MultiBinding>
                                 <Binding />
