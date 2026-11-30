@@ -186,6 +186,28 @@ public class MainViewModel : ViewModelBase
             }
         });
 
+        ToggleSlideHiddenCommand = ReactiveCommand.Create<object>(x =>
+        {
+            if (x is not ReadOnlyCollection<object> parameters) return;
+            try
+            {
+                var slide = (Slide)parameters.ElementAt(0);
+                if (parameters.ElementAt(1) is not MediaGroupItem group || group is not IItemInstance) return;
+
+                // The clicked slide decides the direction for every marked slide (the menu showed "Hide" or "Unhide"
+                // for it); one undo step.
+                var indices = SlideMarks.Instance.ResolveIndices(slide, group);
+                if (indices.Count == 0) return;
+                var hide = !slide.IsHidden;
+                GroupSlideEdits.SetHidden(group, indices, hide);
+                SlideMarks.Instance.Clear();
+            }
+            catch (Exception e)
+            {
+                Log.Error(e.Message);
+            }
+        });
+
         DeleteItemCommand = ReactiveCommand.Create<object>(x =>
         {
             if (x is Item item)
@@ -894,6 +916,9 @@ public class MainViewModel : ViewModelBase
     public ReactiveCommand<object, Unit> ChangeMediaCommand { get; }
     public ReactiveCommand<object, Unit> EditCustomSlideCommand { get; }
     public ReactiveCommand<object, Unit> DuplicateSlideCommand { get; }
+
+    /// <summary>Hides the slide (and every marked slide) from navigation, or unhides it if it is hidden. Parameter: (slide, group).</summary>
+    public ReactiveCommand<object, Unit> ToggleSlideHiddenCommand { get; }
 
     /// <summary>Splits the slide's media group in two, the second starting at that slide. Parameter: (slide, group).</summary>
     public ReactiveCommand<object, Unit> SplitGroupFromHereCommand { get; }

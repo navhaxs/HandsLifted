@@ -54,6 +54,8 @@ namespace HandsLiftedApp.Core.Models.UI
 
         public string DeleteHeader => Count > 1 ? $"Delete {Count} slides" : "Delete item";
         public string DuplicateHeader => Count > 1 ? $"Duplicate {Count} slides" : "Duplicate";
+        public string HideHeader => Count > 1 ? $"Hide {Count} slides" : "Hide";
+        public string UnhideHeader => Count > 1 ? $"Unhide {Count} slides" : "Unhide";
 
         /// <summary>Bumped on every change; views listen to PropertyChanged and re-read <see cref="IsMarked"/>.</summary>
         public int Version => _version;
@@ -268,6 +270,8 @@ namespace HandsLiftedApp.Core.Models.UI
             this.RaisePropertyChanged(nameof(SelectionLabel));
             this.RaisePropertyChanged(nameof(DeleteHeader));
             this.RaisePropertyChanged(nameof(DuplicateHeader));
+            this.RaisePropertyChanged(nameof(HideHeader));
+            this.RaisePropertyChanged(nameof(UnhideHeader));
             this.RaisePropertyChanged(nameof(Version));
         }
     }

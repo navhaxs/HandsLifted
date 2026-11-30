@@ -4,6 +4,8 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
 using HandsLiftedApp.Behaviours;
 using HandsLiftedApp.Core.Models;
@@ -20,7 +22,8 @@ namespace HandsLiftedApp.Controls.Behaviours
     /// Slide thumbnail input: a plain left click navigates to the slide; in a media group, shift/ctrl + left click
     /// marks slides (<see cref="SlideMarkHost"/>) without navigating; a left drag starts a slide drag-and-drop
     /// (all marked slides when a marked slide is dragged). Right-click never navigates. Also keeps the
-    /// <c>marked</c> class of the owning <see cref="ListBoxItem"/> in sync with the marks.
+    /// <c>marked</c> class of the owning <see cref="ListBoxItem"/> in sync with the marks and its <c>hidden</c> class in
+    /// sync with <see cref="Slide.IsHidden"/> (a plain click on a hidden slide does nothing).
     /// Attached inside the ListBoxItem template, so <see cref="Behavior.AssociatedObject"/> is a template part.
     /// </summary>
     public sealed class SlideThumbnailBehavior : Behavior<Control>
@@ -32,6 +35,7 @@ namespace HandsLiftedApp.Controls.Behaviours
             AvaloniaProperty.Register<DragControlBehavior, Control?>(nameof(TargetControl));
 
         private const string MarkedClass = "marked";
+        private const string HiddenClass = "hidden";
 
         private Control? _parent;
         private Point? _pointerPressedInitialPoint;
@@ -85,6 +89,8 @@ namespace HandsLiftedApp.Controls.Behaviours
             }
 
             UnsubscribeMarks();
+            if (_observedSlide != null) _observedSlide.PropertyChanged -= Slide_PropertyChanged;
+            _observedSlide = null;
             _parent = null;
         }
 
@@ -96,11 +102,14 @@ namespace HandsLiftedApp.Controls.Behaviours
             _subscribedHost = SlideMarkHost.Current;
             if (_subscribedHost != null) _subscribedHost.PropertyChanged += Marks_PropertyChanged;
             SyncMarkedClass();
+            ObserveSlide();
         }
 
         protected override void OnDetachedFromVisualTree()
         {
             UnsubscribeMarks();
+            if (_observedSlide != null) _observedSlide.PropertyChanged -= Slide_PropertyChanged;
+            _observedSlide = null;
         }
 
         private void UnsubscribeMarks()
@@ -116,7 +125,11 @@ namespace HandsLiftedApp.Controls.Behaviours
             if (e.PropertyName == nameof(ISlideMarkHost.Version)) SyncMarkedClass();
         }
 
-        private void Source_DataContextChanged(object? sender, EventArgs e) => SyncMarkedClass();
+        private void Source_DataContextChanged(object? sender, EventArgs e)
+        {
+            SyncMarkedClass();
+            ObserveSlide();
+        }
 
         private void SyncMarkedClass()
         {
@@ -124,6 +137,38 @@ namespace HandsLiftedApp.Controls.Behaviours
             if (FindListBoxItem(source) is not { } listBoxItem) return;
             var marked = SlideMarkHost.Current is { } host && source.DataContext is Slide slide && host.IsMarked(slide);
             listBoxItem.Classes.Set(MarkedClass, marked);
+        }
+
+        // The slide whose IsHidden drives the "hidden" class. Observed only while in the visual tree (like the marks),
+        // so a thumbnail that leaves the tree is not kept alive by the slide.
+        private Slide? _observedSlide;
+
+        private void ObserveSlide()
+        {
+            var slide = AssociatedObject?.IsAttachedToVisualTree() == true ? AssociatedObject.DataContext as Slide : null;
+            if (!ReferenceEquals(slide, _observedSlide))
+            {
+                if (_observedSlide != null) _observedSlide.PropertyChanged -= Slide_PropertyChanged;
+                _observedSlide = slide;
+                if (_observedSlide != null) _observedSlide.PropertyChanged += Slide_PropertyChanged;
+            }
+
+            SyncHiddenClass();
+        }
+
+        private void Slide_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(Slide.IsHidden)) return;
+            // A re-import (Sync) may re-apply hidden flags off the UI thread; classes must change on it.
+            if (Dispatcher.UIThread.CheckAccess()) SyncHiddenClass();
+            else Dispatcher.UIThread.Post(SyncHiddenClass);
+        }
+
+        private void SyncHiddenClass()
+        {
+            if (AssociatedObject is not { } source) return;
+            if (FindListBoxItem(source) is not { } listBoxItem) return;
+            listBoxItem.Classes.Set(HiddenClass, source.DataContext is Slide { IsHidden: true });
         }
 
         private static ListBoxItem? FindListBoxItem(Control source) =>
@@ -204,6 +249,10 @@ namespace HandsLiftedApp.Controls.Behaviours
                             marks.Click(slide, group, gesture);
                             if (gesture != SlideMarkGesture.None) return; // marking never navigates
                         }
+
+                        // A hidden slide can't be taken live by a plain click (it can still be marked, above, and
+                        // right-clicked for its menu): that is what hiding is for.
+                        if (slide.IsHidden) return;
 
                         var slideReference = new SlideReference()
                             { ItemUUID = item.UUID, SlideIndex = sourceListBoxIndex };

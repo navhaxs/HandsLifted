@@ -129,6 +129,95 @@ public class SlideMenuCommandsTests
     });
 
     [TestMethod]
+    public Task ToggleSlideHidden_HidesSlide() => DispatcherTestThread.Run(async () =>
+    {
+        var vm = new MainViewModel();
+        var g = SlideGroup(vm.Playlist, 3);
+        var s = g.Slides.ToList();
+
+        await Run(vm.ToggleSlideHiddenCommand, Param(s[1], g));
+
+        Assert.IsTrue(g.Items[1].IsHidden);
+        Assert.IsFalse(g.Items[0].IsHidden);
+        Assert.IsFalse(g.Items[2].IsHidden);
+        Assert.IsTrue(vm.Playlist.UndoStack.CanUndo, "hiding is undoable");
+    });
+
+    [TestMethod]
+    public Task ToggleSlideHidden_OnHiddenSlide_Unhides() => DispatcherTestThread.Run(async () =>
+    {
+        var vm = new MainViewModel();
+        var g = SlideGroup(vm.Playlist, 3);
+        var s = g.Slides.ToList();
+        await Run(vm.ToggleSlideHiddenCommand, Param(s[1], g));
+        Assert.IsTrue(g.Items[1].IsHidden, "precondition");
+
+        await Run(vm.ToggleSlideHiddenCommand, Param(g.Slides[1], g));
+
+        Assert.IsFalse(g.Items[1].IsHidden);
+    });
+
+    [TestMethod]
+    public Task ToggleSlideHidden_WithMarks_HidesAllMarked_ThenClearsMarks() => DispatcherTestThread.Run(async () =>
+    {
+        var vm = new MainViewModel();
+        var g = SlideGroup(vm.Playlist, 5);
+        var s = g.Slides.ToList();
+        SlideMarks.Instance.Click(s[1], g, MarkModifier.Ctrl);
+        SlideMarks.Instance.Click(s[3], g, MarkModifier.Ctrl);
+
+        await Run(vm.ToggleSlideHiddenCommand, Param(s[3], g));
+
+        CollectionAssert.AreEqual(new[] { false, true, false, true, false }, g.Items.Select(i => i.IsHidden).ToArray());
+        Assert.AreEqual(0, SlideMarks.Instance.Count, "marks are cleared after the action");
+
+        vm.Playlist.UndoStack.Undo();
+        Assert.IsFalse(g.Items.Any(i => i.IsHidden), "one undo step reverts both");
+        Assert.IsFalse(vm.Playlist.UndoStack.CanUndo, "the hide was a single step");
+    });
+
+    [TestMethod]
+    public Task ToggleSlideHidden_ClickedSlideDecidesDirection_ForAllMarked() => DispatcherTestThread.Run(async () =>
+    {
+        var vm = new MainViewModel();
+        var g = SlideGroup(vm.Playlist, 4);
+        var s = g.Slides.ToList();
+        await Run(vm.ToggleSlideHiddenCommand, Param(s[1], g)); // only slide 1 hidden
+        SlideMarks.Instance.Click(g.Slides[1], g, MarkModifier.Ctrl);
+        SlideMarks.Instance.Click(g.Slides[2], g, MarkModifier.Ctrl);
+
+        // the clicked slide (2) is visible, so the action is "hide" for both marked slides
+        await Run(vm.ToggleSlideHiddenCommand, Param(g.Slides[2], g));
+
+        CollectionAssert.AreEqual(new[] { false, true, true, false }, g.Items.Select(i => i.IsHidden).ToArray());
+    });
+
+    [TestMethod]
+    public Task HideHeader_ReflectsMarkCount() => DispatcherTestThread.Run(() =>
+    {
+        var vm = new MainViewModel();
+        var g = SlideGroup(vm.Playlist, 5);
+        var s = g.Slides.ToList();
+        Assert.AreEqual("Hide", SlideMarks.Instance.HideHeader);
+        Assert.AreEqual("Unhide", SlideMarks.Instance.UnhideHeader);
+
+        var raised = new System.Collections.Generic.List<string?>();
+        SlideMarks.Instance.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        SlideMarks.Instance.Click(s[1], g, MarkModifier.Ctrl);
+        SlideMarks.Instance.Click(s[2], g, MarkModifier.Ctrl);
+        SlideMarks.Instance.Click(s[3], g, MarkModifier.Ctrl);
+
+        Assert.AreEqual("Hide 3 slides", SlideMarks.Instance.HideHeader);
+        Assert.AreEqual("Unhide 3 slides", SlideMarks.Instance.UnhideHeader);
+        CollectionAssert.Contains(raised, "HideHeader");
+        CollectionAssert.Contains(raised, "UnhideHeader");
+
+        SlideMarks.Instance.Clear();
+        Assert.AreEqual("Hide", SlideMarks.Instance.HideHeader);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task Delete_MarkedSlides_ThenUndo_PrunesMarks_NoStaleReferences() => DispatcherTestThread.Run(() =>
     {
         var vm = new MainViewModel();
