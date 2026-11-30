@@ -34,7 +34,7 @@ namespace HandsLiftedApp.Core.Undo
 
         /// <param name="regenerate">
         /// Whether the group's generated slides are rebuilt straight away. The editor windows pass false, as they
-        /// rebuild on "Apply". Undo and redo always rebuild.
+        /// rebuild on "Apply". Undo and redo always rebuild (except <see cref="SetHidden"/>, see there).
         /// </param>
         public static void Insert(MediaGroupItem group, int index, MediaGroupItem.GroupItem item,
             string description = "Add Slide", bool regenerate = true) =>
@@ -88,9 +88,15 @@ namespace HandsLiftedApp.Core.Undo
         /// <summary>
         /// Hides or unhides the slides at <paramref name="indices"/> as one undo step. Records nothing if every one of
         /// them is already in the requested state. Never navigates or changes the selected slide.
+        ///
+        /// Only flips flags: the existing slide objects are updated in place, so the live slide is never rebuilt (for a
+        /// PDF / PowerPoint / Google Slides / online-video group a rebuild makes new slide objects, which the projector
+        /// would re-show and a playing video would restart). Undo and redo do the same. Only when the group's slides
+        /// don't map one-to-one onto its items are the slides rebuilt instead, whatever <paramref name="regenerate"/>
+        /// says; true forces a rebuild anyway.
         /// </summary>
         public static void SetHidden(MediaGroupItem group, IReadOnlyList<int> indices, bool hidden,
-            string? description = null, bool regenerate = true)
+            string? description = null, bool regenerate = false)
         {
             var sorted = SortedDistinct(group, indices);
             if (sorted.Length == 0) return;
@@ -152,7 +158,8 @@ namespace HandsLiftedApp.Core.Undo
         public void Do()
         {
             var group = Resolve();
-            var regenerate = _hasRun || _regenerateOnFirstDo; // redo always rebuilds
+            // redo rebuilds unless the action says it needn't
+            var regenerate = _hasRun ? RegenerateOnUndoRedo(group) : _regenerateOnFirstDo;
             _hasRun = true;
             Apply(group, () => DoCore(group), regenerate);
             AfterDo(group);
@@ -161,9 +168,16 @@ namespace HandsLiftedApp.Core.Undo
         public void Undo()
         {
             var group = Resolve();
-            Apply(group, () => UndoCore(group), regenerate: true);
+            Apply(group, () => UndoCore(group), RegenerateOnUndoRedo(group));
             AfterUndo(group);
         }
+
+        /// <summary>
+        /// Whether undo and redo rebuild the group's generated slides (and so restore the selection). True for every
+        /// edit that changes which slides there are; an action that keeps the existing slide objects up to date itself
+        /// can return false, so undo/redo don't replace the live slide.
+        /// </summary>
+        protected virtual bool RegenerateOnUndoRedo(MediaGroupItem group) => true;
 
         protected abstract void DoCore(MediaGroupItem group);
         protected abstract void UndoCore(MediaGroupItem group);

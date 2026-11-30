@@ -199,7 +199,8 @@ public class MainViewModel : ViewModelBase
                 var indices = SlideMarks.Instance.ResolveIndices(slide, group);
                 if (indices.Count == 0) return;
                 var hide = !slide.IsHidden;
-                GroupSlideEdits.SetHidden(group, indices, hide);
+                // no rebuild: the live slide must stay the same object (hiding is done live, mid-service)
+                GroupSlideEdits.SetHidden(group, indices, hide, regenerate: false);
                 SlideMarks.Instance.Clear();
             }
             catch (Exception e)

@@ -14,8 +14,11 @@ namespace HandsLiftedApp.Core.Undo
     /// <see cref="MediaGroupItem.HiddenSlideKeys"/> in step, since those groups write no items to the playlist XML
     /// and Sync re-applies the hidden state from the keys.
     ///
-    /// The selected slide is never changed (hiding is not navigation); the base class keeps the selection across
-    /// the regenerate.
+    /// The selected slide is never changed (hiding is not navigation), and the slides are not rebuilt: the flag is
+    /// also set on the existing slide objects, so the live slide stays the very same object (a rebuild gives PDF /
+    /// PowerPoint / Google Slides / online-video groups new slide objects, which the projector would re-show and a
+    /// playing video would restart). That needs slide i to be the slide of item i; when the group's slides don't map
+    /// one-to-one onto its items, the slides are rebuilt instead (the base class then keeps the selection).
     /// </summary>
     internal sealed class SetGroupSlidesHiddenAction : GroupSlideAction
     {
@@ -25,10 +28,25 @@ namespace HandsLiftedApp.Core.Undo
         private List<string>? _oldKeys;
 
         public SetGroupSlidesHiddenAction(MediaGroupItem group, int[] sortedIndices, bool hidden, string description,
-            bool regenerate) : base(group, description, regenerate)
+            bool regenerate) : base(group, description, regenerate || !SlidesMapOneToOne(group))
         {
             _indices = sortedIndices;
             _hidden = hidden;
+        }
+
+        protected override bool RegenerateOnUndoRedo(MediaGroupItem group) => !SlidesMapOneToOne(group);
+
+        /// <summary>Whether <c>Slides[i]</c> is the slide generated for <c>Items[i]</c>.</summary>
+        private static bool SlidesMapOneToOne(MediaGroupItem group) =>
+            group is IItemInstance instance && instance.Slides.Count == group.Items.Count;
+
+        /// <summary>Copies the addressed items' flags onto their existing slide objects (when they map one-to-one).</summary>
+        private void MirrorOntoSlides(MediaGroupItem group)
+        {
+            if (!SlidesMapOneToOne(group)) return; // rebuilt by the base class instead
+            var slides = ((IItemInstance)group).Slides; // for sync-based groups a copy, holding the same objects
+            foreach (var i in _indices)
+                if (slides[i] is { } slide) slide.IsHidden = group.Items[i].IsHidden;
         }
 
         protected override void DoCore(MediaGroupItem group)
@@ -53,6 +71,7 @@ namespace HandsLiftedApp.Core.Undo
             }
 
             foreach (var item in items) item.IsHidden = _hidden;
+            MirrorOntoSlides(group);
         }
 
         /// <summary>
@@ -75,6 +94,7 @@ namespace HandsLiftedApp.Core.Undo
                 ItemAt(group, _indices[n]).IsHidden = _oldFlags[n];
 
             if (_oldKeys != null) group.HiddenSlideKeys = _oldKeys.ToList();
+            MirrorOntoSlides(group);
         }
     }
 }

@@ -498,6 +498,96 @@ public class GroupSlideHiddenTests
         Assert.AreEqual(1, g.SelectedSlideIndex);
     });
 
+    /// <summary>Groups whose GenerateSlides() builds NEW slide objects (so a regenerate would re-send the live slide).</summary>
+    private static IEnumerable<(string Name, Func<PlaylistInstance, MediaGroupItem> Make)> RegeneratingGroups()
+    {
+        yield return ("Pdf", p => new PDFSlidesGroupItemInstance(p) { Title = "Pdf" });
+        yield return ("PowerPoint", p => new PowerPointPresentationItemInstance(p) { Title = "Deck" });
+        yield return ("GoogleSlides", p => new GoogleSlidesGroupItemInstance(p) { Title = "G" });
+    }
+
+    private static void AssertSameSlides(IReadOnlyList<HandsLiftedApp.Data.Slides.Slide> expected, IItemInstance g,
+        string message)
+    {
+        var actual = g.Slides;
+        Assert.AreEqual(expected.Count, actual.Count, message);
+        for (var i = 0; i < expected.Count; i++) Assert.AreSame(expected[i], actual[i], $"{message}: slide {i}");
+    }
+
+    [TestMethod]
+    public Task Hide_InGroupThatRegeneratesNewSlides_KeepsSlideObjectsAndLiveSlide_ThroughUndoRedo() =>
+        DispatcherTestThread.Run(async () =>
+        {
+            foreach (var (name, make) in RegeneratingGroups())
+            {
+                var p = new PlaylistInstance();
+                var g = make(p);
+                for (var i = 0; i < 3; i++)
+                {
+                    var path = Path.Combine(_tempDir, $"{name}{i}.png");
+                    File.WriteAllBytes(path, new byte[] { 7, (byte)i });
+                    g.Items.Add(Media(path));
+                }
+
+                p.Items.Add(g);
+                GroupSlideAction.Regenerate(g);
+                p.UndoStack.Clear();
+                var instance = (IItemInstance)g;
+                p.SelectedItemIndex = 0;
+                instance.SelectedSlideIndex = 1;
+                await Task.Delay(150);
+                var slides = instance.Slides.ToList();
+                var live = instance.ActiveSlide;
+                Assert.AreSame(slides[1], live, name + ": precondition");
+
+                GroupSlideEdits.SetHidden(g, new[] { 1 }, true); // hide the live slide itself
+                await Task.Delay(150);
+                AssertSameSlides(slides, instance, name + " after hide");
+                Assert.AreSame(live, instance.ActiveSlide, name + " after hide");
+                Assert.AreEqual(1, instance.SelectedSlideIndex, name);
+                Assert.AreEqual("vhv", Hidden(g), name);
+                Assert.AreEqual("vhv", SlidesHidden(instance), name);
+
+                p.UndoStack.Undo();
+                await Task.Delay(150);
+                AssertSameSlides(slides, instance, name + " after undo");
+                Assert.AreSame(live, instance.ActiveSlide, name + " after undo");
+                Assert.AreEqual("vvv", Hidden(g), name);
+                Assert.AreEqual("vvv", SlidesHidden(instance), name);
+
+                p.UndoStack.Redo();
+                await Task.Delay(150);
+                AssertSameSlides(slides, instance, name + " after redo");
+                Assert.AreSame(live, instance.ActiveSlide, name + " after redo");
+                Assert.AreEqual("vhv", Hidden(g), name);
+                Assert.AreEqual("vhv", SlidesHidden(instance), name);
+            }
+        });
+
+    [TestMethod]
+    public Task Hide_WhenSlidesDontMapOneToOneOntoItems_StillRegenerates() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = new MediaGroupItemInstance(p) { Title = "G" };
+        g.Items.Add(Media("a.png"));
+        g.Items.Add(new MediaGroupItem.MediaItem { SourceMediaFilePath = null }); // makes no slide
+        g.Items.Add(Media("c.png"));
+        p.Items.Add(g);
+        g.GenerateSlides();
+        p.UndoStack.Clear();
+        Assert.AreEqual(2, g.Slides.Count, "precondition");
+
+        GroupSlideEdits.SetHidden(g, new[] { 2 }, true);
+        Assert.AreEqual("vh", SlidesHidden(g));
+
+        p.UndoStack.Undo();
+        Assert.AreEqual("vv", SlidesHidden(g));
+
+        p.UndoStack.Redo();
+        Assert.AreEqual("vh", SlidesHidden(g));
+        return Task.CompletedTask;
+    });
+
     [TestMethod]
     public Task HideSlide_InPdfGroup_KeepsSelectedSlide() => DispatcherTestThread.Run(async () =>
     {

@@ -144,6 +144,31 @@ public class SlideMenuCommandsTests
     });
 
     [TestMethod]
+    public Task ToggleSlideHidden_InPdfGroup_KeepsTheLiveSlideObject() => DispatcherTestThread.Run(async () =>
+    {
+        var vm = new MainViewModel();
+        var pdf = new PDFSlidesGroupItemInstance(vm.Playlist) { Title = "Pdf" };
+        for (var i = 0; i < 3; i++) pdf.Items.Add(new MediaGroupItem.MediaItem { SourceMediaFilePath = $"p{i}.png" });
+        vm.Playlist.Items.Add(pdf);
+        pdf.GenerateSlides();
+        vm.Playlist.UndoStack.Clear();
+        vm.Playlist.SelectedItemIndex = 0;
+        pdf.SelectedSlideIndex = 1;
+        await Task.Delay(150);
+        var slides = pdf.Slides.ToList();
+        var live = pdf.ActiveSlide;
+
+        // hiding the live slide must not rebuild it (that would re-send it to the projector)
+        await Run(vm.ToggleSlideHiddenCommand, new ReadOnlyCollection<object>(new object[] { slides[1], pdf }));
+        await Task.Delay(150);
+
+        Assert.IsTrue(pdf.Items[1].IsHidden);
+        Assert.IsTrue(slides[1].IsHidden);
+        Assert.AreSame(live, pdf.ActiveSlide);
+        for (var i = 0; i < 3; i++) Assert.AreSame(slides[i], pdf.Slides[i]);
+    });
+
+    [TestMethod]
     public Task ToggleSlideHidden_OnHiddenSlide_Unhides() => DispatcherTestThread.Run(async () =>
     {
         var vm = new MainViewModel();
