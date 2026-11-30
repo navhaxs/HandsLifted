@@ -1,0 +1,34 @@
+<UserControl
+    x:Class="HandsLiftedApp.Core.Views.SlideMarksBar"
+    x:CompileBindings="False"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Floating "N slides selected  [Clear]" pill over the slides pane. DataContext is the MainViewModel (inherited
+        from MainView); visible only while slides are marked. Styled like the toast in MainWindow.axaml. Only the
+        pill itself takes pointer input (the UserControl has no background), and Clear is Focusable=False so it can
+        never steal keyboard focus from MainView.
+    -->
+    <Border
+        Background="#E6303036"
+        BorderBrush="#9a93cd"
+        BorderThickness="1"
+        CornerRadius="8"
+        IsVisible="{Binding SlideMarks.HasMarks}"
+        Padding="12,6">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock
+                FontSize="14"
+                Foreground="White"
+                Text="{Binding SlideMarks.SelectionLabel}"
+                VerticalAlignment="Center" />
+            <Button
+                Click="OnClearClick"
+                Content="Clear"
+                Focusable="False"
+                ToolTip.Tip="Unselect all slides"
+                VerticalAlignment="Center" />
+        </StackPanel>
+    </Border>
+</UserControl>
