@@ -4,7 +4,7 @@
 
 **Goal:** Let the operator hide/unhide any slide of a media group from its context menu; hidden slides persist in the playlist XML, show greyed in the slides view, are skipped by next/prev/autoplay, and can't be clicked live.
 
-**Architecture:** `IsHidden` lives on the persisted `MediaGroupItem.GroupItem` (plus a saved `SlideKey` on `MediaItem` so Sync can re-apply it through the existing `SlideIdentity` matching). The runtime `Slide` mirrors it. One `SlideVisibility` helper does every "next/previous visible slide" lookup; `PlaylistInstance` navigation, autoplay and the click path all go through it. Hide/unhide is one undoable `GroupSlideAction`.
+**Architecture:** `IsHidden` lives on the persisted `MediaGroupItem.GroupItem`; for PDF / PowerPoint / Google Slides groups (which save no items) the group instead saves `HiddenSlideKeys`, and Sync re-applies them through the existing `SlideIdentity` key matching. The runtime `Slide` mirrors it. One `SlideVisibility` helper does every "next/previous visible slide" lookup; `PlaylistInstance` navigation, autoplay and the click path all go through it. Hide/unhide is one undoable `GroupSlideAction`.
 
 **Tech Stack:** C# / .NET 10, Avalonia 12, ReactiveUI, MSTest (`HandsLiftedApp.Tests`, `HandsLiftedApp.UiTests`). Run tests with `tools\test.ps1` (`-Project Tests -Filter Name`).
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Work only in this worktree (`.claude/worktrees/hide-slides`, branch `worktree-hide-slides`). Never edit the main checkout.
-- XML: `IsHidden` is omitted when false (old files load unchanged); `SlideKey` omitted when null.
+- XML: `IsHidden` is omitted when false (old files load unchanged); `HiddenSlideKeys` (PDF / PowerPoint / Google Slides groups only) is omitted when empty. PDF / PowerPoint / Google Slides groups write no `Items`, so their hidden state lives only in `HiddenSlideKeys` (Ruling 2, Task 4).
 - Applies to media groups only (`MediaGroupItem and IItemInstance`); song/scripture slides never hidden.
 - Never navigate the projector as a side effect of hide/unhide (the live slide stays live).
 - Hide/unhide is undoable (one step for all marked slides); Sync stays non-undoable.
@@ -127,27 +127,36 @@ Failure modes the spec implies but the happy-path tasks don't pin; each has a te
 ### Task 4: Undoable hide/unhide action and slide keys
 
 **Files:**
+- Modify: `HandsLiftedApp.Data/Models/Items/MediaGroupItem.cs` (remove `MediaItem.SlideKey`; add `MediaGroupItem.HiddenSlideKeys`)
+- Modify: `HandsLiftedApp.Core/HandsLiftedDocXmlSerializer.cs` (drop `SlideKey` copy in `SerializeGroupItems`; copy `HiddenSlideKeys` in the PowerPoint / Google Slides / PDF branches of `SerializeItem`)
+- Modify: `HandsLiftedApp.Core/ItemInstanceFactory.cs` (copy `HiddenSlideKeys` in the PowerPoint / Google Slides / PDF branches)
 - Modify: `HandsLiftedApp.Core/Models/RuntimeData/SlideIdentity.cs` (add `ISlideKeyed`, `KeyFor`)
 - Modify: `PDFSlidesGroupItemInstance.cs`, `PowerPointPresentationItemInstance.cs`, `GoogleSlidesGroupItemInstance.cs` (implement `ISlideKeyed`)
 - Create: `HandsLiftedApp.Core/Undo/GroupSlideHiddenAction.cs`
 - Modify: `HandsLiftedApp.Core/Undo/GroupSlideActions.cs` (`GroupSlideEdits.SetHidden`)
+- Modify: `HandsLiftedApp.Tests/Models/Items/HiddenSlideTests.cs` (drop the `SlideKey` assertions Task 1 added)
 - Test: `HandsLiftedApp.Tests/Undo/GroupSlideHiddenTests.cs` (new; reuse the `Group(...)`/`Paths(...)` helper style of `GroupSlideActionsTests`)
 
+**Why group-level keys (Ruling 2):** PDF, PowerPoint and Google Slides groups write **no** `Items` to the playlist XML (`SerializeItem` omits them; slides are rebuilt by Sync after load), so a per-item flag can never persist for them. Their hidden state is saved as a list of slide keys on the group (`HiddenSlideKeys`), and Sync (Task 5) re-applies it. Hand-made media groups and online video persist `IsHidden` per item (Task 1) and need no keys. `MediaItem.SlideKey` is therefore removed again.
+
 **Interfaces:**
-- Consumes: `GroupItem.IsHidden`, `MediaItem.SlideKey` (Task 1); `GroupSlideAction` base (`DoCore/UndoCore`, `ItemAt`).
+- Consumes: `GroupItem.IsHidden` (Task 1); `GroupSlideAction` base (`DoCore/UndoCore`, `ItemAt`).
 - Produces:
-  - `public interface ISlideKeyed { IReadOnlyList<string?>? SlideKeys { get; } }` (Core, `HandsLiftedApp.Core.Models.RuntimeData`); the three sync instances return their private `_slideKeys`.
+  - `MediaGroupItem.HiddenSlideKeys : List<string>` (never null; XML `<HiddenSlideKeys><Key>..</Key></HiddenSlideKeys>`, omitted entirely when empty via `ShouldSerializeHiddenSlideKeys()`); the setter raises `PropertyChanged` and `ContentChanged` (so dirty tracking sees it). Only sync-based groups ever have entries.
+  - `public interface ISlideKeyed { IReadOnlyList<string?>? SlideKeys { get; } }` (Core, `HandsLiftedApp.Core.Models.RuntimeData`); the three sync instances return their private `_slideKeys`. A group `is ISlideKeyed` identifies the sync-based groups.
   - `internal static string? SlideIdentity.KeyFor(MediaGroupItem group, int index)` - if `group is ISlideKeyed { SlideKeys: { } keys }` and `keys.Count == group.Items.Count` return `keys[index]`; else if the item is a `MediaItem` with a path return `KeysFor(new[]{path}, null)[0]` (sha); else null.
   - `public static void GroupSlideEdits.SetHidden(MediaGroupItem group, IReadOnlyList<int> indices, bool hidden, string? description = null, bool regenerate = true)` - validates via `SortedDistinct`; records nothing if every addressed item already has `IsHidden == hidden`; default description "Hide Slide"/"Hide Slides"/"Unhide Slide"/"Unhide Slides".
-  - `internal sealed class SetGroupSlidesHiddenAction : GroupSlideAction`: `DoCore` stores each item's old `IsHidden`/`SlideKey`, sets `IsHidden = hidden`, and sets `SlideKey` (for `MediaItem`s) to `KeyFor(group, i)` when hiding, `null` when unhiding; `UndoCore` restores both.
+  - `internal sealed class SetGroupSlidesHiddenAction : GroupSlideAction`: `DoCore` stores each addressed item's old `IsHidden` and (for `ISlideKeyed` groups) a copy of the old `HiddenSlideKeys`; sets `IsHidden = hidden`; for `ISlideKeyed` groups adds `KeyFor(group, i)` to `HiddenSlideKeys` when hiding (skip null keys) and removes one occurrence when unhiding (assign a new list so the setter fires); `UndoCore` restores flags and the old list.
 
 - [ ] **Step 1: Failing tests** (`GroupSlideHiddenTests`):
   - `Hide_SetsFlag_UndoRestores_RedoReapplies` (3 slides, hide index 1; `Items[1].IsHidden`; `Slides[1].IsHidden` after regenerate; undo then redo).
-  - `HideSeveral_IsOneUndoStep`; `Unhide_ClearsSlideKey_UndoRestoresIt`.
+  - `HideSeveral_IsOneUndoStep`.
   - `Hide_AlreadyHidden_RecordsNothing` (`p.UndoStack` has no new step).
-  - `Hide_MediaItem_StoresSlideKey`: temp `.png` file with known bytes; `SlideKey` starts with `sha:`.
-  - `Hide_PdfGroupWithSlideKeys_UsesGroupKey`: a `PDFSlidesGroupItemInstance` test subclass or reflection-set `_slideKeys` is acceptable; `SlideKey == "id:1"` style value taken from `SlideKeys`.
-  - `DeleteGroupWithHiddenSlide_ThenUndo_HiddenFlagsReturn` (Review Focus 4; delete the item through `p.UndoStack` the way `PlaylistItemActionsTests` does, undo, assert flags).
+  - `Hide_HandMadeGroup_LeavesHiddenSlideKeysEmpty`.
+  - `Hide_PdfGroup_AddsSlideKeyToGroup_UnhideRemovesIt_UndoRestores`: `PDFSlidesGroupItemInstance` with temp `.png` files; `HiddenSlideKeys` gets one `sha:` entry on hide, none on unhide, and undo of the unhide brings it back.
+  - `Hide_PdfGroupWithSlideKeys_UsesGroupKey`: set `_slideKeys` by reflection (or an exposed test hook) to `id:1,id:2,id:3`; hiding index 1 stores `id:2`.
+  - `HiddenSlideKeys_RoundTripThroughPlaylistXml_ForPdfPowerPointAndGoogleSlides` (serialize + deserialize a playlist with each of the three group types; keys survive; empty list writes no element).
+  - `DeleteGroupWithHiddenSlide_ThenUndo_HiddenFlagsReturn` (Review Focus 4; hand-made group, delete through `p.UndoStack` the way `PlaylistItemActionsTests` does, undo, assert `IsHidden`; and the same for a PDF group's `HiddenSlideKeys`).
   - `HideSlide_DoesNotChangeSelectedSlide` (selected slide stays selected, never navigates).
 - [ ] **Step 2: Run** `tools\test.ps1 -Project Tests -Filter GroupSlideHidden`; Expected: FAIL.
 - [ ] **Step 3: Implement** the interface, `KeyFor`, the action and `SetHidden` per Interfaces. Description text goes through the existing undo menu text path unchanged.
@@ -164,18 +173,19 @@ Failure modes the spec implies but the happy-path tasks don't pin; each has a te
 - Test: `HandsLiftedApp.Tests/Undo/SlideIdentityHiddenTests.cs` (new; temp `.png` files with distinct bytes, `SlideIdentity` is `internal` and the tests assembly has `InternalsVisibleTo`)
 
 **Interfaces:**
-- Consumes: `SlideKey`/`IsHidden` (Task 1).
-- Produces: `internal static void SlideIdentity.CarryHidden(IReadOnlyList<MediaGroupItem.GroupItem> oldItems, IReadOnlyList<MediaGroupItem.GroupItem> newItems, IReadOnlyList<string?> newKeys, IReadOnlyList<string> newFiles)`. For each old hidden `MediaItem` with a `SlideKey` (in old order): pick the unused new index with an equal key, closest to the old index (same tie rule as `MapIndex`, **one-to-one**: a new slide is claimed at most once); if none and the old key starts with `sha:` while `newKeys` are not `sha:` keys, retry against lazily computed `KeysFor(newFiles, null)`. Matched new `MediaItem` gets `IsHidden = true` and `SlideKey = newKeys[j]`. Unmatched old hidden slides are dropped.
-- Each Sync call site: capture `var oldItems = Items.ToList();` before `Items = newItems`, then call `CarryHidden(oldItems, newItems, newKeys, files)` after `newKeys` is computed and **before** `GenerateSlides()`.
+- Consumes: `MediaGroupItem.HiddenSlideKeys`, `IsHidden` (Tasks 1 and 4).
+- Produces: `internal static void SlideIdentity.CarryHidden(MediaGroupItem group, IReadOnlyList<MediaGroupItem.GroupItem> newItems, IReadOnlyList<string?> newKeys, IReadOnlyList<string> newFiles)`. It reads the persisted `group.HiddenSlideKeys`. For each stored key (in list order) it claims the first not-yet-claimed new index whose key is equal (**one-to-one**: a new slide is claimed at most once, so n stored keys hide at most n slides; identical pages cannot be told apart, so the earliest unclaimed one is taken). If none and the stored key starts with `sha:` while `newKeys` are not `sha:` keys, retry against lazily computed `KeysFor(newFiles, null)` (computed at most once per call). Each claimed new `MediaItem` gets `IsHidden = true`. Afterwards `group.HiddenSlideKeys` is replaced by a new list of `newKeys[j]` for the claimed slides (so removed pages drop out and the key scheme refreshes). Does nothing when the stored list is empty. Works on `HiddenSlideKeys`, never on old items, because after a load the group has no old items (nothing is saved for them).
+- Each Sync call site (PDF, PowerPoint, Google Slides) calls `CarryHidden(this, newItems, newKeys, files)` after `newKeys` is computed and **before** `GenerateSlides()`. No other Sync-site change.
 
-- [ ] **Step 1: Failing tests** (`SlideIdentityHiddenTests`):
-  - `CarryHidden_SameFileContent_ReHidesAtNewPosition` (pages A,B,C hidden B; new order C,B,A,D -> only B hidden, new `SlideKey` set).
-  - `CarryHidden_RemovedPage_IsDropped` (Review Focus 5; nothing hidden afterwards).
-  - `CarryHidden_IdenticalPages_AreMatchedOneToOne` (Review Focus 5; old hidden item at index 1 of two identical pages; new has two identical pages -> exactly one hidden, the closest).
-  - `CarryHidden_IdKeys_Match` (newKeys `id:s1,id:s2,id:s3`, old hidden `SlideKey = "id:s2"`).
-  - `CarryHidden_OldShaKeyNewIdKeys_FallsBackToHash`: old hidden key `sha:<hash of file X>`, `newKeys` are `id:` keys, `newFiles` contains a file with the same bytes as X -> that slide is hidden.
-  - `CarryHidden_NoHiddenOldItems_TouchesNothing`; `CarryHidden_SlideItems_Ignored`.
-  - `PdfApplySlidesFromDirectory_KeepsHiddenPages`: `PDFSlidesGroupItemInstance` with hidden page, temp dir containing the (re-ordered) pngs, call `ApplySlidesFromDirectory(dir)`; the matching new slide `IsHidden`.
+- [ ] **Step 1: Failing tests** (`SlideIdentityHiddenTests`; groups are `PDFSlidesGroupItemInstance` with `HiddenSlideKeys` set directly, new items are `MediaItem`s over temp `.png` files):
+  - `CarryHidden_SameFileContent_ReHidesAtNewPosition` (stored key = sha of page B; new order C,B,A,D -> only B's slide hidden; list now holds B's new key).
+  - `CarryHidden_RemovedPage_IsDropped` (Review Focus 5; nothing hidden, list empty).
+  - `CarryHidden_IdenticalPages_AreMatchedOneToOne` (Review Focus 5; one stored key, two identical new pages -> exactly one hidden, the first; two stored keys, two identical pages -> both hidden; two stored keys, one matching page -> one hidden, no exception).
+  - `CarryHidden_IdKeys_Match` (newKeys `id:s1,id:s2,id:s3`, stored `id:s2`).
+  - `CarryHidden_StoredShaKeyNewIdKeys_FallsBackToHash`: stored `sha:<hash of file X>`, `newKeys` are `id:` keys, `newFiles` contains a file with the same bytes as X -> that slide is hidden and the stored key becomes its `id:` key.
+  - `CarryHidden_EmptyList_TouchesNothing`.
+  - `PdfApplySlidesFromDirectory_KeepsHiddenPages`: `PDFSlidesGroupItemInstance` whose `HiddenSlideKeys` holds one page's hash, temp dir containing the (re-ordered) pngs, call `ApplySlidesFromDirectory(dir)`; the matching new slide `IsHidden` after `GenerateSlides`.
+  - `PdfGroupSavedAndReloaded_ThenSynced_StillHidden`: serialize a playlist holding a PDF group with `HiddenSlideKeys`, deserialize, then `ApplySlidesFromDirectory(dir)`: the page is hidden (this is the real "survives save, reload, Sync" path).
 - [ ] **Step 2: Run** `tools\test.ps1 -Project Tests -Filter SlideIdentityHidden`; Expected: FAIL.
 - [ ] **Step 3: Implement** `CarryHidden` and wire the three call sites per Interfaces.
 - [ ] **Step 4: Run** the filter plus `SyncSlideHoldTests`; Expected: PASS.
