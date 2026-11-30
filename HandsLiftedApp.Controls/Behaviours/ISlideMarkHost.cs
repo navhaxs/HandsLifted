@@ -20,6 +20,10 @@ namespace HandsLiftedApp.Controls.Behaviours
         bool CanMark(Item? group);
 
         int Count { get; }
+
+        /// <summary>Bumped (and raised) on every change of the marks, including one that keeps the same Count.</summary>
+        int Version { get; }
+
         bool IsMarked(Slide slide);
         void Click(Slide slide, MediaGroupItem group, SlideMarkGesture gesture);
 

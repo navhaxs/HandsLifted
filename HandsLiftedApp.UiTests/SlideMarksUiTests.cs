@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Controls;
+using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
@@ -65,6 +66,69 @@ public class SlideMarksUiTests
             CollectionAssert.AreEqual(new[] { 1, 2, 3 }, MarkedClasses(items));
 
             window.Screenshot("slide-marks");
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public async Task ShiftClick_RangeChangeWithSameCount_ResyncsMarkedClasses()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var (window, g) = Open();
+            var items = Items(window, g);
+            window.Click(Thumb(items[2]));
+            window.ClickWith(Thumb(items[3]), RawInputModifiers.Shift);
+            CollectionAssert.AreEqual(new[] { 2, 3 }, MarkedClasses(items));
+
+            window.ClickWith(Thumb(items[1]), RawInputModifiers.Shift); // still 2 marks, different slides
+
+            Assert.AreEqual(2, SlideMarks.Instance.Count);
+            CollectionAssert.AreEqual(new[] { 1, 2 }, MarkedClasses(items));
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public async Task ShiftClick_OnSongSlide_StillNavigates_AndMarksNothing()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            SlideMarks.Instance.Clear();
+            var window = UiTestHelpers.OpenMainWindow();
+            var vm = (MainViewModel)window.DataContext!;
+            var data = new SongItem { Title = "Song" };
+            foreach (var name in new[] { "Verse 1", "Verse 2", "Verse 3" })
+            {
+                data.Stanzas.Add(new SongStanza(Guid.NewGuid(), name, $"{name} line"));
+                data.Arrangement.Add(data.Stanzas[^1].Id);
+            }
+
+            Globals.Instance.SongLibraryIndex.Register(data, "irrelevant.xml", "irrelevant");
+            var song = new SongItemInstance(vm.Playlist) { SongId = data.UUID };
+            vm.Playlist.Items.Add(song);
+
+            // song slides are generated after a debounce
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (song.Slides.Count < 3 && DateTime.UtcNow < deadline)
+            {
+                UiTestHelpers.Settle();
+                Thread.Sleep(20);
+            }
+
+            UiTestHelpers.Settle();
+            Assert.IsTrue(song.Slides.Count >= 3, $"song generated {song.Slides.Count} slides");
+            var list = window.GetVisualDescendants().OfType<ListBoxWithoutKey>().First(l => l.DataContext == song);
+            var items = Enumerable.Range(0, song.Slides.Count).Select(i => (ListBoxItem)list.ContainerFromIndex(i)!).ToList();
+
+            window.Click(Thumb(items[0]));
+            Assert.AreEqual(0, song.SelectedSlideIndex, "plain click did not navigate");
+
+            window.ClickWith(Thumb(items[2]), RawInputModifiers.Shift);
+
+            Assert.AreEqual(2, song.SelectedSlideIndex, "shift-click on a song slide must still navigate");
+            Assert.AreEqual(0, SlideMarks.Instance.Count, "song slides are never marked");
+            Assert.AreEqual(0, MarkedClasses(items).Length);
             window.Close();
         });
     }

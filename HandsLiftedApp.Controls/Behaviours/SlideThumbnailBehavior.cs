@@ -111,7 +111,9 @@ namespace HandsLiftedApp.Controls.Behaviours
 
         private void Marks_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(ISlideMarkHost.Count) || e.PropertyName == "Version") SyncMarkedClass();
+            // Version is raised on every change (also a shift-range change that keeps the same Count), once per
+            // change, after the other properties - so reacting to it alone resyncs exactly once.
+            if (e.PropertyName == nameof(ISlideMarkHost.Version)) SyncMarkedClass();
         }
 
         private void Source_DataContextChanged(object? sender, EventArgs e) => SyncMarkedClass();
