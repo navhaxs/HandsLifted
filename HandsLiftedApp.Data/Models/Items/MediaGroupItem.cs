@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Collections.Specialized;
 using System.IO;
@@ -62,6 +63,30 @@ namespace HandsLiftedApp.Data.Models.Items
         private void _items_CollectionItemChanged(object? sender, PropertyChangedEventArgs e) => RaiseContentChanged();
 
         private void AutoAdvanceTimer_PropertyChanged(object? sender, PropertyChangedEventArgs e) => RaiseContentChanged();
+
+        private List<string> _hiddenSlideKeys = new();
+
+        /// <summary>
+        /// Slide keys (see <c>SlideIdentity</c>) of the hidden slides of a PDF / PowerPoint / Google Slides group.
+        /// Those groups write no <see cref="Items"/> to the playlist XML (their slides are rebuilt by Sync after
+        /// load), so a per-item <see cref="GroupItem.IsHidden"/> can't persist for them; Sync re-applies these keys
+        /// instead. Always empty for hand-made media groups and online video, which keep <c>IsHidden</c> per item.
+        /// Never null. Replace the list to change it (in-place edits raise nothing).
+        /// </summary>
+        [XmlArray("HiddenSlideKeys")]
+        [XmlArrayItem("Key")]
+        public List<string> HiddenSlideKeys
+        {
+            get => _hiddenSlideKeys;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _hiddenSlideKeys, value ?? new List<string>());
+                RaiseContentChanged();
+            }
+        }
+
+        /// <summary>XmlSerializer hook: omit the element entirely when no slide is hidden.</summary>
+        public bool ShouldSerializeHiddenSlideKeys() => _hiddenSlideKeys.Count > 0;
 
         private bool _IsLooping = false;
 
@@ -160,19 +185,6 @@ namespace HandsLiftedApp.Data.Models.Items
             {
                 get => _sourceMediaFilePath;
                 set => this.RaiseAndSetIfChanged(ref _sourceMediaFilePath, value);
-            }
-
-            private string? _slideKey;
-
-            /// <summary>
-            /// Content identity of the slide this item produced (e.g. a hash of the imported page), used to
-            /// re-apply the hidden flag after a re-import. Null (and omitted from the XML) when unset.
-            /// </summary>
-            [XmlAttribute]
-            public string? SlideKey
-            {
-                get => _slideKey;
-                set => this.RaiseAndSetIfChanged(ref _slideKey, value);
             }
 
             public MediaItem()

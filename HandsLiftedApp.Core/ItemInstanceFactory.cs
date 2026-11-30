@@ -123,6 +123,7 @@ namespace HandsLiftedApp.Core
 
                             return item;
                         }).ToList()),
+                    HiddenSlideKeys = powerPointPresentationItem.HiddenSlideKeys.ToList(),
                     AutoAdvanceTimer = powerPointPresentationItem.AutoAdvanceTimer,
                     SourcePresentationFile = RelativeFilePathResolver.ToAbsoluteMediaPath(mediaLibraryPath,
                         playlistDirectoryPath, powerPointPresentationItem.SourcePresentationFile),
@@ -195,6 +196,7 @@ namespace HandsLiftedApp.Core
 
                             return item;
                         }).ToList()),
+                    HiddenSlideKeys = pdfSlidesGroupItem.HiddenSlideKeys.ToList(),
                     AutoAdvanceTimer = pdfSlidesGroupItem.AutoAdvanceTimer,
                     SourcePresentationFile = RelativeFilePathResolver.ToAbsoluteMediaPath(mediaLibraryPath,
                         playlistDirectoryPath, pdfSlidesGroupItem.SourcePresentationFile),
@@ -231,6 +233,7 @@ namespace HandsLiftedApp.Core
 
                             return item;
                         }).ToList()),
+                    HiddenSlideKeys = googleSlidesGroupItem.HiddenSlideKeys.ToList(),
                     AutoAdvanceTimer = googleSlidesGroupItem.AutoAdvanceTimer,
                     SourceGooglePresentationId = googleSlidesGroupItem.SourceGooglePresentationId,
                     SourceSlidesExportDirectory = RelativeFilePathResolver.ToAbsolutePath(playlistDirectoryPath,

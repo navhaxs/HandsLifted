@@ -85,6 +85,21 @@ namespace HandsLiftedApp.Core.Undo
             return true;
         }
 
+        /// <summary>
+        /// Hides or unhides the slides at <paramref name="indices"/> as one undo step. Records nothing if every one of
+        /// them is already in the requested state. Never navigates or changes the selected slide.
+        /// </summary>
+        public static void SetHidden(MediaGroupItem group, IReadOnlyList<int> indices, bool hidden,
+            string? description = null, bool regenerate = true)
+        {
+            var sorted = SortedDistinct(group, indices);
+            if (sorted.Length == 0) return;
+            if (sorted.All(i => group.Items[i].IsHidden == hidden)) return;
+
+            description ??= (hidden ? "Hide Slide" : "Unhide Slide") + (sorted.Length > 1 ? "s" : "");
+            Run(group, new SetGroupSlidesHiddenAction(group, sorted, hidden, description, regenerate));
+        }
+
         private static int[] SortedDistinct(MediaGroupItem group, IReadOnlyList<int> indices)
         {
             var sorted = indices.Distinct().OrderBy(i => i).ToArray();

@@ -121,7 +121,7 @@ namespace HandsLiftedApp.Core
                         var newMediaItem = new MediaGroupItem.MediaItem()
                         {
                             SourceMediaFilePath = mediaItem.SourceMediaFilePath, Meta = mediaItem.Meta,
-                            IsHidden = mediaItem.IsHidden, SlideKey = mediaItem.SlideKey
+                            IsHidden = mediaItem.IsHidden
                         };
                         if (newMediaItem.SourceMediaFilePath != null)
                         {
@@ -227,6 +227,7 @@ namespace HandsLiftedApp.Core
                     AutoAdvanceTimer = powerPointPresentationItemInstance.AutoAdvanceTimer,
                     SourcePresentationFile = ToRelativePathIfUnderMediaLibrary(
                         powerPointPresentationItemInstance.SourcePresentationFile),
+                    HiddenSlideKeys = powerPointPresentationItemInstance.HiddenSlideKeys.ToList(),
                     SlideTransitionDurationMs = powerPointPresentationItemInstance.SlideTransitionDurationMs
                 };
             }
@@ -238,6 +239,7 @@ namespace HandsLiftedApp.Core
                     Title = googleSlidesGroupItemInstance.Title,
                     AutoAdvanceTimer = googleSlidesGroupItemInstance.AutoAdvanceTimer,
                     SourceGooglePresentationId = googleSlidesGroupItemInstance.SourceGooglePresentationId,
+                    HiddenSlideKeys = googleSlidesGroupItemInstance.HiddenSlideKeys.ToList(),
                     SlideTransitionDurationMs = googleSlidesGroupItemInstance.SlideTransitionDurationMs
                 };
             }
@@ -250,6 +252,7 @@ namespace HandsLiftedApp.Core
                     AutoAdvanceTimer = pdfSlidesGroupItemInstance.AutoAdvanceTimer,
                     SourcePresentationFile = ToRelativePathIfUnderMediaLibrary(
                         pdfSlidesGroupItemInstance.SourcePresentationFile),
+                    HiddenSlideKeys = pdfSlidesGroupItemInstance.HiddenSlideKeys.ToList(),
                     SlideTransitionDurationMs = pdfSlidesGroupItemInstance.SlideTransitionDurationMs
                 };
             }

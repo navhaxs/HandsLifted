@@ -35,7 +35,7 @@ public class HiddenSlideTests
         new() { SourceMediaFilePath = name };
 
     [TestMethod]
-    public void HiddenFlagAndSlideKey_RoundTripThroughPlaylistXml()
+    public void HiddenFlag_RoundTripThroughPlaylistXml()
     {
         var playlist = new PlaylistInstance();
         var group = new MediaGroupItemInstance(playlist) { Title = "Photos" };
@@ -44,7 +44,6 @@ public class HiddenSlideTests
         group.Items.Add(Img("c.png"));
         var second = (MediaGroupItem.MediaItem)group.Items[1];
         second.IsHidden = true;
-        second.SlideKey = "sha:AB";
         playlist.Items.Add(group);
 
         var path = Path.Combine(_tempDir, "hidden.xml");
@@ -58,10 +57,7 @@ public class HiddenSlideTests
         var i2 = (MediaGroupItem.MediaItem)items[2];
         Assert.IsFalse(i0.IsHidden);
         Assert.IsTrue(i1.IsHidden);
-        Assert.AreEqual("sha:AB", i1.SlideKey);
         Assert.IsFalse(i2.IsHidden);
-        Assert.IsNull(i0.SlideKey);
-        Assert.IsNull(i2.SlideKey);
     }
 
     [TestMethod]
@@ -103,7 +99,7 @@ public class HiddenSlideTests
     }
 
     [TestMethod]
-    public void VisibleItem_WritesNoIsHiddenOrSlideKeyAttribute()
+    public void VisibleItem_WritesNoIsHiddenAttributeOrHiddenSlideKeysElement()
     {
         var playlist = new PlaylistInstance();
         var group = new MediaGroupItemInstance(playlist) { Title = "Photos" };
@@ -116,7 +112,7 @@ public class HiddenSlideTests
 
         var xml = File.ReadAllText(path);
         Assert.IsFalse(xml.Contains("IsHidden"), xml);
-        Assert.IsFalse(xml.Contains("SlideKey"), xml);
+        Assert.IsFalse(xml.Contains("HiddenSlideKeys"), xml);
     }
 
     [TestMethod]

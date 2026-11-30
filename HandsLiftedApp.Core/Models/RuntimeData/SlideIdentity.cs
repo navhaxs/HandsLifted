@@ -3,9 +3,21 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using HandsLiftedApp.Data.Models.Items;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData
 {
+    /// <summary>
+    /// Implemented by the groups whose slides come from a Sync (PDF, PowerPoint, Google Slides): their slides'
+    /// keys (see <see cref="SlideIdentity"/>) as of the last Sync. Null before the first Sync, and entries are
+    /// null for slides that can't be keyed. Being <c>ISlideKeyed</c> is also what marks a group as sync-based,
+    /// i.e. one that persists its hidden slides as <see cref="HandsLiftedApp.Data.Models.Items.MediaGroupItem.HiddenSlideKeys"/>.
+    /// </summary>
+    public interface ISlideKeyed
+    {
+        IReadOnlyList<string?>? SlideKeys { get; }
+    }
+
     /// <summary>
     /// Works out which slide of a re-synced item is "the same slide" as before, so the selection can follow it.
     /// A slide's key is its source id when the source has one (PowerPoint slide id, Google Slides object id), else
@@ -26,6 +38,23 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
                 return sourceIds.Select(id => (string?)("id:" + id)).ToList();
 
             return slideFiles.Select(HashKey).ToList();
+        }
+
+        /// <summary>
+        /// The key of the slide behind <c>group.Items[index]</c>: the group's Sync key when it has one for every
+        /// item, else (as for a PDF that hasn't been synced in this session) a hash of the item's image.
+        /// Null when it can't be told.
+        /// </summary>
+        internal static string? KeyFor(MediaGroupItem group, int index)
+        {
+            if (index < 0 || index >= group.Items.Count) return null;
+
+            if (group is ISlideKeyed { SlideKeys: { } keys } && keys.Count == group.Items.Count)
+                return keys[index];
+
+            return group.Items[index] is MediaGroupItem.MediaItem { SourceMediaFilePath: { Length: > 0 } path }
+                ? KeysFor(new[] { path }, null)[0]
+                : null;
         }
 
         private static string? HashKey(string path)

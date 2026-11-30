@@ -25,7 +25,7 @@ using HandsLiftedApp.Importer.PDF;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 {
-    public class GoogleSlidesGroupItemInstance : GoogleSlidesGroupItem, IItemInstance, IItemDirtyBit, IItemSyncable, ISlideHoldable, IGoogleSyncWaiter
+    public class GoogleSlidesGroupItemInstance : GoogleSlidesGroupItem, IItemInstance, IItemDirtyBit, IItemSyncable, ISlideHoldable, IGoogleSyncWaiter, ISlideKeyed
     {
         public PlaylistInstance ParentPlaylist { get; set; }
 
@@ -143,6 +143,8 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         // keys of the current slides (see SlideIdentity), so the next Sync can tell which slide is which
         private List<string?>? _slideKeys;
+
+        public IReadOnlyList<string?>? SlideKeys => _slideKeys;
 
         public void Sync()
         {

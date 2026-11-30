@@ -21,7 +21,7 @@ using HandsLiftedApp.Importer.FileFormatConvertTaskData;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 {
-    public class PowerPointPresentationItemInstance : PowerPointPresentationItem, IItemInstance, IItemDirtyBit, IItemSyncable, ISlideHoldable
+    public class PowerPointPresentationItemInstance : PowerPointPresentationItem, IItemInstance, IItemDirtyBit, IItemSyncable, ISlideHoldable, ISlideKeyed
     {
         public PlaylistInstance ParentPlaylist { get; set; }
 
@@ -326,6 +326,8 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         // keys of the current slides (see SlideIdentity), so the next Sync can tell which slide is which
         private List<string?>? _slideKeys;
+
+        public IReadOnlyList<string?>? SlideKeys => _slideKeys;
 
         // PowerPoint slide ids of the last export (null/empty when unavailable, e.g. a legacy .ppt)
         private List<string>? _shownSlideIds;
