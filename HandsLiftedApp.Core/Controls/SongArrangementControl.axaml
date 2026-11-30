@@ -113,7 +113,7 @@
                 Margin="4"
                 MinHeight="20"
                 Name="PART_ArrangementTokens"
-                Padding="16,0,16,0"
+                Padding="16,0,21,0"
                 VerticalAlignment="Center">
                 <ItemsControl.Styles>
                     <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter DockPanel#PART_Container">
@@ -129,7 +129,7 @@
                         <Setter Property="CornerRadius" Value="0" />
                         <Setter Property="Padding" Value="12 0" />
                     </Style>
-                    <!--  The leading/trailing 16px gaps are ItemsControl.Padding, not per-pill margins: a per-pill margin only exists on the first/last pill overall, so wrapped rows started flush left and rows didn't line up. With padding every row shares one left edge and one width budget  -->
+                    <!--  The leading/trailing gaps are ItemsControl.Padding (right is 21 = 16 + the last pill's 5px negative-margin overlap, which the panel's width doesn't include; ItemsControl clips to its bounds, so less would cut off the last pill's hover button), not per-pill margins: a per-pill margin only exists on the first/last pill overall, so wrapped rows started flush left and rows didn't line up. With padding every row shares one left edge and one width budget  -->
 
                     <!--  Hover Buttons visibility  -->
                     <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter Button.HoverInsertButton.AfterButton">

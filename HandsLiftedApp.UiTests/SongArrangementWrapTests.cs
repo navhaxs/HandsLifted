@@ -13,6 +13,43 @@ namespace HandsLiftedApp.UiTests;
 [TestClass]
 public class SongArrangementWrapTests
 {
+    /// <summary>
+    /// The first pill's "+" (Before) and the last pill's "+" (After) reach into the strip's padding.
+    /// The ItemsControl clips to its bounds, so they must sit fully inside it or the hover button is cut off.
+    /// </summary>
+    [TestMethod]
+    public async Task FirstAndLastHoverButtons_AreNotClipped()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var song = new ExampleSongItemInstance();
+            var control = new SongArrangementControl { DataContext = song };
+            var window = new Window { Width = 520, Height = 120, Content = control };
+            window.Show();
+            var items = control.FindControl<ItemsControl>("PART_ArrangementTokens")!;
+            var deadline = DateTime.UtcNow.AddSeconds(3);
+            while (items.GetVisualDescendants().OfType<DockPanel>().All(d => d.Name != "PART_Container") && DateTime.UtcNow < deadline)
+            {
+                UiTestHelpers.Settle();
+                await Task.Delay(20);
+            }
+            UiTestHelpers.Settle();
+
+            Rect R(Control c) => new Rect(c.TranslatePoint(new Point(0, 0), window)!.Value, c.Bounds.Size);
+            var buttons = items.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("HoverInsertButton")).ToList();
+            var after = buttons.Single(b => b.Classes.Contains("AfterButton") && b.IsVisible);
+            var firstBefore = buttons.First(b => b.Classes.Contains("BeforeButton"));
+            var clip = R(items);
+
+            window.MouseMove(after.CentreIn(window));
+            UiTestHelpers.Settle();
+            window.Screenshot("arrangement-afterbutton");
+
+            Assert.IsTrue(R(after).Right <= clip.Right + 0.5, $"last hover button {R(after)} is cut off by the strip {clip}");
+            Assert.IsTrue(R(firstBefore).Left >= clip.Left - 0.5, $"first hover button {R(firstBefore)} is cut off by the strip {clip}");
+        });
+    }
+
     [TestMethod]
     public async Task WrappedRowsShareOneLeftEdge()
     {
