@@ -191,7 +191,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         public string? SlideKeyOf(GroupItem item) => _slideKeyMap.Get(item);
 
-        private void ApplySlidesFromDirectory(string targetDirectory)
+        internal void ApplySlidesFromDirectory(string targetDirectory)
         {
             var oldKeys = _slideKeys;
             var oldIndex = SelectedSlideIndex;
@@ -213,6 +213,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             var newKeys = SlideIdentity.KeysFor(files, null);
             _slideKeys = newKeys;
             _slideKeyMap.Reset(newItems, newKeys);
+            SlideIdentity.CarryHidden(this, newItems, newKeys, files);
 
             Items = newItems;
 

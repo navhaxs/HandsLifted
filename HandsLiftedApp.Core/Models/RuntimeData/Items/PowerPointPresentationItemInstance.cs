@@ -351,6 +351,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             var newKeys = SlideIdentity.KeysFor(files, _shownSlideIds);
             _slideKeys = newKeys;
             _slideKeyMap.Reset(newItems, newKeys);
+            SlideIdentity.CarryHidden(this, newItems, newKeys, files);
 
             Items = newItems;
             LastSyncWarning = ReadSyncWarnings(targetDirectory);

@@ -240,6 +240,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                             var newKeys = SlideIdentity.KeysFor(files, importStats.SlideObjectIds);
                             _slideKeys = newKeys;
                             _slideKeyMap.Reset(newItems, newKeys);
+                            SlideIdentity.CarryHidden(this, newItems, newKeys, files);
 
                             Items = newItems;
 

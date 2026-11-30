@@ -63,6 +63,57 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
                 : null;
         }
 
+        /// <summary>
+        /// Re-hides, after a Sync, the new slides that are "the same slide" as the ones the user hid. What was hidden
+        /// is the group's persisted <see cref="MediaGroupItem.HiddenSlideKeys"/> (a Sync group has no old items to
+        /// look at after a load: it saves none). Matching is one-to-one: each stored key claims the first new slide
+        /// with an equal key that no earlier stored key has claimed, so identical pages can't all be hidden by one
+        /// key. A stored hash key that finds no <c>id:</c>-keyed slide (the source now has slide ids that it didn't
+        /// when the slide was hidden) is retried against hashes of the new slides' images, computed at most once.
+        /// Afterwards the stored list is rewritten from the claimed slides' new keys: keys of removed pages drop out
+        /// and the keys move to the new Sync's scheme.
+        /// </summary>
+        internal static void CarryHidden(MediaGroupItem group, IReadOnlyList<MediaGroupItem.GroupItem> newItems,
+            IReadOnlyList<string?> newKeys, IReadOnlyList<string> newFiles)
+        {
+            var stored = group.HiddenSlideKeys;
+            if (stored.Count == 0) return;
+
+            var claimed = new bool[newItems.Count];
+            var carried = new List<string>();
+            IReadOnlyList<string?>? hashKeys = null;
+
+            foreach (var storedKey in stored)
+            {
+                var j = Claim(storedKey, newKeys, claimed);
+
+                if (j < 0 && storedKey.StartsWith("sha:", StringComparison.Ordinal)
+                          && !newKeys.Any(k => k != null && k.StartsWith("sha:", StringComparison.Ordinal)))
+                {
+                    // KeysFor's hashes are per file; they only line up with the items when there is one file each
+                    hashKeys ??= KeysFor(newFiles, null);
+                    j = Claim(storedKey, hashKeys, claimed);
+                }
+
+                if (j < 0 || j >= newItems.Count) continue;
+
+                claimed[j] = true;
+                if (newItems[j] is MediaGroupItem.MediaItem mediaItem) mediaItem.IsHidden = true;
+                // keep the slide's key in the new scheme (only a null newKeys[j], i.e. a slide matched through the
+                // hash fallback that has no key of its own, keeps the stored hash instead)
+                carried.Add(newKeys[j] ?? storedKey);
+            }
+
+            group.HiddenSlideKeys = carried; // a new list, so the setter fires
+        }
+
+        private static int Claim(string storedKey, IReadOnlyList<string?> keys, bool[] claimed)
+        {
+            for (var j = 0; j < keys.Count && j < claimed.Length; j++)
+                if (!claimed[j] && keys[j] == storedKey) return j;
+            return -1;
+        }
+
         private static string? HashKey(string path)
         {
             try
