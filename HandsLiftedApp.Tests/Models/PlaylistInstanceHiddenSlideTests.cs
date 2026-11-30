@@ -76,11 +76,13 @@ public class PlaylistInstanceHiddenSlideTests
     public Task NextAndPrevious_FromLiveSlideThatWasHidden_GoToNeighbouringVisible() => DispatcherTestThread.Run(async () =>
     {
         var p = new PlaylistInstance();
-        var g = AddGroup(p, "xxx");
+        // the live slide (1) and its neighbour (2) are hidden: a plain index +/- 1 would give 2, so 3 proves the skip
+        var g = AddGroup(p, "xxxx");
         await Select(p, 0, 1);
         Hide(g, 1);
+        Hide(g, 2);
 
-        Assert.AreEqual(2, p.GetNextSlide().SlideIndex);
+        Assert.AreEqual(3, p.GetNextSlide().SlideIndex);
         Assert.AreEqual(0, p.GetPreviousSlide().SlideIndex);
     });
 

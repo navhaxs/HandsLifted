@@ -19,7 +19,7 @@ Setup: a playlist with a hand-made media group of 5+ slides (Add Item > Media, o
 - [ ] Autoplay (group menu: Edit > Autoplay Timer, set 3 s, tick the checkbox; the nested flyout could not be driven by devtools, so this was never run live): start the group, watch it pass over the hidden slide every lap.
 - [ ] Autoplay with only ONE visible slide left: timer shows paused, nothing flashes or loops, app stays responsive. Unhide a slide: autoplay can be resumed.
 - [ ] Autoplay when EVERY slide in the group is hidden: timer stays stopped, no error toast, Next/Prev moves on to the next playlist item (or stays, per the all-hidden rule) without hanging.
-- [ ] Stage display window: its "next slide" preview never shows a hidden slide, and updates when you hide/unhide the next slide while it is open.
+- [ ] Stage display window: after you navigate, its "next slide" preview never shows a hidden slide. Hiding/unhiding the next slide while it is open may leave the preview stale until the next navigation (known: the next slide is only recomputed when the live slide changes); verify it is right after you navigate.
 - [ ] Projector window: hide slides while it is open; it never lights a hidden slide on Next/Prev.
 - [ ] Remote control (phone / WebSocket client): next and previous skip hidden slides; jumping straight to a hidden slide by number behaves as you expect (note it).
 - [ ] Hidden slides inside a song or scripture item: Hide is not offered (media-group slides only); nothing odd appears in their menus.
@@ -28,10 +28,12 @@ Setup: a playlist with a hand-made media group of 5+ slides (Add Item > Media, o
 - [ ] PDF group: hide page 2, save, press Sync / re-import with the SAME file: page 2 is still hidden.
 - [ ] PDF group: replace the file with one that has fewer pages so the hidden page is gone, Sync: no other page becomes hidden by mistake.
 - [ ] PDF group: replace with a file where a page was inserted before the hidden one, Sync: the originally hidden page stays hidden (key match), the new page is visible.
-- [ ] PowerPoint group: hide a slide, save, Sync: still hidden. Then restart the app, Sync again: still hidden (this is the `sha:` hash fallback path).
+- [ ] PowerPoint group: hide a slide, save, Sync: still hidden. Then restart the app, Sync again: still hidden.
 - [ ] PowerPoint group: delete the hidden slide in PowerPoint, Sync: a different slide does NOT become hidden.
 - [ ] Google Slides group (if available): hide a slide, Sync: still hidden; delete that slide online, Sync: nothing else hides.
 - [ ] Undo after a Sync: hide steps for that group are dropped, no crash (by design Sync itself is not undoable).
+- [ ] Hide the LIVE page of a PDF / PowerPoint group while the projector shows it (and, for a PowerPoint embedded video or an online-video group, while the video plays): the projector does not re-transition and the video does not restart.
+- Known limitations (do not file as bugs): an online-video group loses its hidden flags when it is re-Synced; a hide or unhide made while a Sync of that group is still running can be lost.
 
 ### Save and reopen
 - [ ] Hand-made group with hidden slides: Save As to a real folder, close the app, reopen the playlist: same slides still grey, thumbnails render, Next/Prev still skip them. Open the file in a text editor: only the hidden slides carry `IsHidden="true"`.
