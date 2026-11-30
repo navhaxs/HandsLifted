@@ -45,6 +45,13 @@ namespace HandsLiftedApp.Core.Models.UI
         public Guid? OwnerGroupId { get { EnsureAlive(); return _owner?.UUID; } }
         public int Count { get { EnsureAlive(); return _marks.Count; } }
         public bool IsMultiple => Count > 1;
+
+        /// <summary>True while anything is marked: the Clear bar's visibility.</summary>
+        public bool HasMarks => Count > 0;
+
+        /// <summary>The Clear bar's text ("1 slide selected" / "N slides selected").</summary>
+        public string SelectionLabel => Count == 1 ? "1 slide selected" : $"{Count} slides selected";
+
         public string DeleteHeader => Count > 1 ? $"Delete {Count} slides" : "Delete item";
         public string DuplicateHeader => Count > 1 ? $"Duplicate {Count} slides" : "Duplicate";
 
@@ -257,6 +264,8 @@ namespace HandsLiftedApp.Core.Models.UI
             this.RaisePropertyChanged(nameof(OwnerGroupId));
             this.RaisePropertyChanged(nameof(Count));
             this.RaisePropertyChanged(nameof(IsMultiple));
+            this.RaisePropertyChanged(nameof(HasMarks));
+            this.RaisePropertyChanged(nameof(SelectionLabel));
             this.RaisePropertyChanged(nameof(DeleteHeader));
             this.RaisePropertyChanged(nameof(DuplicateHeader));
             this.RaisePropertyChanged(nameof(Version));
