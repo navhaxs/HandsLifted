@@ -693,6 +693,13 @@ namespace HandsLiftedApp.Core.Models
 
             var targetItemInstance = Items[nextItemIndex] as IItemInstance;
 
+            // a hidden slide can't be navigated to (a stale click, a remote-control request, ...)
+            if (slideReference.SlideIndex is { } requestedSlideIndex && targetItemInstance != null &&
+                targetItemInstance.Slides.ElementAtOrDefault(requestedSlideIndex)?.IsHidden == true)
+            {
+                return;
+            }
+
             // Re-clicking the already-active slide leaves SelectedItemIndex/SelectedSlideIndex
             // unchanged, so the ActiveSlide OAPH chain below would no-op (it's reference-equality
             // gated - see CLAUDE.md's "reassigning a property doesn't always trigger a re-render"
@@ -759,45 +766,45 @@ namespace HandsLiftedApp.Core.Models
 
         public SlideReference GetNextSlide(bool allowItemLookAhead = true)
         {
+            // Hidden slides are skipped everywhere below (SlideVisibility). The next visible slide after the
+            // current one is looked up once; it also covers a live slide that was hidden after it went live.
+            var selectedSlides = SelectedItem == null || SelectedItem is BlankItem || SelectedItemAsIItemInstance == null
+                ? null
+                : SelectedItem.GetAsIItemInstance().Slides;
+            var nextVisibleInItem = selectedSlides == null
+                ? -1
+                : SlideVisibility.NextVisibleIndex(selectedSlides, SelectedItemAsIItemInstance!.SelectedSlideIndex, +1, false);
+
             // if no selected item, attempt to select the first item
             if (SelectedItem == null || SelectedItem is BlankItem)
             {
                 int nextNavigatableItemIndex = getNextNavigatableItem(SelectedItemIndex);
                 if (nextNavigatableItemIndex != -1)
                 {
-                    // select first slide of this next item
-                    return new SlideReference()
-                    {
-                        Slide = Items[nextNavigatableItemIndex].GetAsIItemInstance().Slides.ElementAtOrDefault(0),
-                        SlideIndex = 0,
-                        ItemIndex = nextNavigatableItemIndex
-                    };
+                    // select first visible slide of this next item
+                    return FirstVisibleSlideOf(nextNavigatableItemIndex);
                 }
             }
-            // for selected item, attempt to navigate slide forwards (unless at last slide of this item)
-            else if (SelectedItemAsIItemInstance != null &&
-                     SelectedItem.GetAsIItemInstance().Slides
-                         .ElementAtOrDefault(SelectedItemAsIItemInstance.SelectedSlideIndex + 1) != null)
+            // for selected item, attempt to navigate slide forwards (unless at last visible slide of this item)
+            else if (nextVisibleInItem >= 0)
             {
-                var nextSlideIndex = SelectedItemAsIItemInstance.SelectedSlideIndex + 1;
                 return new SlideReference()
                 {
-                    Slide = SelectedItem.GetAsIItemInstance().Slides[nextSlideIndex],
-                    SlideIndex = nextSlideIndex,
+                    Slide = selectedSlides![nextVisibleInItem],
+                    SlideIndex = nextVisibleInItem,
                     ItemIndex = SelectedItemIndex
                 };
             }
-            // for selected item, if slide group that is loopable, then loop back to first slide of this item
+            // for selected item, if slide group that is loopable, then loop back to first visible slide of this item
             else if (SelectedItem is SlidesGroupItem &&
                      ((SlidesGroupItem)SelectedItem).IsLooping == true &&
-                     SelectedItemAsIItemInstance != null &&
-                     (SelectedItem.GetAsIItemInstance().Slides.Count ==
-                      SelectedItemAsIItemInstance.SelectedSlideIndex + 1))
+                     selectedSlides != null &&
+                     SlideVisibility.FirstVisibleIndex(selectedSlides) >= 0)
             {
-                var nextSlideIndex = 0;
+                var nextSlideIndex = SlideVisibility.FirstVisibleIndex(selectedSlides);
                 return new SlideReference()
                 {
-                    Slide = SelectedItem.GetAsIItemInstance().Slides[nextSlideIndex],
+                    Slide = selectedSlides[nextSlideIndex],
                     SlideIndex = nextSlideIndex,
                     ItemIndex = SelectedItemIndex
                 };
@@ -809,13 +816,8 @@ namespace HandsLiftedApp.Core.Models
 
                 if (nextNavigatableItemIndex != -1)
                 {
-                    // select first slide of this next item
-                    return new SlideReference()
-                    {
-                        Slide = Items[nextNavigatableItemIndex].GetAsIItemInstance().Slides.ElementAtOrDefault(0),
-                        SlideIndex = 0,
-                        ItemIndex = nextNavigatableItemIndex
-                    };
+                    // select first visible slide of this next item
+                    return FirstVisibleSlideOf(nextNavigatableItemIndex);
                 }
             }
 
@@ -835,13 +837,26 @@ namespace HandsLiftedApp.Core.Models
             {
                 Item? item = Items[idx];
                 IItemInstance? itemInstance = item.GetAsIItemInstance();
-                if (itemInstance?.Slides.Count > 0)
+                if (itemInstance != null && SlideVisibility.HasVisible(itemInstance.Slides))
                 {
                     return idx;
                 }
             }
 
             return -1;
+        }
+
+        /// <summary>Reference to the first visible slide of the item at <paramref name="itemIndex"/> (which must have one).</summary>
+        private SlideReference FirstVisibleSlideOf(int itemIndex)
+        {
+            var slides = Items[itemIndex].GetAsIItemInstance().Slides;
+            var slideIndex = SlideVisibility.FirstVisibleIndex(slides);
+            return new SlideReference()
+            {
+                Slide = slides.ElementAtOrDefault(slideIndex),
+                SlideIndex = slideIndex,
+                ItemIndex = itemIndex
+            };
         }
 
         public SlideReference GetPreviousSlide()
@@ -856,45 +871,48 @@ namespace HandsLiftedApp.Core.Models
                     ItemIndex = -1
                 };
             }
+            // Hidden slides are skipped (SlideVisibility); this also covers a live slide hidden after it went live.
+            var selectedSlides = SelectedItemAsIItemInstance == null ? null : SelectedItem.GetAsIItemInstance().Slides;
+            var previousVisibleInItem = selectedSlides == null
+                ? -1
+                : SlideVisibility.NextVisibleIndex(selectedSlides, SelectedItemAsIItemInstance!.SelectedSlideIndex, -1, false);
+
             // for selected item, attempt to navigate slide backwards within the item
-            // (unless at first slide)
-            else if (SelectedItemAsIItemInstance != null &&
-                     SelectedItem.GetAsIItemInstance().Slides
-                         .ElementAtOrDefault(SelectedItemAsIItemInstance.SelectedSlideIndex - 1) != null)
+            // (unless at first visible slide)
+            if (previousVisibleInItem >= 0)
             {
-                var nextSlideIndex = SelectedItemAsIItemInstance.SelectedSlideIndex - 1;
                 return new SlideReference()
                 {
-                    Slide = SelectedItem.GetAsIItemInstance().Slides[nextSlideIndex],
-                    SlideIndex = nextSlideIndex,
+                    Slide = selectedSlides![previousVisibleInItem],
+                    SlideIndex = previousVisibleInItem,
                     ItemIndex = SelectedItemIndex
                 };
             }
-            // for selected item, if slide group that is loopable, then loop back to last slide of this item
+            // for selected item, if slide group that is loopable, then loop back to last visible slide of this item
             else if (SelectedItem is SlidesGroupItem &&
                      ((SlidesGroupItem)SelectedItem).IsLooping == true &&
-                     SelectedItemAsIItemInstance != null &&
-                     (SelectedItemAsIItemInstance.SelectedSlideIndex == 0))
+                     selectedSlides != null &&
+                     SlideVisibility.LastVisibleIndex(selectedSlides) >= 0)
             {
-                var nextSlideIndex = SelectedItem.GetAsIItemInstance().Slides.Count - 1;
+                var nextSlideIndex = SlideVisibility.LastVisibleIndex(selectedSlides);
                 return new SlideReference()
                 {
-                    Slide = SelectedItem.GetAsIItemInstance().Slides[nextSlideIndex],
+                    Slide = selectedSlides[nextSlideIndex],
                     SlideIndex = nextSlideIndex,
                     ItemIndex = SelectedItemIndex
                 };
             }
 
-            // else attempt to navigate item backwards to last slide of previous item
+            // else attempt to navigate item backwards to last visible slide of previous item
             int previousNavigatableItemIndex = getPreviousNavigatableItem(SelectedItemIndex);
             if (previousNavigatableItemIndex != -1)
             {
-                var nextSlideIndex = Items[previousNavigatableItemIndex].GetAsIItemInstance().Slides.Count - 1;
+                var previousSlides = Items[previousNavigatableItemIndex].GetAsIItemInstance().Slides;
+                var nextSlideIndex = SlideVisibility.LastVisibleIndex(previousSlides);
 
                 return new SlideReference()
                 {
-                    Slide = Items[previousNavigatableItemIndex].GetAsIItemInstance().Slides
-                        .ElementAtOrDefault(nextSlideIndex),
+                    Slide = previousSlides.ElementAtOrDefault(nextSlideIndex),
                     SlideIndex = nextSlideIndex,
                     ItemIndex = previousNavigatableItemIndex
                 };
@@ -916,7 +934,7 @@ namespace HandsLiftedApp.Core.Models
             {
                 Item item = Items[idx];
                 IItemInstance? itemInstance = item.GetAsIItemInstance();
-                if (itemInstance?.Slides.Count > 0)
+                if (itemInstance != null && SlideVisibility.HasVisible(itemInstance.Slides))
                 {
                     return idx;
                 }
