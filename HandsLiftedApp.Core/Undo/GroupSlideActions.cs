@@ -176,11 +176,18 @@ namespace HandsLiftedApp.Core.Undo
         /// <summary>
         /// Runs <paramref name="edit"/> and rebuilds the generated slides, keeping the group's selected slide
         /// selected (by reference - an index would drift as slides come and go).
+        ///
+        /// Groups that build NEW slide objects on every GenerateSlides() (PDF, PowerPoint, Google Slides, online
+        /// video) can't be found again by reference, so for those the selected slide is followed through the
+        /// <see cref="MediaGroupItem.GroupItem"/> behind it. If that item itself was removed, the index is kept.
         /// </summary>
         private static void Apply(MediaGroupItem group, Action edit, bool regenerate)
         {
             var instance = InstanceOf(group);
             var previouslySelected = instance?.Slides.ElementAtOrDefault(instance.SelectedSlideIndex);
+            var previouslySelectedItem = regenerate && instance != null && previouslySelected != null
+                ? SelectedGroupItem(group, instance)
+                : null;
 
             edit();
 
@@ -190,8 +197,23 @@ namespace HandsLiftedApp.Core.Undo
             if (instance != null && previouslySelected != null)
             {
                 var index = instance.Slides.IndexOf(previouslySelected);
+                if (index < 0 && previouslySelectedItem != null)
+                    index = group.Items.IndexOf(previouslySelectedItem);
                 if (index >= 0) instance.SelectedSlideIndex = index;
             }
+        }
+
+        /// <summary>
+        /// The group item behind the selected slide, for groups whose slides are regenerated as new objects and map
+        /// one-to-one onto <see cref="MediaGroupItem.Items"/>. Null for <see cref="MediaGroupItemInstance"/>, which
+        /// reuses its slide instances (and so is found by reference), or when the mapping isn't one-to-one.
+        /// </summary>
+        private static MediaGroupItem.GroupItem? SelectedGroupItem(MediaGroupItem group, IItemInstance instance)
+        {
+            if (group is MediaGroupItemInstance) return null;
+            var index = instance.SelectedSlideIndex;
+            if (instance.Slides.Count != group.Items.Count || index < 0 || index >= group.Items.Count) return null;
+            return group.Items[index];
         }
 
         internal static void Regenerate(MediaGroupItem group)
