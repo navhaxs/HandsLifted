@@ -475,4 +475,81 @@ public class SlideMarksTests
         Assert.IsNull(marks.OwnerGroupId);
         return Task.CompletedTask;
     });
+
+    // ---------------- HasMarks / SelectionLabel (the Clear bar's bindings) ----------------
+
+    [TestMethod]
+    public Task HasMarks_FalseAtZero_TrueAfterAClick() => DispatcherTestThread.Run(() =>
+    {
+        var g = SlideGroup(new PlaylistInstance(), 4);
+        var marks = new SlideMarks();
+        Assert.IsFalse(marks.HasMarks);
+
+        marks.Click(g.Slides[1], g, MarkModifier.Ctrl);
+        Assert.IsTrue(marks.HasMarks);
+
+        marks.Clear();
+        Assert.IsFalse(marks.HasMarks);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task SelectionLabel_SingularAndPlural() => DispatcherTestThread.Run(() =>
+    {
+        var g = SlideGroup(new PlaylistInstance(), 4);
+        var marks = new SlideMarks();
+
+        marks.Click(g.Slides[0], g, MarkModifier.Ctrl);
+        Assert.AreEqual("1 slide selected", marks.SelectionLabel);
+        marks.Click(g.Slides[1], g, MarkModifier.Ctrl);
+        Assert.AreEqual("2 slides selected", marks.SelectionLabel);
+        marks.Click(g.Slides[2], g, MarkModifier.Ctrl);
+        Assert.AreEqual("3 slides selected", marks.SelectionLabel);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task HasMarksAndSelectionLabel_RaisePropertyChanged_OnEveryChange() => DispatcherTestThread.Run(() =>
+    {
+        var g = SlideGroup(new PlaylistInstance(), 4);
+        var marks = new SlideMarks();
+        var raised = new List<string?>();
+        marks.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        void ExpectBoth(string step)
+        {
+            CollectionAssert.Contains(raised, "HasMarks", step + ": HasMarks not raised");
+            CollectionAssert.Contains(raised, "SelectionLabel", step + ": SelectionLabel not raised");
+            raised.Clear();
+        }
+
+        marks.Click(g.Slides[0], g, MarkModifier.Ctrl); ExpectBoth("first ctrl-click");
+        marks.Click(g.Slides[1], g, MarkModifier.Ctrl); ExpectBoth("second ctrl-click");
+        marks.Click(g.Slides[1], g, MarkModifier.Ctrl); ExpectBoth("ctrl-toggle 2 -> 1");
+        Assert.AreEqual("1 slide selected", marks.SelectionLabel);
+        marks.Clear(); ExpectBoth("Clear");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task HasMarks_FalseWhenOwnerGroupLeavesThePlaylist() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 4);
+        var marks = new SlideMarks();
+        marks.Click(g.Slides[0], g, MarkModifier.Ctrl);
+        marks.Click(g.Slides[1], g, MarkModifier.Ctrl);
+        Assert.IsTrue(marks.HasMarks);
+
+        var raised = new List<string?>();
+        marks.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        p.Items.Remove(g);
+
+        CollectionAssert.Contains(raised, "HasMarks"); // eager: the bar hides without anyone reading
+        CollectionAssert.Contains(raised, "SelectionLabel");
+        Assert.IsFalse(marks.HasMarks);
+        Assert.AreNotEqual("2 slides selected", marks.SelectionLabel);
+        return Task.CompletedTask;
+    });
 }

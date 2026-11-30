@@ -439,7 +439,14 @@
                                 CornerRadius="6,0,0,0"
                                 HorizontalAlignment="Stretch">
 
-                                <views:PlaylistSlidesView x:Name="SlidesView" DataContext="{Binding Playlist}" />
+                                <Grid>
+                                    <views:PlaylistSlidesView x:Name="SlidesView" DataContext="{Binding Playlist}" />
+                                    <!--  Floating "N slides selected [Clear]" pill; a sibling (not a child) of SlidesView so it keeps the MainViewModel DataContext  -->
+                                    <views:SlideMarksBar
+                                        HorizontalAlignment="Center"
+                                        Margin="0,0,0,16"
+                                        VerticalAlignment="Bottom" />
+                                </Grid>
                                 <!-- <ScrollViewer> -->
                                 <!--     <controls1:ItemSlidesView DataContext="{Binding Playlist.SelectedItem}" /> -->
                                 <!-- </ScrollViewer> -->
