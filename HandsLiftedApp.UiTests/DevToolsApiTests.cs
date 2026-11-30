@@ -87,6 +87,35 @@ public class DevToolsApiTests
     }
 
     [TestMethod]
+    public async Task Pointer_Raises_Press_And_Release_With_Button_And_Modifiers()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var window = UiTestHelpers.OpenMainWindow();
+            Surfaces.WindowProvider = () => [window];
+            var addItem = window.FindByText<Avalonia.Controls.Button>("Add Item")!;
+
+            var seen = new List<string>();
+            addItem.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent,
+                (_, e) => seen.Add($"press {e.GetCurrentPoint(addItem).Properties.PointerUpdateKind} {e.KeyModifiers}"),
+                Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+            addItem.AddHandler(Avalonia.Input.InputElement.PointerReleasedEvent,
+                (_, e) => seen.Add($"release {e.InitialPressMouseButton} {e.KeyModifiers}"),
+                Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+
+            var r = await Call("/pointer?name=AddItemButton&button=right&mods=shift%2Bctrl", post: true);
+            Assert.AreEqual(200, r.Status, r.BodyText);
+            CollectionAssert.Contains(seen, "press RightButtonPressed Control, Shift");
+            CollectionAssert.Contains(seen, "release Right Control, Shift");
+
+            var bad = await Call("/pointer?name=AddItemButton&button=middle", post: true);
+            Assert.AreEqual(400, bad.Status);
+
+            window.Close();
+        });
+    }
+
+    [TestMethod]
     public async Task Screenshot_Props_And_ViewModel_Dump_Work()
     {
         await HeadlessSession.Run(async () =>

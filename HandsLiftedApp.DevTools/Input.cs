@@ -175,6 +175,42 @@ internal static class Input
         return m;
     }
 
+    // ---- synthetic in-process pointer click ----------------------------------------------------------------------
+
+    private static readonly Pointer SyntheticMouse = new(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+
+    /// <summary>
+    /// UI thread only. Raises PointerPressed then PointerReleased (routed events, with modifiers) on the element hit-tested
+    /// at <paramref name="target"/>'s centre. No OS input: works without focus or with the screen locked, but there is no
+    /// capture, no drag and no OS-level gesture handling. Returns the element the events were raised on.
+    /// </summary>
+    public static Visual SyntheticClick(Visual target, bool right, KeyModifiers mods)
+    {
+        var root = TopLevel.GetTopLevel(target) ?? throw new DevToolsException("target is not in a window");
+        var centre = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), root)
+                     ?? throw new DevToolsException("cannot map the target to its window");
+        // Hit-test inside the target only (overlay layers such as LightDismissOverlayLayer would win a window-wide test).
+        var local = new Point(target.Bounds.Width / 2, target.Bounds.Height / 2);
+        var hit = (target is IInputElement ie ? ie.InputHitTest(local) as Visual : null) ?? target;
+        if (hit is not Interactive source) throw new DevToolsException($"{hit.GetType().Name} cannot receive pointer events");
+
+        var raw = RawInputModifiers.None;
+        if (mods.HasFlag(KeyModifiers.Shift)) raw |= RawInputModifiers.Shift;
+        if (mods.HasFlag(KeyModifiers.Control)) raw |= RawInputModifiers.Control;
+        if (mods.HasFlag(KeyModifiers.Alt)) raw |= RawInputModifiers.Alt;
+        if (mods.HasFlag(KeyModifiers.Meta)) raw |= RawInputModifiers.Meta;
+        var buttonRaw = right ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton;
+        var ts = (ulong)Environment.TickCount64;
+
+        source.RaiseEvent(new PointerPressedEventArgs(source, SyntheticMouse, root, centre, ts,
+            new PointerPointProperties(raw | buttonRaw, right ? PointerUpdateKind.RightButtonPressed : PointerUpdateKind.LeftButtonPressed),
+            mods));
+        source.RaiseEvent(new PointerReleasedEventArgs(source, SyntheticMouse, root, centre, ts + 40,
+            new PointerPointProperties(raw, right ? PointerUpdateKind.RightButtonReleased : PointerUpdateKind.LeftButtonReleased),
+            mods, right ? MouseButton.Right : MouseButton.Left));
+        return hit;
+    }
+
     // ---- real OS mouse (Windows) -------------------------------------------------------------------------------
 
     private const uint LeftDown = 0x2, LeftUp = 0x4, RightDown = 0x8, RightUp = 0x10, Wheel = 0x800;

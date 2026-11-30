@@ -102,6 +102,26 @@ public static class UiTestHelpers
         Settle();
     }
 
+    /// <summary><see cref="Click"/> with keyboard modifiers held (e.g. Shift, Control) on both press and release.</summary>
+    public static void ClickWith(this Window window, Control target, RawInputModifiers modifiers)
+    {
+        var p = target.CentreIn(window);
+        window.MouseMove(p, modifiers);
+        window.MouseDown(p, MouseButton.Left, modifiers);
+        window.MouseUp(p, MouseButton.Left, modifiers);
+        Settle();
+    }
+
+    /// <summary>Real right-button click (press + release) through hit-testing, then lets the UI settle.</summary>
+    public static void RightClick(this Window window, Control target)
+    {
+        var p = target.CentreIn(window);
+        window.MouseMove(p);
+        window.MouseDown(p, MouseButton.Right);
+        window.MouseUp(p, MouseButton.Right);
+        Settle();
+    }
+
     public static void Screenshot(this Window window, string name)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "screenshots", name + ".png");

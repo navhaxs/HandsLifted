@@ -6,6 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:behaviours="clr-namespace:HandsLiftedApp.Controls.Behaviours"
+    xmlns:material="using:Material.Icons.Avalonia"
     xmlns:ia="clr-namespace:Avalonia.Xaml.Interactions.Core;assembly=Xaml.Behaviors.Interactions"
     x:CompileBindings="False"
     mc:Ignorable="d">
@@ -161,7 +162,22 @@
                             HorizontalAlignment="Left"
                             Width="{Binding #PART_Thumbnail.Bounds.Width}"
                             Height="{Binding #PART_Thumbnail.Bounds.Height}"
-                            Name="PART_Border" />
+                            Name="PART_Border">
+                            <!-- Marked (shift/ctrl-clicked) badge: shown by the ListBoxItem.marked style, so marking reads without colour. -->
+                            <Border
+                                Name="PART_MarkedBadge"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Margin="4"
+                                Width="22"
+                                Height="22"
+                                CornerRadius="11"
+                                Background="#1e88e5"
+                                IsHitTestVisible="False"
+                                IsVisible="False">
+                                <material:MaterialIcon Kind="Check" Width="16" Height="16" Foreground="White" />
+                            </Border>
+                        </Border>
                         <!-- Group label -->
                         <Border
                             VerticalAlignment="Top"
@@ -211,13 +227,31 @@
                     <!--     Command="{Binding $parent[Window].DataContext.MoveDownItemCommand}" -->
                     <!--     CommandParameter="{Binding}" -->
                     <!--     Header="Move Down" /> -->
+                    <!--
+                        With several slides marked, Edit/Change Media do not apply (they act on one slide) and
+                        Delete/Duplicate show the count. The marks come through the window's DataContext
+                        (MainViewModel.SlideMarks) because this project cannot reference Core.
+                    -->
                     <MenuItem Command="{Binding $parent[Window].DataContext.EditCustomSlideCommand}"
                               CommandParameter="{Binding}"
-                              Header="Edit..."
-                              IsVisible="{Binding Converter={StaticResource isCustomSlideConverter}}" />
+                              Header="Edit...">
+                        <MenuItem.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Converter="{StaticResource isCustomSlideConverter}" />
+                                <Binding Path="$parent[Window].DataContext.SlideMarks.IsMultiple"
+                                         Converter="{x:Static BoolConverters.Not}" />
+                            </MultiBinding>
+                        </MenuItem.IsVisible>
+                    </MenuItem>
                     <MenuItem Command="{Binding $parent[Window].DataContext.ChangeMediaCommand}"
-                              Header="Change Media..."
-                              IsVisible="{Binding Converter={StaticResource isMediaBackedSlideConverter}}">
+                              Header="Change Media...">
+                        <MenuItem.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Converter="{StaticResource isMediaBackedSlideConverter}" />
+                                <Binding Path="$parent[Window].DataContext.SlideMarks.IsMultiple"
+                                         Converter="{x:Static BoolConverters.Not}" />
+                            </MultiBinding>
+                        </MenuItem.IsVisible>
                         <MenuItem.CommandParameter>
                             <MultiBinding>
                                 <Binding />
@@ -226,7 +260,7 @@
                         </MenuItem.CommandParameter>
                     </MenuItem>
                     <MenuItem Command="{Binding $parent[Window].DataContext.DuplicateSlideCommand}"
-                              Header="Duplicate"
+                              Header="{Binding $parent[Window].DataContext.SlideMarks.DuplicateHeader, FallbackValue=Duplicate}"
                               IsVisible="{Binding Converter={StaticResource isDuplicatableSlideConverter}}">
                         <MenuItem.CommandParameter>
                             <MultiBinding>
@@ -236,7 +270,7 @@
                         </MenuItem.CommandParameter>
                     </MenuItem>
                     <MenuItem Command="{Binding $parent[Window].DataContext.DeleteSlideCommand}"
-                              Header="Delete item"
+                              Header="{Binding $parent[Window].DataContext.SlideMarks.DeleteHeader, FallbackValue='Delete item'}"
                               IsVisible="{Binding Converter={StaticResource isDuplicatableSlideConverter}}">
                         <MenuItem.CommandParameter>
                             <MultiBinding>
@@ -286,6 +320,21 @@
     <Style Selector="ListBoxItem /template/ Border#PART_Border">
         <Setter Property="BorderBrush" Value="#4E4E4E" />
         <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!--
+        Marked (shift/ctrl-clicked, set by SlideThumbnailBehavior): blue tint + blue border + check badge. Declared
+        before :selected / :pointerover so their border colour wins on an active or hovered marked slide; the
+        tint (Background) is only set here, so it stays.
+    -->
+    <Style Selector="ListBoxItem.marked /template/ Border#PART_Border">
+        <Setter Property="Background" Value="#4D1E88E5" />
+        <Setter Property="BorderBrush" Value="#1e88e5" />
+        <Setter Property="BorderThickness" Value="4" />
+    </Style>
+
+    <Style Selector="ListBoxItem.marked /template/ Border#PART_MarkedBadge">
+        <Setter Property="IsVisible" Value="True" />
     </Style>
 
     <Style Selector="ListBoxItem:selected /template/ Border#PART_Border">

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData;
@@ -48,6 +49,49 @@ namespace HandsLiftedApp.Core.Undo
         {
             if (fromIndex == toIndex) return;
             Run(group, new MoveGroupSlideAction(group, fromIndex, toIndex, description, regenerate));
+        }
+
+        /// <summary>Deletes several slides as one undo step. Indices are in the group's current order.</summary>
+        public static void RemoveRange(MediaGroupItem group, IReadOnlyList<int> indices,
+            string description = "Delete Slides", bool regenerate = true)
+        {
+            var sorted = SortedDistinct(group, indices);
+            if (sorted.Length == 0) return;
+            Run(group, new RemoveGroupSlidesAction(group, sorted, description, regenerate));
+        }
+
+        /// <summary>Inserts several slides as one contiguous block, as one undo step.</summary>
+        public static void InsertRange(MediaGroupItem group, int index, IReadOnlyList<MediaGroupItem.GroupItem> items,
+            string description = "Add Slides", bool regenerate = true)
+        {
+            if (items.Count == 0) return;
+            Run(group, new InsertGroupSlidesAction(group, index, items, description, regenerate));
+        }
+
+        /// <summary>
+        /// Moves the slides at <paramref name="fromIndices"/> as one block, keeping their relative order, to the
+        /// insertion point <paramref name="gap"/> (0..count, in the original index space), as one undo step.
+        /// Returns false, recording nothing, if that would leave the order unchanged.
+        /// </summary>
+        public static bool MoveRange(MediaGroupItem group, IReadOnlyList<int> fromIndices, int gap,
+            string description = "Move Slides", bool regenerate = true)
+        {
+            var sorted = SortedDistinct(group, fromIndices);
+            if (sorted.Length == 0) return false;
+            gap = Math.Clamp(gap, 0, group.Items.Count);
+            var action = new MoveGroupSlidesAction(group, sorted, gap, description, regenerate);
+            if (action.IsIdentity) return false;
+            Run(group, action);
+            return true;
+        }
+
+        private static int[] SortedDistinct(MediaGroupItem group, IReadOnlyList<int> indices)
+        {
+            var sorted = indices.Distinct().OrderBy(i => i).ToArray();
+            foreach (var i in sorted)
+                if (i < 0 || i >= group.Items.Count)
+                    throw new InvalidOperationException($"No slide at index {i} (group has {group.Items.Count})");
+            return sorted;
         }
 
         public static void SetMediaPath(MediaGroupItem group, int index, string? newPath,
@@ -132,11 +176,18 @@ namespace HandsLiftedApp.Core.Undo
         /// <summary>
         /// Runs <paramref name="edit"/> and rebuilds the generated slides, keeping the group's selected slide
         /// selected (by reference - an index would drift as slides come and go).
+        ///
+        /// Groups that build NEW slide objects on every GenerateSlides() (PDF, PowerPoint, Google Slides, online
+        /// video) can't be found again by reference, so for those the selected slide is followed through the
+        /// <see cref="MediaGroupItem.GroupItem"/> behind it. If that item itself was removed, the index is kept.
         /// </summary>
         private static void Apply(MediaGroupItem group, Action edit, bool regenerate)
         {
             var instance = InstanceOf(group);
             var previouslySelected = instance?.Slides.ElementAtOrDefault(instance.SelectedSlideIndex);
+            var previouslySelectedItem = regenerate && instance != null && previouslySelected != null
+                ? SelectedGroupItem(group, instance)
+                : null;
 
             edit();
 
@@ -146,8 +197,23 @@ namespace HandsLiftedApp.Core.Undo
             if (instance != null && previouslySelected != null)
             {
                 var index = instance.Slides.IndexOf(previouslySelected);
+                if (index < 0 && previouslySelectedItem != null)
+                    index = group.Items.IndexOf(previouslySelectedItem);
                 if (index >= 0) instance.SelectedSlideIndex = index;
             }
+        }
+
+        /// <summary>
+        /// The group item behind the selected slide, for groups whose slides are regenerated as new objects and map
+        /// one-to-one onto <see cref="MediaGroupItem.Items"/>. Null for <see cref="MediaGroupItemInstance"/>, which
+        /// reuses its slide instances (and so is found by reference), or when the mapping isn't one-to-one.
+        /// </summary>
+        private static MediaGroupItem.GroupItem? SelectedGroupItem(MediaGroupItem group, IItemInstance instance)
+        {
+            if (group is MediaGroupItemInstance) return null;
+            var index = instance.SelectedSlideIndex;
+            if (instance.Slides.Count != group.Items.Count || index < 0 || index >= group.Items.Count) return null;
+            return group.Items[index];
         }
 
         internal static void Regenerate(MediaGroupItem group)
