@@ -113,6 +113,7 @@
                 Margin="4"
                 MinHeight="20"
                 Name="PART_ArrangementTokens"
+                Padding="16,0,16,0"
                 VerticalAlignment="Center">
                 <ItemsControl.Styles>
                     <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter DockPanel#PART_Container">
@@ -128,18 +129,7 @@
                         <Setter Property="CornerRadius" Value="0" />
                         <Setter Property="Padding" Value="12 0" />
                     </Style>
-                    <!--  Real (not negative) left margin on the pill itself, so the leading gap is genuine layout space inside the WrapPanel's own extent - a negative-margin overlay here would overflow past the arrangement row's actual content bounds and get clipped  -->
-                    <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter:nth-child(1) DockPanel#PART_Container">
-                        <Setter Property="Margin" Value="16 2 -5 2" />
-                    </Style>
-                    <!--  Same real-space treatment on the trailing side for the last pill  -->
-                    <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter:nth-last-child(1) DockPanel#PART_Container">
-                        <Setter Property="Margin" Value="0 2 16 2" />
-                    </Style>
-                    <!--  Single-token arrangement: it's both the first and last pill, so it needs both real gaps at once  -->
-                    <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter:nth-child(1):nth-last-child(1) DockPanel#PART_Container">
-                        <Setter Property="Margin" Value="16 2 16 2" />
-                    </Style>
+                    <!--  The leading/trailing 16px gaps are ItemsControl.Padding, not per-pill margins: a per-pill margin only exists on the first/last pill overall, so wrapped rows started flush left and rows didn't line up. With padding every row shares one left edge and one width budget  -->
 
                     <!--  Hover Buttons visibility  -->
                     <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter Button.HoverInsertButton.AfterButton">
@@ -151,14 +141,10 @@
                     <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter Button.HoverInsertButton.BeforeButton">
                         <Setter Property="IsVisible" Value="True" />
                     </Style>
-                    <!--  First item's pill now carries a real 16px left margin (see DockPanel#PART_Container override above) instead of empty space outside the row's bounds. Width covers that whole gap PLUS a small 8px reach into the pill's own leading edge, matching the mid-token BeforeButtons' 8px reach into their neighbor  -->
+                    <!--  First pill: reach the whole 16px leading gap (ItemsControl.Padding) instead of only the generic 8px. Right edge stays where the generic button's is (20px into the pill), so the icon doesn't move  -->
                     <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter:nth-child(1) Button.HoverInsertButton.BeforeButton">
-                        <Setter Property="Width" Value="24" />
-                        <Setter Property="Margin" Value="0" />
-                    </Style>
-                    <!--  Keep the "+" icon visually pinned at the gap/pill boundary (16px in) even though the hit-box above was widened to 24px - only the invisible hit area should grow, not the icon's visual position  -->
-                    <Style Selector="ItemsControl#PART_ArrangementTokens &gt; ContentPresenter:nth-child(1) Button.HoverInsertButton.BeforeButton material|MaterialIcon">
-                        <Setter Property="Margin" Value="-4,-4,4,-4" />
+                        <Setter Property="Width" Value="36" />
+                        <Setter Property="Margin" Value="-16,0,0,0" />
                     </Style>
                 </ItemsControl.Styles>
                 <ItemsControl.ItemsPanel>
@@ -188,10 +174,10 @@
                                     <Setter Property="Width" Value="28" />
                                     <Setter Property="Margin" Value="-8,0,0,0" />
                                 </Style>
-                                <!--  Only ever shown for the last item, whose pill now carries a real 16px right margin (see DockPanel#PART_Container override above). Width covers that whole gap PLUS a small 8px reach into the pill's own trailing edge, mirroring the first item's BeforeButton  -->
+                                <!--  Only ever shown for the last item. Spans the 16px trailing gap (ItemsControl.Padding) plus 8px back into the pill. The pill's -5 right margin makes the Grid end 5px inside the pill, hence the -21 right margin (16 gap + 5)  -->
                                 <Style Selector="Button.HoverInsertButton.AfterButton">
                                     <Setter Property="Width" Value="24" />
-                                    <Setter Property="Margin" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,-21,0" />
                                 </Style>
                             </Grid.Styles>
                             <DockPanel
