@@ -65,6 +65,18 @@ public class SlideVisibilityTests
     }
 
     [TestMethod]
+    public void Next_WithWrap_FromOutsideTheList_StartsAtTheNearEnd()
+    {
+        // The only visible slide is index 0 (resp. the last index), so landing there cannot happen by coincidence.
+        var first = Slides("xhh");
+        Assert.AreEqual(0, SlideVisibility.NextVisibleIndex(first, first.Count, +1, true), "from Count, +1 wraps to index 0");
+        Assert.AreEqual(0, SlideVisibility.NextVisibleIndex(Slides("xxh"), 3, +1, true));
+        var last = Slides("hhx");
+        Assert.AreEqual(2, SlideVisibility.NextVisibleIndex(last, -1, -1, true), "from -1, -1 wraps to the last index");
+        Assert.AreEqual(2, SlideVisibility.NextVisibleIndex(Slides("hxx"), -1, -1, true));
+    }
+
+    [TestMethod]
     public void FirstAndLastVisible()
     {
         var s = Slides("hxxh");

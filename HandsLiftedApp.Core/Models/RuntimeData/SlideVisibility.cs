@@ -20,6 +20,14 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
             if (count == 0 || step == 0) return -1;
 
             var i = from;
+            if (wrap)
+            {
+                // Outside the list means "just before the first / just after the last slide": step from the far edge
+                // so the first candidate is index 0 (Count, +1) or Count - 1 (-1, -1), not 1 / Count - 2.
+                if (i >= count && step > 0) i = -1;
+                else if (i < 0 && step < 0) i = count;
+            }
+
             for (var scanned = 0; scanned < count + (wrap ? 0 : count); scanned++)
             {
                 i += step;
