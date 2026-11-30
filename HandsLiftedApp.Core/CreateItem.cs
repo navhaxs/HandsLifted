@@ -81,6 +81,7 @@ namespace HandsLiftedApp.Core
         public static Slide? GenerateMediaContentSlide(MediaGroupItem.GroupItem item,
             MediaGroupItem parentMediaGroupItem)
         {
+            Slide? slide = null;
             if (item is MediaGroupItem.MediaItem mediaItem)
             {
                 string? fullFilePath = mediaItem.SourceMediaFilePath;
@@ -92,23 +93,25 @@ namespace HandsLiftedApp.Core
                 }
                 else if (filename.EndsWith(".axaml"))
                 {
-                    return new CustomAxamlSlideInstance(mediaItem);
+                    slide = new CustomAxamlSlideInstance(mediaItem);
                 }
                 else if (Constants.SUPPORTED_VIDEO.Any(x => filename.EndsWith(x)))
                 {
-                    return new VideoSlideInstance(fullFilePath);
+                    slide = new VideoSlideInstance(fullFilePath);
                 }
                 else
                 {
-                    return new ImageSlideInstance(fullFilePath);
+                    slide = new ImageSlideInstance(fullFilePath);
                 }
             }
             else if (item is MediaGroupItem.SlideItem slideItem)
             {
-                return slideItem.SlideData;
+                slide = slideItem.SlideData;
             }
 
-            return null;
+            // generated slides always carry their item's current hidden flag
+            if (slide != null) slide.IsHidden = item.IsHidden;
+            return slide;
         }
 
         public static Item? GenerateItem(string filePath)

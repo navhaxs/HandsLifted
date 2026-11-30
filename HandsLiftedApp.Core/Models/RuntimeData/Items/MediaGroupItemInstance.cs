@@ -66,6 +66,8 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                 if (_mediaSlideCache.TryGetValue(mediaItem, out var cached) &&
                     cached.Path == mediaItem.SourceMediaFilePath)
                 {
+                    // the reused slide follows the item's current hidden flag
+                    cached.Slide.IsHidden = mediaItem.IsHidden;
                     return cached.Slide;
                 }
 

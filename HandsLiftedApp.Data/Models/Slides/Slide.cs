@@ -31,6 +31,15 @@ namespace HandsLiftedApp.Data.Slides
         [XmlIgnore]
         public IPageTransition? PageTransition { get => _pageTransition; set => this.RaiseAndSetIfChanged(ref _pageTransition, value); }
 
+        private bool _isHidden;
+
+        /// <summary>
+        /// Mirror of the owning group item's hidden flag. Hidden slides stay in the strip but are skipped by
+        /// navigation. Runtime only: the persisted flag lives on <c>MediaGroupItem.GroupItem.IsHidden</c>.
+        /// </summary>
+        [XmlIgnore]
+        public bool IsHidden { get => _isHidden; set => this.RaiseAndSetIfChanged(ref _isHidden, value); }
+
         public virtual void OnEnterSlide()
         {
         }

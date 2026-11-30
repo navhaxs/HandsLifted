@@ -124,6 +124,20 @@ namespace HandsLiftedApp.Data.Models.Items
         [Serializable]
         public abstract class GroupItem : ReactiveObject
         {
+            private bool _isHidden;
+
+            /// <summary>
+            /// A hidden slide stays in the group and its thumbnail strip, but is skipped by slide navigation
+            /// (next/previous, auto-advance, remote control). Written as an attribute only when true.
+            /// </summary>
+            [XmlAttribute]
+            [DefaultValue(false)]
+            public bool IsHidden
+            {
+                get => _isHidden;
+                set => this.RaiseAndSetIfChanged(ref _isHidden, value);
+            }
+
             public virtual GroupItem Clone()
             {
                 XmlSerializer serializer = new XmlSerializer(this.GetType());
@@ -146,6 +160,19 @@ namespace HandsLiftedApp.Data.Models.Items
             {
                 get => _sourceMediaFilePath;
                 set => this.RaiseAndSetIfChanged(ref _sourceMediaFilePath, value);
+            }
+
+            private string? _slideKey;
+
+            /// <summary>
+            /// Content identity of the slide this item produced (e.g. a hash of the imported page), used to
+            /// re-apply the hidden flag after a re-import. Null (and omitted from the XML) when unset.
+            /// </summary>
+            [XmlAttribute]
+            public string? SlideKey
+            {
+                get => _slideKey;
+                set => this.RaiseAndSetIfChanged(ref _slideKey, value);
             }
 
             public MediaItem()

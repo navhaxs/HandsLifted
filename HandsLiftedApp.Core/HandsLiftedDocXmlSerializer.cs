@@ -119,7 +119,10 @@ namespace HandsLiftedApp.Core
                     {
                         // TODO deep copy
                         var newMediaItem = new MediaGroupItem.MediaItem()
-                            { SourceMediaFilePath = mediaItem.SourceMediaFilePath, Meta = mediaItem.Meta };
+                        {
+                            SourceMediaFilePath = mediaItem.SourceMediaFilePath, Meta = mediaItem.Meta,
+                            IsHidden = mediaItem.IsHidden, SlideKey = mediaItem.SlideKey
+                        };
                         if (newMediaItem.SourceMediaFilePath != null)
                         {
                             newMediaItem.SourceMediaFilePath =
