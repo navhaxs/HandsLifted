@@ -65,6 +65,44 @@ public class HiddenSlideTests
     }
 
     [TestMethod]
+    public void OnlineVideoItem_HiddenFlagRoundTripsThroughPlaylistXml()
+    {
+        var playlist = new PlaylistInstance();
+        var video = new OnlineVideoItemInstance(playlist) { Title = "Clip", SourceVideoUrl = "https://example.com/v" };
+        video.Items.Add(Img("a.mp4"));
+        video.Items.Add(Img("b.mp4"));
+        ((MediaGroupItem.MediaItem)video.Items[1]).IsHidden = true;
+        playlist.Items.Add(video);
+
+        var path = Path.Combine(_tempDir, "online-hidden.xml");
+        HandsLiftedDocXmlSerializer.SerializePlaylist(playlist, path);
+        var deserialized = HandsLiftedDocXmlSerializer.DeserializePlaylist(path);
+
+        // the plain deserialized item must keep the flag, and so must the runtime instance the loader builds
+        var plain = (MediaGroupItem)deserialized.Items.Single();
+        Assert.IsTrue(((MediaGroupItem.MediaItem)plain.Items[1]).IsHidden);
+
+        var loaded = (OnlineVideoItemInstance)ItemInstanceFactory.ToItemInstance(plain, playlist);
+        Assert.AreEqual(2, loaded.Items.Count);
+        Assert.IsFalse(((MediaGroupItem.MediaItem)loaded.Items[0]).IsHidden);
+        Assert.IsTrue(((MediaGroupItem.MediaItem)loaded.Items[1]).IsHidden);
+    }
+
+    [TestMethod]
+    public void MediaGroupItem_LoaderKeepsIsHidden()
+    {
+        var plain = new MediaGroupItem { Title = "Photos" };
+        plain.Items.Add(Img("a.png"));
+        plain.Items.Add(Img("b.png"));
+        ((MediaGroupItem.MediaItem)plain.Items[1]).IsHidden = true;
+
+        var loaded = (MediaGroupItemInstance)ItemInstanceFactory.ToItemInstance(plain, new PlaylistInstance());
+
+        Assert.IsFalse(((MediaGroupItem.MediaItem)loaded.Items[0]).IsHidden);
+        Assert.IsTrue(((MediaGroupItem.MediaItem)loaded.Items[1]).IsHidden);
+    }
+
+    [TestMethod]
     public void VisibleItem_WritesNoIsHiddenOrSlideKeyAttribute()
     {
         var playlist = new PlaylistInstance();
