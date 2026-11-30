@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -26,6 +27,7 @@ namespace HandsLiftedApp.Behaviours
             AvaloniaProperty.Register<DragControlBehavior, Control?>(nameof(TargetControl));
 
         private Control? _parent;
+        private TopLevel? _topLevel;
         private Point _previous;
         private bool isDragging = false;
         private DateTime? _whenPointerPressed;
@@ -80,6 +82,7 @@ namespace HandsLiftedApp.Behaviours
                 }
             }
 
+            DetachKeyHandler();
             _parent = null;
         }
 
@@ -108,6 +111,11 @@ namespace HandsLiftedApp.Behaviours
                     _parent.PointerReleased += Parent_PointerReleased;
                 }
 
+                // Esc aborts the drag. Tunnel so it wins over whatever control has keyboard focus.
+                DetachKeyHandler();
+                _topLevel = TopLevel.GetTopLevel(target);
+                _topLevel?.AddHandler(InputElement.KeyDownEvent, TopLevel_KeyDown, RoutingStrategies.Tunnel);
+
                 ListBoxItem listBoxItem = target.FindAncestorOfType<ListBoxItem>();
 
                 if (listBoxItem != null)
@@ -129,10 +137,26 @@ namespace HandsLiftedApp.Behaviours
             return (ListBoxItem)children.Where(listBoxItem => listBoxItem != target).FirstOrDefault(childItem => itemsAtPos.Contains(childItem));
         }
 
+        private void TopLevel_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && _parent != null)
+            {
+                CancelDrag();
+                e.Handled = true;
+            }
+        }
+
+        private void DetachKeyHandler()
+        {
+            _topLevel?.RemoveHandler(InputElement.KeyDownEvent, TopLevel_KeyDown);
+            _topLevel = null;
+        }
+
         private void CancelDrag()
         {
             var target = TargetControl ?? AssociatedObject;
 
+            DetachKeyHandler();
             UpdateCursor(false);
 
             if (_parent != null)
@@ -156,6 +180,7 @@ namespace HandsLiftedApp.Behaviours
 
                     listBoxItemContainer.Classes.Remove("draggingover");
                     listBoxItemContainer.ZIndex = 1;
+                    listBoxItemContainer.Opacity = 1; // pointer-press dimmed the dragged item
                     var adornerLayer = AdornerLayer.GetAdornerLayer(listBoxItemContainer);
 
                     if (adornerLayer != null)
@@ -243,6 +268,7 @@ namespace HandsLiftedApp.Behaviours
 
         private void Parent_PointerReleased(object? sender, PointerReleasedEventArgs e)
         {
+            DetachKeyHandler();
             UpdateCursor(false);
             if (_parent is { })
             {
