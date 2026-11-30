@@ -1,6 +1,6 @@
 # Slide multi-select (marks) in the slides thumbnail view - design
 
-Status: draft for approval. Date: 2026-11-27.
+Status: approved 2026-11-30; implemented on branch worktree-slide-multi-select. Date: 2026-11-27.
 
 ## Intent and why
 
