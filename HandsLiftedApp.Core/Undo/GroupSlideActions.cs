@@ -208,7 +208,9 @@ namespace HandsLiftedApp.Core.Undo
         ///
         /// Groups that build NEW slide objects on every GenerateSlides() (PDF, PowerPoint, Google Slides, online
         /// video) can't be found again by reference, so for those the selected slide is followed through the
-        /// <see cref="MediaGroupItem.GroupItem"/> behind it. If that item itself was removed, the index is kept.
+        /// <see cref="MediaGroupItem.GroupItem"/> behind it. If that item itself was removed, the index is kept, unless
+        /// the slide that moved into it is hidden (then the nearest visible slide, see
+        /// <see cref="SlideVisibility.MoveSelectionOffHiddenSlide"/>).
         /// </summary>
         private static void Apply(MediaGroupItem group, Action edit, bool regenerate)
         {
@@ -229,6 +231,8 @@ namespace HandsLiftedApp.Core.Undo
                 if (index < 0 && previouslySelectedItem != null)
                     index = group.Items.IndexOf(previouslySelectedItem);
                 if (index >= 0) instance.SelectedSlideIndex = index;
+                // the selected slide itself was removed: the index is kept, but never onto a hidden slide
+                else SlideVisibility.MoveSelectionOffHiddenSlide(instance);
             }
         }
 

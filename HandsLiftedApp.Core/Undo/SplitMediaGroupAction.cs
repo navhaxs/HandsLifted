@@ -115,7 +115,11 @@ namespace HandsLiftedApp.Core.Undo
         {
             GroupSlideAction.Regenerate(group);
             if (group is IItemInstance instance && instance.SelectedSlideIndex >= instance.Slides.Count)
+            {
+                // the selected slide went to the new group: select the last kept slide, or the nearest visible one
                 instance.SelectedSlideIndex = instance.Slides.Count - 1;
+                SlideVisibility.MoveSelectionOffHiddenSlide(instance);
+            }
         }
     }
 }

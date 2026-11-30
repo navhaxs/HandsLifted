@@ -51,5 +51,23 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
         public static int LastVisibleIndex(IReadOnlyList<Slide> slides) => NextVisibleIndex(slides, slides.Count, -1, false);
 
         public static bool HasVisible(IReadOnlyList<Slide> slides) => FirstVisibleIndex(slides) >= 0;
+
+        /// <summary>
+        /// For when the selected slide was just removed and another slide moved into its index: if that slide is
+        /// hidden, select the next visible slide, else the previous visible one, else nothing (-1), so removing the
+        /// live slide can't put a hidden slide on the projector. Leaves a visible slide, or an index outside the list,
+        /// alone. Only call it when the slide at the index is NOT the previously selected one (the live slide itself
+        /// may be hidden and stays live).
+        /// </summary>
+        public static void MoveSelectionOffHiddenSlide(IItemInstance instance)
+        {
+            var slides = instance.Slides;
+            var index = instance.SelectedSlideIndex;
+            if (index < 0 || index >= slides.Count || slides[index] is not { IsHidden: true }) return;
+
+            var next = NextVisibleIndex(slides, index, +1, false);
+            if (next < 0) next = NextVisibleIndex(slides, index, -1, false);
+            instance.SelectedSlideIndex = next;
+        }
     }
 }
