@@ -46,6 +46,23 @@ public class AutoAdvanceHiddenSlideTests
     }
 
     [TestMethod]
+    public void NextSlideIndex_LiveSlideIsTheOnlyVisibleOne_ReturnsMinusOne()
+    {
+        // Navigating to the already-live slide is a no-op that never restarts the timer, so it must not be targeted.
+        Assert.AreEqual(-1, AutoAdvanceTimerController.NextSlideIndex(Item("xhh", 0)));
+        Assert.AreEqual(-1, AutoAdvanceTimerController.NextSlideIndex(Item("hxh", 1)));
+        Assert.AreEqual(-1, AutoAdvanceTimerController.NextSlideIndex(Item("hhx", 2)));
+        Assert.AreEqual(-1, AutoAdvanceTimerController.NextSlideIndex(Item("x", 0)));
+    }
+
+    [TestMethod]
+    public void NextSlideIndex_OtherVisibleSlideExists_StillReturnsIt()
+    {
+        Assert.AreEqual(2, AutoAdvanceTimerController.NextSlideIndex(Item("xhx", 0)));
+        Assert.AreEqual(0, AutoAdvanceTimerController.NextSlideIndex(Item("xhx", 2)));
+    }
+
+    [TestMethod]
     public void NextSlideIndex_NoHidden_MatchesOldModuloBehaviour()
     {
         Assert.AreEqual(0, AutoAdvanceTimerController.NextSlideIndex(Item("xxx", 2)));

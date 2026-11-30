@@ -174,11 +174,16 @@ namespace HandsLiftedApp.Core.Utils
 
         /// <summary>
         /// The slide autoplay moves to next: the first visible slide after the selected one, wrapping from the last
-        /// back to the start (regardless of IsLooping). -1 when every slide is hidden. Never a hidden slide, because
-        /// navigation refuses hidden targets and the timer would otherwise stall.
+        /// back to the start (regardless of IsLooping). -1 when there is nowhere to go: every slide is hidden, or the
+        /// live slide is the only visible one. Never a hidden slide, because navigation refuses hidden targets, and
+        /// never the live slide, because navigating to it is a no-op that does not restart the timer; either would
+        /// stall the countdown.
         /// </summary>
-        internal static int NextSlideIndex(IItemInstance item) =>
-            SlideVisibility.NextVisibleIndex(item.Slides, item.SelectedSlideIndex, +1, wrap: true);
+        internal static int NextSlideIndex(IItemInstance item)
+        {
+            var next = SlideVisibility.NextVisibleIndex(item.Slides, item.SelectedSlideIndex, +1, wrap: true);
+            return next == item.SelectedSlideIndex ? -1 : next;
+        }
         
         public string FormatTimeSpan(TimeSpan timeSpan)
         {
