@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using HandsLiftedApp.Behaviours;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Models.PlaylistActions;
 using HandsLiftedApp.Models.UI;
@@ -99,7 +100,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
 
         // private Control lastHoveredListItem;
         int lastHoveredIndex = -1;
-        private bool isUpper;
+        private bool drawBottomEdge;
         Control lastAdornerElement;
 
         void SetupDnd(string suffix, Action<DataTransfer> factory, DragDropEffects effects)
@@ -122,7 +123,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 int foundIndex = listBox.IndexFromContainer(found);
 
                 var relativePoint = e.GetPosition(found);
-                isUpper = relativePoint.Y < found.Bounds.Height / 2;
+                var isUpper = relativePoint.Y < found.Bounds.Height / 2;
 
                 int calculatedTargetIndex = isUpper ? foundIndex : foundIndex + 1;
                 if (lastHoveredIndex != calculatedTargetIndex)
@@ -131,7 +132,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 }
 
                 lastHoveredIndex = calculatedTargetIndex;
-                lastAdornerElement = found;
+                (lastAdornerElement, drawBottomEdge) = InsertIndicator.Resolve(listBox, found, isUpper);
             }
 
             void DragOver(object? sender, DragEventArgs e)
@@ -159,19 +160,9 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                     return;
                 }
 
-                var adornerLayer = AdornerLayer.GetAdornerLayer(lastAdornerElement);
-                if (adornerLayer != null)
-                {
-                    var adornedElement = new Border()
-                    {
-                        CornerRadius = new CornerRadius(0, 0, 0, 0),
-                        BorderThickness = isUpper ? new Thickness(0, 2, 0, 0) : new Thickness(0, 0, 0, 2), // L T R B
-                        BorderBrush = new SolidColorBrush(Color.Parse("#9a93cd")),
-                        IsHitTestVisible = false
-                    };
-                    adornerLayer.Children.Add(adornedElement);
-                    AdornerLayer.SetAdornedElement(adornedElement, lastAdornerElement);
-                }
+                // DragOver fires continuously: replace the indicator instead of stacking a new one per event.
+                AdornerLayer.GetAdornerLayer(lastAdornerElement)?.Children.Clear();
+                InsertIndicator.Show(lastAdornerElement, drawBottomEdge);
             }
 
             void Drop(object? sender, DragEventArgs e)

@@ -234,20 +234,9 @@ namespace HandsLiftedApp.Behaviours
                 if (hoveredItem != target)
                 {
                     //hoveredItem.ZIndex = 1;
-                    var adornerElement = hoveredItem;
-                    var adornerLayer = AdornerLayer.GetAdornerLayer(adornerElement);
-
-                    if (adornerLayer != null)
-                    {
-                        var adornedElement = new Border()
-                        {
-                            CornerRadius = new CornerRadius(3, 0, 0, 3),
-                            BorderThickness = isPastLastItem || !isUpper ? new Thickness(0, 0, 0, 2) : new Thickness(0, 2, 0, 0),
-                            BorderBrush = new SolidColorBrush(Color.Parse("#9a93cd"))
-                        };
-                        adornerLayer.Children.Add(adornedElement);
-                        AdornerLayer.SetAdornedElement(adornedElement, adornerElement);
-                    }
+                    var (adornerElement, bottomEdge) = InsertIndicator.Resolve(
+                        parentItemsControls, hoveredItem, isUpper && !isPastLastItem, skip: listBoxItem);
+                    InsertIndicator.Show(adornerElement, bottomEdge, new CornerRadius(3, 0, 0, 3));
                 }
             }
         }
