@@ -46,13 +46,27 @@ namespace HandsLiftedApp.Core.Undo
                     var key = SlideIdentity.KeyFor(group, _indices[n]);
                     if (key == null) continue;
                     if (_hidden) keys.Add(key);
-                    else keys.Remove(key); // one occurrence
+                    else if (!keys.Remove(key)) RemoveFileHashKey(group, _indices[n], key, keys);
                 }
 
                 group.HiddenSlideKeys = keys; // a new list, so the setter fires
             }
 
             foreach (var item in items) item.IsHidden = _hidden;
+        }
+
+        /// <summary>
+        /// Unhide when the slide's own key (<paramref name="key"/>) isn't stored: a Sync keeps a hidden key whose
+        /// scheme it doesn't use (see <see cref="SlideIdentity.CarryHidden"/>), so the slide may be hidden under the
+        /// hash of its file while its key is now a slide id. Remove that hash key instead, so it can't re-hide the
+        /// slide at a later Sync. Still at most one occurrence in total: a stored key of another identical page must
+        /// survive.
+        /// </summary>
+        private static void RemoveFileHashKey(MediaGroupItem group, int index, string key, List<string> keys)
+        {
+            if (group.Items[index] is not MediaGroupItem.MediaItem { SourceMediaFilePath: { Length: > 0 } path }) return;
+            var hash = SlideIdentity.KeysFor(new[] { path }, null)[0];
+            if (hash != null && hash != key) keys.Remove(hash);
         }
 
         protected override void UndoCore(MediaGroupItem group)

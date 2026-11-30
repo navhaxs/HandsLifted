@@ -282,6 +282,74 @@ public class GroupSlideHiddenTests
         return Task.CompletedTask;
     });
 
+    private static string Sha(string path) => SlideIdentity.KeysFor(new[] { path }, null)[0]!;
+
+    [TestMethod]
+    public Task SyncThenUnhide_RemovesTheSyncedKey() => DispatcherTestThread.Run(() =>
+    {
+        var oldDir = Directory.CreateDirectory(Path.Combine(_tempDir, "old")).FullName;
+        var oldB = Path.Combine(oldDir, "2.png");
+        File.WriteAllText(oldB, "page B");
+        var dir = Directory.CreateDirectory(Path.Combine(_tempDir, "new")).FullName;
+        File.WriteAllText(Path.Combine(dir, "1.png"), "page A");
+        File.WriteAllText(Path.Combine(dir, "2.png"), "page B");
+        File.WriteAllText(Path.Combine(dir, "3.png"), "page C");
+
+        var p = new PlaylistInstance();
+        var pdf = new PDFSlidesGroupItemInstance(p) { Title = "Pdf" };
+        p.Items.Add(pdf);
+        pdf.HiddenSlideKeys = new List<string> { Sha(oldB) };
+        pdf.ApplySlidesFromDirectory(dir);
+        p.UndoStack.Clear();
+        Assert.AreEqual("vhv", SlidesHidden(pdf));
+
+        GroupSlideEdits.SetHidden(pdf, new[] { 1 }, false);
+
+        Assert.AreEqual(0, pdf.HiddenSlideKeys.Count);
+        Assert.AreEqual("vvv", SlidesHidden(pdf));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Unhide_SlideStoredUnderItsFileHash_WhileItsSyncKeyIsAnId_RemovesTheHashKey() =>
+        DispatcherTestThread.Run(() =>
+        {
+            // a hash key kept from an earlier Sync (see SlideIdentity.CarryHidden) while the slide's key is now an id
+            var p = new PlaylistInstance();
+            var pdf = Pdf(p, 3);
+            SetSlideKeys(pdf, "id:1", "id:2", "id:3");
+            pdf.HiddenSlideKeys = new List<string> { Sha(((MediaGroupItem.MediaItem)pdf.Items[1]).SourceMediaFilePath!), "id:3" };
+            pdf.Items[1].IsHidden = true;
+            pdf.Items[2].IsHidden = true;
+            pdf.GenerateSlides();
+            p.UndoStack.Clear();
+
+            GroupSlideEdits.SetHidden(pdf, new[] { 1 }, false);
+
+            CollectionAssert.AreEqual(new[] { "id:3" }, pdf.HiddenSlideKeys);
+            p.UndoStack.Undo();
+            Assert.AreEqual(2, pdf.HiddenSlideKeys.Count);
+            return Task.CompletedTask;
+        });
+
+    [TestMethod]
+    public Task Unhide_BothTheIdAndTheHashKeyStored_RemovesOnlyTheIdKey() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var pdf = Pdf(p, 3);
+        SetSlideKeys(pdf, "id:1", "id:2", "id:3");
+        var sha = Sha(((MediaGroupItem.MediaItem)pdf.Items[1]).SourceMediaFilePath!);
+        pdf.HiddenSlideKeys = new List<string> { "id:2", sha };
+        pdf.Items[1].IsHidden = true;
+        pdf.GenerateSlides();
+        p.UndoStack.Clear();
+
+        GroupSlideEdits.SetHidden(pdf, new[] { 1 }, false);
+
+        CollectionAssert.AreEqual(new[] { sha }, pdf.HiddenSlideKeys, "at most one occurrence is removed");
+        return Task.CompletedTask;
+    });
+
     [TestMethod]
     public Task Hide_NullKey_IsSkipped() => DispatcherTestThread.Run(() =>
     {

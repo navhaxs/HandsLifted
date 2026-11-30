@@ -70,8 +70,14 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
         /// with an equal key that no earlier stored key has claimed, so identical pages can't all be hidden by one
         /// key. A stored hash key that finds no <c>id:</c>-keyed slide (the source now has slide ids that it didn't
         /// when the slide was hidden) is retried against hashes of the new slides' images, computed at most once.
-        /// Afterwards the stored list is rewritten from the claimed slides' new keys: keys of removed pages drop out
-        /// and the keys move to the new Sync's scheme.
+        ///
+        /// Afterwards the stored list is rewritten, in its own order: a claimed key is replaced by the claimed slide's
+        /// new key (so keys move to the new Sync's scheme). An unclaimed key is dropped only when its scheme
+        /// (<c>id:</c> / <c>sha:</c>) is used by some new key: this Sync could have found that page and didn't, so the
+        /// page is really gone. Otherwise (an empty Sync, or e.g. a PowerPoint Sync that couldn't read the slide ids
+        /// and so keyed every slide by hash) this Sync can't tell, and the key is kept: dropping it would silently
+        /// unhide the slide for good once the playlist is saved. A kept old-scheme key re-hides its slide if a later
+        /// Sync uses that scheme again; that is intended (the user hid it and never unhid it).
         /// </summary>
         internal static void CarryHidden(MediaGroupItem group, IReadOnlyList<MediaGroupItem.GroupItem> newItems,
             IReadOnlyList<string?> newKeys, IReadOnlyList<string> newFiles)
@@ -79,6 +85,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
             var stored = group.HiddenSlideKeys;
             if (stored.Count == 0) return;
 
+            var newSchemes = new HashSet<string>(newKeys.Where(k => k != null).Select(k => SchemeOf(k!)));
             var claimed = new bool[newItems.Count];
             var carried = new List<string>();
             IReadOnlyList<string?>? hashKeys = null;
@@ -95,7 +102,12 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
                     j = Claim(storedKey, hashKeys, claimed);
                 }
 
-                if (j < 0 || j >= newItems.Count) continue;
+                if (j < 0 || j >= newItems.Count)
+                {
+                    // not claimed: keep it unless this Sync's keys use its scheme (see the summary)
+                    if (!newSchemes.Contains(SchemeOf(storedKey))) carried.Add(storedKey);
+                    continue;
+                }
 
                 claimed[j] = true;
                 if (newItems[j] is MediaGroupItem.MediaItem mediaItem) mediaItem.IsHidden = true;
@@ -105,6 +117,13 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
             }
 
             group.HiddenSlideKeys = carried; // a new list, so the setter fires
+        }
+
+        /// <summary>A key's scheme: the part up to and including the first ':' ("id:", "sha:"), else the whole key.</summary>
+        private static string SchemeOf(string key)
+        {
+            var colon = key.IndexOf(':');
+            return colon < 0 ? key : key.Substring(0, colon + 1);
         }
 
         private static int Claim(string storedKey, IReadOnlyList<string?> keys, bool[] claimed)

@@ -10,14 +10,17 @@ namespace HandsLiftedApp.Core.Models.RuntimeData
     /// </summary>
     internal sealed class SlideKeyMap
     {
-        private readonly Dictionary<MediaGroupItem.GroupItem, string?> _keys = new(ReferenceEqualityComparer.Instance);
+        // Reset runs on the import worker while the UI thread may call Get: a new dictionary is built and swapped in
+        // by reference, never edited in place, so a reader sees either the old map or the new one.
+        private volatile Dictionary<MediaGroupItem.GroupItem, string?> _keys = new(ReferenceEqualityComparer.Instance);
 
-        /// <summary>Replaces the map: <c>items[i]</c> has key <c>keys[i]</c>. Cleared if the counts differ.</summary>
+        /// <summary>Replaces the map: <c>items[i]</c> has key <c>keys[i]</c>. Empty if the counts differ.</summary>
         public void Reset(IReadOnlyList<MediaGroupItem.GroupItem> items, IReadOnlyList<string?> keys)
         {
-            _keys.Clear();
-            if (items.Count != keys.Count) return;
-            for (var i = 0; i < items.Count; i++) _keys[items[i]] = keys[i];
+            var map = new Dictionary<MediaGroupItem.GroupItem, string?>(ReferenceEqualityComparer.Instance);
+            if (items.Count == keys.Count)
+                for (var i = 0; i < items.Count; i++) map[items[i]] = keys[i];
+            _keys = map;
         }
 
         /// <summary>The item's key, or null if it has none (not from the last Sync, or not keyable).</summary>

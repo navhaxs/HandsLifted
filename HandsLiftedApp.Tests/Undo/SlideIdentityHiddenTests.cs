@@ -174,7 +174,72 @@ public class SlideIdentityHiddenTests
         SlideIdentity.CarryHidden(pdf, items, new string?[] { "id:1" }, new[] { missing });
 
         CollectionAssert.AreEqual(new[] { false }, Hidden(items));
-        Assert.AreEqual(0, pdf.HiddenSlideKeys.Count);
+        // no new key is a sha: key, so this Sync can't tell whether the page is gone: the key is kept
+        CollectionAssert.AreEqual(new[] { "sha:ABCDEF" }, pdf.HiddenSlideKeys);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task CarryHidden_IdKeysThenAllShaSync_KeepsTheStoredKeys_AndHidesNothing() => DispatcherTestThread.Run(() =>
+    {
+        // e.g. a PowerPoint Sync that couldn't read the slide ids (deck open in PowerPoint): every slide gets a hash
+        var files = new[] { Png("a.png", "a"), Png("b.png", "b"), Png("c.png", "c") };
+        var pdf = NewPdf();
+        pdf.HiddenSlideKeys = new List<string> { "id:s2", "id:s3" };
+
+        var items = ItemsOver(files);
+        SlideIdentity.CarryHidden(pdf, items, SlideIdentity.KeysFor(files, null), files);
+
+        CollectionAssert.AreEqual(new[] { false, false, false }, Hidden(items));
+        CollectionAssert.AreEqual(new[] { "id:s2", "id:s3" }, pdf.HiddenSlideKeys, "not wiped");
+
+        // the ids come back on the next Sync: the slides are hidden again
+        items = ItemsOver(files);
+        SlideIdentity.CarryHidden(pdf, items, new string?[] { "id:s1", "id:s2", "id:s3" }, files);
+        CollectionAssert.AreEqual(new[] { false, true, true }, Hidden(items));
+        CollectionAssert.AreEqual(new[] { "id:s2", "id:s3" }, pdf.HiddenSlideKeys);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task CarryHidden_EmptySync_KeepsTheStoredKeys() => DispatcherTestThread.Run(() =>
+    {
+        var pdf = NewPdf();
+        pdf.HiddenSlideKeys = new List<string> { "id:s2", "sha:ABCD" };
+
+        SlideIdentity.CarryHidden(pdf, new List<MediaGroupItem.GroupItem>(), new List<string?>(), Array.Empty<string>());
+
+        CollectionAssert.AreEqual(new[] { "id:s2", "sha:ABCD" }, pdf.HiddenSlideKeys);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task CarryHidden_MixedStoredSchemes_DropsOnlyTheGoneKeysOfTheNewScheme() => DispatcherTestThread.Run(() =>
+    {
+        var files = new[] { Png("a.png", "a"), Png("b.png", "b") };
+        var pdf = NewPdf();
+        // id:s2 matches, id:gone's scheme is present and found nothing (really gone), sha:OLD can't be told
+        pdf.HiddenSlideKeys = new List<string> { "id:gone", "sha:OLD", "id:s2" };
+
+        var items = ItemsOver(files);
+        SlideIdentity.CarryHidden(pdf, items, new string?[] { "id:s1", "id:s2" }, files);
+
+        CollectionAssert.AreEqual(new[] { false, true }, Hidden(items));
+        CollectionAssert.AreEqual(new[] { "sha:OLD", "id:s2" }, pdf.HiddenSlideKeys);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task PdfApplySlidesFromDirectory_EmptyDirectory_KeepsHiddenSlideKeys() => DispatcherTestThread.Run(() =>
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_tempDir, "empty")).FullName;
+        var pdf = NewPdf();
+        pdf.HiddenSlideKeys = new List<string> { "sha:ABCD", "sha:EF01" };
+
+        pdf.ApplySlidesFromDirectory(dir);
+
+        Assert.AreEqual(0, pdf.Slides.Count);
+        CollectionAssert.AreEqual(new[] { "sha:ABCD", "sha:EF01" }, pdf.HiddenSlideKeys);
         return Task.CompletedTask;
     });
 
