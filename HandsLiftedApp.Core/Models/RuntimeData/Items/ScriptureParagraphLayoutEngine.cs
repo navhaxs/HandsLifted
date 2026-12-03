@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkiaSharp;
+using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Data.SlideTheme;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
@@ -208,19 +209,10 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             return total;
         }
 
-        private static SKTypeface GetTypeface(BaseSlideTheme theme)
-        {
-            var weight = (SKFontStyleWeight)(int)theme.FontWeight;
-            var slant = theme.CalculatedTextFontItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-            return SKTypeface.FromFamilyName(theme.FontFamilyAsText, weight, SKFontStyleWidth.Normal, slant)
-                   ?? SKTypeface.Default;
-        }
+        private static SKTypeface GetTypeface(BaseSlideTheme theme) =>
+            RenderServices.Fonts.Get(theme.FontFamilyAsText, (int)theme.FontWeight, theme.CalculatedTextFontItalic);
 
-        private static SKTypeface GetBoldTypeface(BaseSlideTheme theme)
-        {
-            var slant = theme.CalculatedTextFontItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-            return SKTypeface.FromFamilyName(theme.FontFamilyAsText, SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, slant)
-                   ?? SKTypeface.Default;
-        }
+        private static SKTypeface GetBoldTypeface(BaseSlideTheme theme) =>
+            RenderServices.Fonts.Get(theme.FontFamilyAsText, (int)SKFontStyleWeight.Bold, theme.CalculatedTextFontItalic);
     }
 }

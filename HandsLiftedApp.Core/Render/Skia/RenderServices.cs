@@ -1,0 +1,54 @@
+// HandsLiftedApp.Core/Render/Skia/RenderServices.cs
+// UI-free (SkiaSharp + BCL only): moves into the rendering library unchanged. The host (desktop app, WASM page, tests)
+// replaces the defaults at startup if it needs different fonts or asset locations.
+using System;
+using System.IO;
+using SkiaSharp;
+
+namespace HandsLiftedApp.Core.Render.Skia;
+
+/// <summary>Looks up typefaces. Every call must return a fresh <see cref="SKTypeface"/> that the caller owns and disposes.</summary>
+public interface IFontProvider
+{
+    /// <param name="weight">Numeric weight, 100-900 (400 normal, 700 bold).</param>
+    SKTypeface Get(string family, int weight, bool italic);
+}
+
+/// <summary>Opens the images (backgrounds, custom-slide pictures) the renderer draws.</summary>
+public interface IAssetSource
+{
+    /// <summary>Opens the image, or null if it does not exist. The caller disposes the stream.</summary>
+    Stream? Open(string path);
+
+    /// <summary>
+    /// Cache-validation stamp: changes when the asset's content changes, <see cref="DateTime.MinValue"/> for assets that
+    /// never change (built-in resources), null if the asset does not exist.
+    /// </summary>
+    DateTime? GetStamp(string path);
+}
+
+/// <summary>The process-wide font and asset providers used by the spec builders, drawer and renderer.</summary>
+public static class RenderServices
+{
+    public static IFontProvider Fonts { get; set; } = new SystemFontProvider();
+
+    public static IAssetSource Assets { get; set; } = new FileAssetSource();
+}
+
+public sealed class SystemFontProvider : IFontProvider
+{
+    public SKTypeface Get(string family, int weight, bool italic)
+    {
+        var slant = italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
+        return SKTypeface.FromFamilyName(family, (SKFontStyleWeight)weight, SKFontStyleWidth.Normal, slant)
+               ?? SKTypeface.Default;
+    }
+}
+
+/// <summary>Plain files on disk.</summary>
+public class FileAssetSource : IAssetSource
+{
+    public virtual Stream? Open(string path) => File.Exists(path) ? File.OpenRead(path) : null;
+
+    public virtual DateTime? GetStamp(string path) => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+}

@@ -26,13 +26,7 @@ public static class SlideImageCache
             var normalized = SlideSpecResolver.NormalizeMediaPath(path);
             if (string.IsNullOrWhiteSpace(normalized)) return null;
 
-            bool isAvares = normalized.StartsWith("avares://", StringComparison.OrdinalIgnoreCase);
-            DateTime stamp = DateTime.MinValue;
-            if (!isAvares)
-            {
-                if (!File.Exists(normalized)) return null;
-                stamp = File.GetLastWriteTimeUtc(normalized);
-            }
+            if (RenderServices.Assets.GetStamp(normalized) is not { } stamp) return null;
 
             lock (Gate)
             {
@@ -40,9 +34,7 @@ public static class SlideImageCache
                     return hit.Bitmap;
             }
 
-            Stream? stream = isAvares
-                ? Avalonia.Platform.AssetLoader.Open(new Uri(normalized))
-                : File.OpenRead(normalized);
+            Stream? stream = RenderServices.Assets.Open(normalized);
             if (stream == null) return null;
 
             SKBitmap? bmp;

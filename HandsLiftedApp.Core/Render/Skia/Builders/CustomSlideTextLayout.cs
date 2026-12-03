@@ -19,10 +19,8 @@ public static class CustomSlideTextLayout
     /// </summary>
     public static SKFont CreateFont(TextElement el)
     {
-        var weight = el.FontWeight == FontWeight.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal;
-        var slant = el.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-        var typeface = SKTypeface.FromFamilyName(el.FontFamilyAsText, weight, SKFontStyleWidth.Normal, slant)
-                       ?? SKTypeface.Default;
+        int weight = (int)(el.FontWeight == FontWeight.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal);
+        var typeface = RenderServices.Fonts.Get(el.FontFamilyAsText, weight, el.Italic);
         return new SKFont(typeface, el.FontSize)
         {
             Edging = SKFontEdging.SubpixelAntialias,

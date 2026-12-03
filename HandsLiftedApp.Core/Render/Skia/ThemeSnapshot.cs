@@ -48,10 +48,6 @@ public sealed record ThemeSnapshot(
 
     public SKTypeface CreateBoldTypeface() => CreateTypeface(FontFamily, (int)SKFontStyleWeight.Bold, Italic);
 
-    public static SKTypeface CreateTypeface(string family, int weight, bool italic)
-    {
-        var slant = italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-        return SKTypeface.FromFamilyName(family, (SKFontStyleWeight)weight, SKFontStyleWidth.Normal, slant)
-               ?? SKTypeface.Default;
-    }
+    public static SKTypeface CreateTypeface(string family, int weight, bool italic) =>
+        RenderServices.Fonts.Get(family, weight, italic);
 }

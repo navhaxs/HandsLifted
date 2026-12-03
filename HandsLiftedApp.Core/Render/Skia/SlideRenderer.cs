@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Avalonia.Platform;
 using Serilog;
 using SkiaSharp;
 
@@ -50,9 +49,7 @@ public static class SlideRenderer
         SKBitmap? decoded = null;
         try
         {
-            Stream? imgStream = filePath.StartsWith("avares://", StringComparison.OrdinalIgnoreCase)
-                ? AssetLoader.Open(new Uri(filePath))
-                : File.Exists(filePath) ? File.OpenRead(filePath) : null;
+            Stream? imgStream = RenderServices.Assets.Open(filePath);
 
             if (imgStream == null)
             {
