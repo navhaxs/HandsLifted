@@ -124,7 +124,7 @@ Steps 1-6 are done (golden tests; `ThemeSnapshot`; own enums and `SKColor`; `IFo
 - **Scripture:** `ScriptureParagraphRun` / `ScriptureParagraphLine` and the layout constants moved into the library (`ScriptureLayout.cs`); `ScriptureParagraphLayoutEngine` (pagination, which needs `BaseSlideTheme` and verse refs) stays in Core and forwards its constants.
 - **`MediaPaths.Normalize`** (the `avares://` repair) moved with `SlideImageCache`; `SlideSpecResolver.NormalizeMediaPath` delegates to it.
 - **Verification:** the solution builds non-incrementally; 1,219 unit tests (including the 15 golden images, unchanged) and 73 headless UI tests pass.
-- **Step 7 done:** `HandsLiftedApp.Rendering.Tests` (44 tests, no Avalonia) holds the renderer, spec, seam and custom-slide drawer tests built from hand-made snapshots. The song/title/scripture builder and golden-image tests still build live themes, so they stay in `HandsLiftedApp.Tests` as adapter tests; moving the goldens to snapshot-built specs is a possible follow-up.
+- **Step 7 done:** `HandsLiftedApp.Rendering.Tests` (no Avalonia) holds the renderer, spec, seam, custom-slide drawer and golden-image tests, all built from hand-made snapshots; the 15 baselines moved with them unchanged. `ThemeSnapshotTests` (Core) pins the live-theme to snapshot mapping the golden `Theme()` assumes. The Core builder tests stay as adapter tests.
 
 ## 7. Open questions
 

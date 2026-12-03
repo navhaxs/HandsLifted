@@ -2,11 +2,11 @@ using System.Runtime.CompilerServices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
 
-namespace HandsLiftedApp.Tests.TestSupport;
+namespace HandsLiftedApp.Rendering.Tests;
 
 /// <summary>
 /// Tolerance-based golden-image comparison for the slide renderer.
-/// Baselines live in <c>HandsLiftedApp.Tests/Render/Golden</c> (committed). They pin what the renderer draws today, so a
+/// Baselines live in <c>HandsLiftedApp.Rendering.Tests/Golden</c> (committed). They pin what the renderer draws today, so a
 /// refactor of the rendering code can prove it did not change the output. They are NOT cross-machine pixel-exact:
 /// font rasterisation differs per OS (see the cloud-slides brainstorm), so a small fraction of pixels may differ.
 /// Regenerate after an intended visual change with the environment variable <c>UPDATE_GOLDENS=1</c> (then review the PNGs).
@@ -22,7 +22,7 @@ internal static class GoldenImage
 
     private static string SourceDir([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 
-    private static string GoldenDir => Path.GetFullPath(Path.Combine(SourceDir(), "..", "Render", "Golden"));
+    private static string GoldenDir => Path.GetFullPath(Path.Combine(SourceDir(), "Golden"));
 
     private static bool UpdateMode => Environment.GetEnvironmentVariable("UPDATE_GOLDENS") == "1";
 
