@@ -13,7 +13,9 @@ public static class CustomSlideSpecBuilder
     private const int CanvasWidth = CustomSlideDrawer.CanvasWidth;
     private const int CanvasHeight = CustomSlideDrawer.CanvasHeight;
 
-    public static SlideRenderSpec? Build(CustomSlideModel slide)
+    public static SlideRenderSpec? Build(CustomSlideModel slide) => Build(slide.ToSnapshot());
+
+    public static SlideRenderSpec? Build(CustomSlideSnapshot slide)
     {
         try
         {

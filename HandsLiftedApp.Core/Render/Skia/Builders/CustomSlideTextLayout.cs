@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Avalonia.Layout;
-using Avalonia.Media;
 using HandsLiftedApp.Data.Models.SlideElement;
 using SkiaSharp;
 
@@ -17,10 +15,13 @@ public static class CustomSlideTextLayout
     /// Creates a font for the element. Each call creates a fresh <see cref="SKTypeface"/>; the caller must
     /// dispose both the returned font and its <c>Typeface</c>.
     /// </summary>
-    public static SKFont CreateFont(TextElement el)
+    public static SKFont CreateFont(TextElement el) => CreateFont(el.ToSnapshot());
+
+    /// <inheritdoc cref="CreateFont(TextElement)"/>
+    public static SKFont CreateFont(TextElementSnapshot el)
     {
-        int weight = (int)(el.FontWeight == FontWeight.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal);
-        var typeface = RenderServices.Fonts.Get(el.FontFamilyAsText, weight, el.Italic);
+        int weight = (int)(el.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal);
+        var typeface = RenderServices.Fonts.Get(el.FontFamily, weight, el.Italic);
         return new SKFont(typeface, el.FontSize)
         {
             Edging = SKFontEdging.SubpixelAntialias,
@@ -28,7 +29,10 @@ public static class CustomSlideTextLayout
         };
     }
 
-    public static IReadOnlyList<LayoutLine> Layout(TextElement el, SKFont font)
+    public static IReadOnlyList<LayoutLine> Layout(TextElement el, SKFont font) => Layout(el.ToSnapshot(), font);
+
+    /// <inheritdoc cref="Layout(TextElement, SKFont)"/>
+    public static IReadOnlyList<LayoutLine> Layout(TextElementSnapshot el, SKFont font)
     {
         var result = new List<LayoutLine>();
         if (string.IsNullOrEmpty(el.Text)) return result;
@@ -40,10 +44,10 @@ public static class CustomSlideTextLayout
         float lineHeight = el.LineHeight > 0 ? el.LineHeight : el.FontSize * 1.2f;
         float totalTextHeight = wrapped.Count * lineHeight;
 
-        float startY = el.VerticalAlignment switch
+        float startY = el.VerticalAlign switch
         {
-            VerticalAlignment.Bottom => el.Y + el.Height - totalTextHeight,
-            VerticalAlignment.Center => el.Y + (el.Height - totalTextHeight) / 2f,
+            VerticalAlign.Bottom => el.Y + el.Height - totalTextHeight,
+            VerticalAlign.Center => el.Y + (el.Height - totalTextHeight) / 2f,
             _ => el.Y, // Top or Stretch
         };
 
@@ -51,10 +55,10 @@ public static class CustomSlideTextLayout
         {
             string line = wrapped[i];
             float width = font.MeasureText(line);
-            float x = el.TextAlignment switch
+            float x = el.TextAlign switch
             {
-                TextAlignment.Right => el.X + el.Width - width,
-                TextAlignment.Center => el.X + (el.Width - width) / 2f,
+                TextAlign.Right => el.X + el.Width - width,
+                TextAlign.Center => el.X + (el.Width - width) / 2f,
                 _ => el.X, // Left or Justify
             };
             result.Add(new LayoutLine(line, x, startY + i * lineHeight + ascent, width));

@@ -1,5 +1,4 @@
 using System;
-using Avalonia.Media;
 using HandsLiftedApp.Data.Models.SlideElement;
 using SkiaSharp;
 using CustomSlideModel = HandsLiftedApp.Data.Data.Models.Slides.CustomSlide;
@@ -13,32 +12,48 @@ public static class CustomSlideDrawer
     public const int CanvasHeight = 1080;
 
     /// <summary>
-    /// Draws onto <paramref name="canvas"/> without clearing it. <c>SlideElements[0]</c> is frontmost, so elements are
-    /// drawn last to first. <paramref name="hideTextOf"/> skips that element's glyphs but still draws its fill.
+    /// Draws a live slide model: takes a snapshot and draws that. <paramref name="hideTextOf"/> skips that element's
+    /// glyphs but still draws its fill.
     /// </summary>
     public static void Draw(SKCanvas canvas, CustomSlideModel slide, TextElement? hideTextOf = null)
     {
+        int? hideIndex = null;
+        if (hideTextOf != null)
+        {
+            int index = slide.SlideElements.IndexOf(hideTextOf);
+            if (index >= 0) hideIndex = index;
+        }
+        Draw(canvas, slide.ToSnapshot(), hideIndex);
+    }
+
+    /// <summary>
+    /// Draws onto <paramref name="canvas"/> without clearing it. <c>Elements[0]</c> is frontmost, so elements are
+    /// drawn last to first. <paramref name="hideTextOfIndex"/> is the index of a text element whose glyphs are skipped
+    /// (its fill is still drawn).
+    /// </summary>
+    public static void Draw(SKCanvas canvas, CustomSlideSnapshot slide, int? hideTextOfIndex = null)
+    {
         DrawBackground(canvas, slide);
 
-        for (int i = slide.SlideElements.Count - 1; i >= 0; i--)
+        for (int i = slide.Elements.Count - 1; i >= 0; i--)
         {
-            switch (slide.SlideElements[i])
+            switch (slide.Elements[i])
             {
-                case ImageElement img:
+                case ImageElementSnapshot img:
                     DrawImage(canvas, img);
                     break;
-                case TextElement txt:
-                    DrawText(canvas, txt, hidden: ReferenceEquals(txt, hideTextOf));
+                case TextElementSnapshot txt:
+                    DrawText(canvas, txt, hidden: hideTextOfIndex == i);
                     break;
             }
         }
     }
 
-    private static void DrawBackground(SKCanvas canvas, CustomSlideModel slide)
+    private static void DrawBackground(SKCanvas canvas, CustomSlideSnapshot slide)
     {
-        if (!string.IsNullOrWhiteSpace(slide.BackgroundGraphicFilePath))
+        if (!string.IsNullOrWhiteSpace(slide.BackgroundGraphicPath))
         {
-            var bmp = SlideImageCache.Get(slide.BackgroundGraphicFilePath);
+            var bmp = SlideImageCache.Get(slide.BackgroundGraphicPath);
             if (bmp != null)
             {
                 canvas.DrawBitmap(bmp, new SKRect(0, 0, CanvasWidth, CanvasHeight));
@@ -46,11 +61,11 @@ public static class CustomSlideDrawer
             }
         }
 
-        using var bgPaint = new SKPaint { Color = ToSkColor(slide.BackgroundAvaloniaColour) };
+        using var bgPaint = new SKPaint { Color = slide.Background };
         canvas.DrawRect(0, 0, CanvasWidth, CanvasHeight, bgPaint);
     }
 
-    private static void DrawImage(SKCanvas canvas, ImageElement el)
+    private static void DrawImage(SKCanvas canvas, ImageElementSnapshot el)
     {
         if (string.IsNullOrWhiteSpace(el.FilePath)) return;
         var bmp = SlideImageCache.Get(el.FilePath);
@@ -61,9 +76,9 @@ public static class CustomSlideDrawer
         canvas.DrawBitmap(bmp, dest, paint);
     }
 
-    private static void DrawText(SKCanvas canvas, TextElement el, bool hidden)
+    private static void DrawText(SKCanvas canvas, TextElementSnapshot el, bool hidden)
     {
-        var bgColor = ToSkColor(el.BackgroundAvaloniaColour);
+        var bgColor = el.Background;
         if (bgColor.Alpha > 0)
         {
             using var bgPaint = new SKPaint { Color = bgColor };
@@ -77,7 +92,7 @@ public static class CustomSlideDrawer
         try
         {
             var lines = CustomSlideTextLayout.Layout(el, font);
-            using var paint = new SKPaint { IsAntialias = true, Color = ToSkColor(el.ForegroundAvaloniaColour) };
+            using var paint = new SKPaint { IsAntialias = true, Color = el.Foreground };
 
             font.GetFontMetrics(out var metrics);
             float underlineThickness = metrics.UnderlineThickness is { } t && t > 0 ? t : el.FontSize * 0.08f;
@@ -101,6 +116,4 @@ public static class CustomSlideDrawer
             font.Typeface?.Dispose();
         }
     }
-
-    private static SKColor ToSkColor(Color color) => new(color.R, color.G, color.B, color.A);
 }
