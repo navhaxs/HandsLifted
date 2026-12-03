@@ -157,7 +157,7 @@ public class SlideGoldenImageTests
     [TestMethod]
     public Task Song_NullTheme_IsBlackBackground() => OnUiThread(() =>
     {
-        Check("song-null-theme", SongSlideSpecBuilder.Build(Lyrics, null, false));
+        Check("song-null-theme", SongSlideSpecBuilder.Build(Lyrics, (BaseSlideTheme?)null, false));
     });
 
     // ── Song title ─────────────────────────────────────────────────────────────

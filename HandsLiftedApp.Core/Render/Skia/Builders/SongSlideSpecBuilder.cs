@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Avalonia.Media;
 using SkiaSharp;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Data.Slides;
@@ -20,15 +19,6 @@ public static class SongSlideSpecBuilder
     internal const float MaxTextWidth = CanvasWidth - 2 * HorizontalMargin;
     internal const float MaxTextHeight = CanvasHeight - 2 * VerticalMargin;
 
-    private static DropShadowSpec? GetShadow(BaseSlideTheme theme) =>
-        theme.DropShadowEnabled
-            ? new DropShadowSpec(
-                (float)theme.DropShadowOffsetX,
-                (float)theme.DropShadowOffsetY,
-                (float)theme.DropShadowBlurRadius,
-                ToSkColor(theme.DropShadowColour))
-            : null;
-
     public static SlideRenderSpec Build(SongSlideInstance slide) =>
         Build(slide.Text, slide.Theme, slide.HasMotionBackground);
 
@@ -37,7 +27,11 @@ public static class SongSlideSpecBuilder
     /// itself to its theme for as long as the theme lives, so callers that only need a spec, like theme thumbnails,
     /// must not construct one.)
     /// </summary>
-    public static SlideRenderSpec Build(string? text, BaseSlideTheme? theme, bool hasMotionBackground)
+    public static SlideRenderSpec Build(string? text, BaseSlideTheme? theme, bool hasMotionBackground) =>
+        Build(text, theme?.ToSnapshot(), hasMotionBackground);
+
+    /// <inheritdoc cref="Build(string?, BaseSlideTheme?, bool)"/>
+    public static SlideRenderSpec Build(string? text, ThemeSnapshot? theme, bool hasMotionBackground)
     {
         var bg = ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground);
 
@@ -48,11 +42,11 @@ public static class SongSlideSpecBuilder
         return new SlideRenderSpec(bg, elements);
     }
 
-    private static IReadOnlyList<RenderElement> BuildTextElements(string text, BaseSlideTheme theme)
+    private static IReadOnlyList<RenderElement> BuildTextElements(string text, ThemeSnapshot theme)
     {
         var rawLines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
-        using var typeface = GetTypeface(theme);
+        using var typeface = theme.CreateTypeface();
         float maxWidth = CanvasWidth - 2 * HorizontalMargin;
 
         float effectiveFontSize = theme.FontSize;
@@ -108,46 +102,46 @@ public static class SongSlideSpecBuilder
         float lineHeight = effectiveLineHeight;
         float totalHeight = displayLines.Count * lineHeight;
         float startY = (CanvasHeight - totalHeight) / 2f;
-        var color = ToSkColor(theme.TextAvaloniaColour);
+        var color = theme.TextColor;
 
         var result = new List<RenderElement>(displayLines.Count);
         for (int i = 0; i < displayLines.Count; i++)
         {
             string line = displayLines[i];
             float textWidth = measurePaint.MeasureText(line);
-            float x = theme.TextAlignment switch
+            float x = theme.TextAlign switch
             {
-                TextAlignment.Right  => CanvasWidth - textWidth - HorizontalMargin,
-                TextAlignment.Left   => HorizontalMargin,
-                _                    => (CanvasWidth - textWidth) / 2f, // Center / Justify
+                TextAlign.Right => CanvasWidth - textWidth - HorizontalMargin,
+                TextAlign.Left  => HorizontalMargin,
+                _               => (CanvasWidth - textWidth) / 2f, // Center / Justify
             };
             float y = startY + i * lineHeight;
             var bounds = new SKRect(x, y, x + textWidth, y + lineHeight);
 
             // Create a fresh SKTypeface per element (the measurement typeface is disposed above)
-            var elemTypeface = GetTypeface(theme);
-            result.Add(new TextLineElement(line, bounds, elemTypeface, effectiveFontSize, color, GetShadow(theme)));
+            var elemTypeface = theme.CreateTypeface();
+            result.Add(new TextLineElement(line, bounds, elemTypeface, effectiveFontSize, color, theme.Shadow));
         }
         return result;
     }
 
     private static (float FontSize, float LineHeight) ComputeAutofitSize(
-        string[] rawLines, BaseSlideTheme theme, SKTypeface typeface, float maxWidth, float maxHeight)
+        string[] rawLines, ThemeSnapshot theme, SKTypeface typeface, float maxWidth, float maxHeight)
     {
-        float floor = theme.FontSize * (float)theme.AutofitMinFontSizeRatio;
+        float floor = theme.FontSize * theme.AutofitMinFontSizeRatio;
         const float step = 4f;
 
         for (float candidate = theme.FontSize; candidate > floor; candidate -= step)
         {
             if (FitsAt(candidate))
-                return (candidate, candidate * (float)theme.LineHeightEm);
+                return (candidate, candidate * theme.LineHeightEm);
         }
 
-        return (floor, floor * (float)theme.LineHeightEm);
+        return (floor, floor * theme.LineHeightEm);
 
         bool FitsAt(float size)
         {
-            float candidateLineHeight = size * (float)theme.LineHeightEm;
+            float candidateLineHeight = size * theme.LineHeightEm;
             if (rawLines.Length * candidateLineHeight > maxHeight)
                 return false;
 
@@ -162,14 +156,7 @@ public static class SongSlideSpecBuilder
         }
     }
 
-    internal static SKTypeface GetTypeface(BaseSlideTheme theme)
-    {
-        var weight = (SKFontStyleWeight)(int)theme.FontWeight;
-        var slant  = theme.CalculatedTextFontItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-        return SKTypeface.FromFamilyName(theme.FontFamilyAsText, weight, SKFontStyleWidth.Normal, slant)
-               ?? SKTypeface.Default;
-    }
-
-    private static SKColor ToSkColor(Color color) =>
-        new SKColor(color.R, color.G, color.B, color.A);
+    /// <summary>Fresh typeface for the theme's font (caller disposes). Kept for callers that hold a live theme.</summary>
+    internal static SKTypeface GetTypeface(BaseSlideTheme theme) =>
+        ThemeSnapshot.CreateTypeface(theme.FontFamilyAsText, (int)theme.FontWeight, theme.CalculatedTextFontItalic);
 }

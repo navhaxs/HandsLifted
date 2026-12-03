@@ -1,6 +1,5 @@
 // HandsLiftedApp.Core/Render/Skia/Builders/ThemeBackgroundSpecBuilder.cs
 using System;
-using Avalonia.Media;
 using HandsLiftedApp.Data.SlideTheme;
 using SkiaSharp;
 
@@ -21,7 +20,11 @@ public static class ThemeBackgroundSpecBuilder
     /// canvas paints the theme colour OVER it at alpha (1 - opacity): source-over gives colour*(1-o) + video*o, the same
     /// as the video at opacity o over the colour. At 100 nothing is painted (<see cref="TransparentBackground"/>).
     /// </remarks>
-    public static BackgroundSpec Build(BaseSlideTheme? theme, bool hasMotionBackground, SKBitmap? videoFrame = null)
+    public static BackgroundSpec Build(BaseSlideTheme? theme, bool hasMotionBackground, SKBitmap? videoFrame = null) =>
+        Build(theme?.ToSnapshot(), hasMotionBackground, videoFrame);
+
+    /// <inheritdoc cref="Build(BaseSlideTheme?, bool, SKBitmap?)"/>
+    public static BackgroundSpec Build(ThemeSnapshot? theme, bool hasMotionBackground, SKBitmap? videoFrame = null)
     {
         if (theme == null)
         {
@@ -29,7 +32,7 @@ public static class ThemeBackgroundSpecBuilder
             return hasMotionBackground ? new TransparentBackground() : new SolidBackground(SKColors.Black);
         }
 
-        var colour = ToSkColor(theme.BackgroundAvaloniaColour);
+        var colour = theme.BackgroundColor;
         float opacity = theme.BackgroundOpacity / 100f;
 
         if (videoFrame != null)
@@ -41,11 +44,9 @@ public static class ThemeBackgroundSpecBuilder
             return new SolidBackground(colour.WithAlpha((byte)Math.Round(colour.Alpha * (1f - opacity))));
         }
 
-        if (!string.IsNullOrEmpty(theme.BackgroundGraphicFilePath))
-            return new ImageBackground(theme.BackgroundGraphicFilePath, colour, opacity);
+        if (!string.IsNullOrEmpty(theme.BackgroundGraphicPath))
+            return new ImageBackground(theme.BackgroundGraphicPath, colour, opacity);
 
         return new SolidBackground(colour);
     }
-
-    private static SKColor ToSkColor(Color c) => new(c.R, c.G, c.B, c.A);
 }

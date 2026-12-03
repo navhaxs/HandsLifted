@@ -24,7 +24,7 @@ public class ThemeBackgroundSpecBuilderTests
     [TestMethod]
     public void NullTheme_NoMotion_IsBlackSolid()
     {
-        var bg = ThemeBackgroundSpecBuilder.Build(null, hasMotionBackground: false);
+        var bg = ThemeBackgroundSpecBuilder.Build((BaseSlideTheme?)null, hasMotionBackground: false);
 
         Assert.AreEqual(new SolidBackground(SKColors.Black), bg);
     }

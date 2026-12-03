@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Avalonia.Media;
 using SkiaSharp;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Data.SlideTheme;
@@ -15,15 +14,6 @@ public static class ScriptureParagraphSpecBuilder
     private const int CanvasHeight = ScriptureParagraphLayoutEngine.CanvasHeight;
     private const float HorizontalMargin = ScriptureParagraphLayoutEngine.HorizontalMargin;
 
-    private static DropShadowSpec? GetShadow(BaseSlideTheme theme) =>
-        theme.DropShadowEnabled
-            ? new DropShadowSpec(
-                (float)theme.DropShadowOffsetX,
-                (float)theme.DropShadowOffsetY,
-                (float)theme.DropShadowBlurRadius,
-                ToSkColor(theme.DropShadowColour))
-            : null;
-
     public static SlideRenderSpec Build(ScriptureSlideInstance slide) =>
         Build(slide.Theme, slide.Lines, slide.EffectiveFontSize);
 
@@ -32,7 +22,11 @@ public static class ScriptureParagraphSpecBuilder
     /// the app-wide theme observables; callers like theme thumbnails must not construct one). Scripture slides have no
     /// motion background.
     /// </summary>
-    public static SlideRenderSpec Build(BaseSlideTheme? theme, IReadOnlyList<ScriptureParagraphLine> lines, float? effectiveFontSize)
+    public static SlideRenderSpec Build(BaseSlideTheme? theme, IReadOnlyList<ScriptureParagraphLine> lines, float? effectiveFontSize) =>
+        Build(theme?.ToSnapshot(), lines, effectiveFontSize);
+
+    /// <inheritdoc cref="Build(BaseSlideTheme?, IReadOnlyList{ScriptureParagraphLine}, float?)"/>
+    public static SlideRenderSpec Build(ThemeSnapshot? theme, IReadOnlyList<ScriptureParagraphLine> lines, float? effectiveFontSize)
     {
         var bg = ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground: false);
 
@@ -45,22 +39,22 @@ public static class ScriptureParagraphSpecBuilder
     }
 
     private static IReadOnlyList<RenderElement> BuildTextElements(
-        IReadOnlyList<ScriptureParagraphLine> lines, BaseSlideTheme theme, float bodyFontSize)
+        IReadOnlyList<ScriptureParagraphLine> lines, ThemeSnapshot theme, float bodyFontSize)
     {
-        using var typeface = GetTypeface(theme);
+        using var typeface = theme.CreateTypeface();
         float headerFontSize = bodyFontSize * ScriptureParagraphLayoutEngine.HeaderFontSizeRatio;
         float superscriptFontSize = bodyFontSize * ScriptureParagraphLayoutEngine.SuperscriptFontSizeRatio;
         float superscriptBaselineOffset = -(bodyFontSize * ScriptureParagraphLayoutEngine.SuperscriptBaselineOffsetRatio);
-        float lineHeight = bodyFontSize * (float)theme.LineHeightEm;
-        float headerLineHeight = headerFontSize * (float)theme.LineHeightEm;
-        var color = ToSkColor(theme.TextAvaloniaColour);
-        var shadow = GetShadow(theme);
+        float lineHeight = bodyFontSize * theme.LineHeightEm;
+        float headerLineHeight = headerFontSize * theme.LineHeightEm;
+        var color = theme.TextColor;
+        var shadow = theme.Shadow;
 
         using var bodyFont = new SKFont(typeface, bodyFontSize);
         using var bodyPaint = new SKPaint(bodyFont);
         using var superscriptFont = new SKFont(typeface, superscriptFontSize);
         using var superscriptPaint = new SKPaint(superscriptFont);
-        using var headerTypeface = GetBoldTypeface(theme);
+        using var headerTypeface = theme.CreateBoldTypeface();
         using var headerFont = new SKFont(headerTypeface, headerFontSize);
         using var headerPaint = new SKPaint(headerFont);
 
@@ -93,10 +87,10 @@ public static class ScriptureParagraphSpecBuilder
                 runs.Add(new TextRun(run.Text, runFontSize, runOffset));
             }
 
-            float x = theme.TextAlignment switch
+            float x = theme.TextAlign switch
             {
-                TextAlignment.Right => CanvasWidth - lineWidth - HorizontalMargin,
-                TextAlignment.Left => HorizontalMargin,
+                TextAlign.Right => CanvasWidth - lineWidth - HorizontalMargin,
+                TextAlign.Left => HorizontalMargin,
                 _ => (CanvasWidth - lineWidth) / 2f, // Center / Justify
             };
 
@@ -104,7 +98,7 @@ public static class ScriptureParagraphSpecBuilder
 
             // Create a fresh SKTypeface per element (the measurement typeface is disposed above).
             // Header lines render bold per the design spec; body lines use the theme's plain weight.
-            var elemTypeface = line.IsHeader ? GetBoldTypeface(theme) : GetTypeface(theme);
+            var elemTypeface = line.IsHeader ? theme.CreateBoldTypeface() : theme.CreateTypeface();
             result.Add(new MultiRunTextLineElement(runs, bounds, elemTypeface, color, shadow));
 
             y += thisLineHeight;
@@ -115,22 +109,4 @@ public static class ScriptureParagraphSpecBuilder
 
         return result;
     }
-
-    private static SKTypeface GetTypeface(BaseSlideTheme theme)
-    {
-        var weight = (SKFontStyleWeight)(int)theme.FontWeight;
-        var slant = theme.CalculatedTextFontItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-        return SKTypeface.FromFamilyName(theme.FontFamilyAsText, weight, SKFontStyleWidth.Normal, slant)
-               ?? SKTypeface.Default;
-    }
-
-    private static SKTypeface GetBoldTypeface(BaseSlideTheme theme)
-    {
-        var slant = theme.CalculatedTextFontItalic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-        return SKTypeface.FromFamilyName(theme.FontFamilyAsText, SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, slant)
-               ?? SKTypeface.Default;
-    }
-
-    private static SKColor ToSkColor(Color color) =>
-        new SKColor(color.R, color.G, color.B, color.A);
 }
