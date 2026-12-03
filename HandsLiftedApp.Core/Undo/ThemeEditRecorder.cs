@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Undo
 {

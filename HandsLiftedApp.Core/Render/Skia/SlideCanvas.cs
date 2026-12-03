@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Avalonia.Threading;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Render.Skia;
 

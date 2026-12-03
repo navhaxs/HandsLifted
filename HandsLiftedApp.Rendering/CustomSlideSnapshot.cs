@@ -3,7 +3,7 @@
 using System.Collections.Generic;
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 /// <summary>
 /// A custom slide as plain values for <c>CustomSlideDrawer</c>. <see cref="Elements"/> is in z-order: index 0 is

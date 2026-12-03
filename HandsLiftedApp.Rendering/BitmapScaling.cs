@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 public static class BitmapScaling
 {

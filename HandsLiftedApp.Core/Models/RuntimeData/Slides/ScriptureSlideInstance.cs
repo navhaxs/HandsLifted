@@ -14,6 +14,7 @@ using ReactiveUI;
 using System;
 using System.Collections.Generic;
 using System.Reactive.Linq;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Data.Slides
 {

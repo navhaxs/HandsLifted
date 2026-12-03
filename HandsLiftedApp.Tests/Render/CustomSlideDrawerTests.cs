@@ -5,6 +5,7 @@ using HandsLiftedApp.Data.Models.SlideElement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
 using CustomSlideModel = HandsLiftedApp.Data.Data.Models.Slides.CustomSlide;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Tests.Render;
 

@@ -1,7 +1,7 @@
 // HandsLiftedApp.Core/Render/Skia/Builders/CustomSlideSpecBuilder.cs
-using System;
-using Serilog;
-using SkiaSharp;
+// Core-side adapter over the UI-free builder in HandsLiftedApp.Rendering.Builders.
+using HandsLiftedApp.Rendering;
+using Pure = HandsLiftedApp.Rendering.Builders.CustomSlideSpecBuilder;
 using CustomSlideModel = HandsLiftedApp.Data.Data.Models.Slides.CustomSlide;
 
 namespace HandsLiftedApp.Core.Render.Skia.Builders;
@@ -10,36 +10,5 @@ namespace HandsLiftedApp.Core.Render.Skia.Builders;
 // Avoids off-screen Avalonia control rendering, which requires an active visual tree.
 public static class CustomSlideSpecBuilder
 {
-    private const int CanvasWidth = CustomSlideDrawer.CanvasWidth;
-    private const int CanvasHeight = CustomSlideDrawer.CanvasHeight;
-
-    public static SlideRenderSpec? Build(CustomSlideModel slide) => Build(slide.ToSnapshot());
-
-    public static SlideRenderSpec? Build(CustomSlideSnapshot slide)
-    {
-        try
-        {
-            var info = new SKImageInfo(CanvasWidth, CanvasHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var surface = SKSurface.Create(info);
-            if (surface == null)
-            {
-                Log.Warning("[CustomSlideSpecBuilder] SKSurface.Create failed");
-                return null;
-            }
-
-            var canvas = surface.Canvas;
-            canvas.Clear(SKColors.Transparent);
-
-            CustomSlideDrawer.Draw(canvas, slide);
-
-            using var skImage = surface.Snapshot();
-            var bitmap = SKBitmap.FromImage(skImage);
-            return new SlideRenderSpec(new SkiaBitmapBackground(bitmap), Array.Empty<RenderElement>());
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "[CustomSlideSpecBuilder] Failed to render CustomSlide");
-            return null;
-        }
-    }
+    public static SlideRenderSpec? Build(CustomSlideModel slide) => Pure.Build(slide.ToSnapshot());
 }

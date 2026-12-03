@@ -3,7 +3,7 @@
 // ReactiveUI or app types, so this file can move into a SkiaSharp-only library unchanged.
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 public enum TextAlign { Left, Center, Right, Justify }
 

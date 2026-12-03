@@ -10,6 +10,7 @@ using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Slides;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Views.StageDisplayLayout
 {

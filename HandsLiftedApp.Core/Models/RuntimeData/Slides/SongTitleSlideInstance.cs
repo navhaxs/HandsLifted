@@ -20,6 +20,7 @@ using LibMpv.Thumbnailing;
 using Serilog;
 using ShellThumbs;
 using SkiaSharp;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Data.Slides
 {

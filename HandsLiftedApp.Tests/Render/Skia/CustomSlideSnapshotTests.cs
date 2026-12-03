@@ -7,6 +7,8 @@ using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
 using CustomSlideModel = HandsLiftedApp.Data.Data.Models.Slides.CustomSlide;
+using HandsLiftedApp.Rendering;
+using PureDrawer = HandsLiftedApp.Rendering.Builders.CustomSlideDrawer;
 
 namespace HandsLiftedApp.Tests.Render.Skia;
 
@@ -27,7 +29,7 @@ public class CustomSlideSnapshotTests
         var bmp = new SKBitmap(1920, 1080);
         using var canvas = new SKCanvas(bmp);
         canvas.Clear(SKColors.Black);
-        CustomSlideDrawer.Draw(canvas, slide, hide);
+        PureDrawer.Draw(canvas, slide, hide);   // the UI-free drawer, straight from a snapshot
         return bmp;
     }
 

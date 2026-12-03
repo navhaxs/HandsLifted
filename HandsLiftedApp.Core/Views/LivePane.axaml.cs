@@ -18,6 +18,7 @@ using System.Reactive.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Views
 {

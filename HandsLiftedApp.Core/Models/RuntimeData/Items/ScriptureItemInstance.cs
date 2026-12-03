@@ -19,6 +19,7 @@ using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Importer.Scripture;
 using ReactiveUI;
 using Serilog;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 {

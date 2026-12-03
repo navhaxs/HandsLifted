@@ -6,6 +6,7 @@ using HandsLiftedApp.Data.SlideTheme;
 using SkiaSharp;
 using AvaloniaColor = Avalonia.Media.Color;
 using AvaloniaColors = Avalonia.Media.Colors;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Tests.Render.Skia.Builders;
 

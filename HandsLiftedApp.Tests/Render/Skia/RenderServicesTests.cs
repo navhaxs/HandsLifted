@@ -6,6 +6,8 @@ using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
+using HandsLiftedApp.Rendering;
+using PureSongBuilder = HandsLiftedApp.Rendering.Builders.SongSlideSpecBuilder;
 
 namespace HandsLiftedApp.Tests.Render.Skia;
 
@@ -84,7 +86,7 @@ public class RenderServicesTests
         RenderServices.Fonts = fonts;
 
         // A snapshot built by hand: no Avalonia theme (and no dispatcher) involved.
-        var spec = SongSlideSpecBuilder.Build("One\nTwo", Snapshot(), hasMotionBackground: false);
+        var spec = PureSongBuilder.Build("One\nTwo", Snapshot(), hasMotionBackground: false);
 
         Assert.AreEqual(2, spec.Elements.Count);
         Assert.IsTrue(fonts.Calls.Count >= 3, "one measuring typeface plus one per element");

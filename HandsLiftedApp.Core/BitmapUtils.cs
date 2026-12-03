@@ -6,6 +6,7 @@ using Avalonia.Platform;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Services;
 using SkiaSharp;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core
 {

@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 public record SlideRenderSpec(
     BackgroundSpec Background,

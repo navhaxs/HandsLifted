@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 /// <summary>Looks up typefaces. Every call must return a fresh <see cref="SKTypeface"/> that the caller owns and disposes.</summary>
 public interface IFontProvider

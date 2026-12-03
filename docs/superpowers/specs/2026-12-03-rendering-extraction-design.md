@@ -115,6 +115,17 @@ Each step compiles and passes `tools\test.ps1` on its own, and is committed sepa
 - **Static provider defaults** are global state. Acceptable for an app with one font/asset environment; tests that swap them must restore them.
 - **Build waves.** Per `CLAUDE.md`, a full non-incremental build is the only reliable check after moving files.
 
+## 6a. Implementation status and deviations (updated 2026-12-03)
+
+Steps 1-6 are done (golden tests; `ThemeSnapshot`; own enums and `SKColor`; `IFontProvider` / `IAssetSource`; `CustomSlideSnapshot`; the `HandsLiftedApp.Rendering` project). Differences from the plan above:
+
+- **Namespaces:** the library uses `HandsLiftedApp.Rendering` and `HandsLiftedApp.Rendering.Builders`. The Core adapters keep the *same class names* in `HandsLiftedApp.Core.Render.Skia.Builders`, so no caller outside the builders had to change; code that wants the snapshot overloads aliases the Rendering class.
+- **Serilog stays** as a library dependency (portable, only `SlideRenderer` / `SlideImageCache` / `CustomSlideSpecBuilder` use it) instead of a `RenderLog` seam. Revisit if the WASM size or startup matters.
+- **Scripture:** `ScriptureParagraphRun` / `ScriptureParagraphLine` and the layout constants moved into the library (`ScriptureLayout.cs`); `ScriptureParagraphLayoutEngine` (pagination, which needs `BaseSlideTheme` and verse refs) stays in Core and forwards its constants.
+- **`MediaPaths.Normalize`** (the `avares://` repair) moved with `SlideImageCache`; `SlideSpecResolver.NormalizeMediaPath` delegates to it.
+- **Verification:** the solution builds non-incrementally; 1,219 unit tests (including the 15 golden images, unchanged) and 73 headless UI tests pass.
+- **Remaining:** step 7 (a pure test project for the builders, no Avalonia dispatcher). The snapshot-overload tests (`RenderServicesTests`, `CustomSlideSnapshotTests`) are the first candidates to move.
+
 ## 7. Open questions
 
 1. Is `HandsLiftedApp.Data` allowed to keep its Avalonia reference for now (this spec assumes yes: snapshots are the bridge), or should a follow-up phase split pure data models out of it so the WASM core can deserialize playlist XML? Recommendation: follow-up, once rendering is extracted.

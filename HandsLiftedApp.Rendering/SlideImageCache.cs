@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using HandsLiftedApp.Core.Render.Skia.Builders;
 using Serilog;
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 /// <summary>
 /// Small bounded cache of decoded images for custom slide drawing. Returned bitmaps are shared and owned by
@@ -23,7 +22,7 @@ public static class SlideImageCache
     {
         try
         {
-            var normalized = SlideSpecResolver.NormalizeMediaPath(path);
+            var normalized = MediaPaths.Normalize(path);
             if (string.IsNullOrWhiteSpace(normalized)) return null;
 
             if (RenderServices.Assets.GetStamp(normalized) is not { } stamp) return null;

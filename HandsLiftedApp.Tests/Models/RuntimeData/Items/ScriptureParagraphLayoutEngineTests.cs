@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Tests.Models.RuntimeData.Items;
 

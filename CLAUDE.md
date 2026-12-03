@@ -23,6 +23,17 @@ Slides render via SkiaSharp, NOT Avalonia layout:
 3. `SlideCanvas` — Avalonia control hosting a Skia surface; drives transitions via `Transition(spec, duration)`
 4. `SongSlideSpecBuilder` / `SongTitleSlideSpecBuilder` / `ScriptureParagraphSpecBuilder` / `CustomSlideSpecBuilder` — build `SlideRenderSpec` from runtime slide instances
 
+Items 1, 2 and the real work of 4 live in the UI-free `HandsLiftedApp.Rendering` project (below); `SlideCanvas` and the runtime-instance entry points of 4 stay in Core.
+
+### `HandsLiftedApp.Rendering` — the UI-free rendering library
+
+`HandsLiftedApp.Rendering/` depends **only on SkiaSharp and Serilog**: no Avalonia, ReactiveUI or other HandsLiftedApp project (Core references it, never the reverse; check `dotnet list HandsLiftedApp.Rendering package --include-transitive` stays clean). It exists so the same layout/drawing code can run headless and, later, in WASM (design: `docs/superpowers/specs/2026-12-03-rendering-extraction-design.md`). Namespaces are `HandsLiftedApp.Rendering` (spec, renderer, snapshots, seams) and `HandsLiftedApp.Rendering.Builders` (builders, custom-slide drawer/layout).
+
+- **Snapshots, not live models.** Builders and the custom-slide drawer take immutable `ThemeSnapshot` / `CustomSlideSnapshot` (own `TextAlign`/`VerticalAlign` enums, `SKColor`s). Core turns live `BaseSlideTheme` / `CustomSlide` / `TextElement` into snapshots with `.ToSnapshot()` (`Core/Render/Skia/*SnapshotExtensions.cs`) **at build/draw time, never held across edits**. A new rendering-relevant theme or element property must be added to the snapshot *and* its `ToSnapshot()`; the golden tests (below) catch a forgotten one. `ToSnapshot()` reads derived values (`LineHeight`, `CalculatedTextFontItalic`) exactly as the builders did, so tests that build themes must `Dispatcher.UIThread.RunJobs()` first.
+- **Core adapters have the same class names.** `Core/Render/Skia/Builders/SongSlideSpecBuilder` etc. are thin adapters (runtime slide instance / live theme → snapshot → the Rendering builder of the same name, referenced with a `Pure = HandsLiftedApp.Rendering.Builders.X` alias). Existing callers keep using the Core classes; code that wants the snapshot overloads aliases the Rendering one. Don't import both `Builders` namespaces in one file.
+- **Seams:** `RenderServices.Fonts` (`IFontProvider`; every call returns a fresh `SKTypeface` the caller owns, see the SkiaSharp gotchas) and `RenderServices.Assets` (`IAssetSource`: `Open` + `GetStamp`). Defaults are plain system fonts / files; Core's module initializer (`AvaloniaRenderServices`) swaps in `AvaloniaAssetSource` for `avares://`. Tests that replace them must restore them. Never call `SKTypeface.FromFamilyName` or `AssetLoader` from rendering code.
+- **Golden images:** `HandsLiftedApp.Tests/Render/Skia/SlideGoldenImageTests.cs` renders song/title/scripture/custom/transition/thumbnail specs and compares with tolerance to `HandsLiftedApp.Tests/Render/Golden/*.png` (baselines come from this machine's Arial; tolerance, not pixel-exact). After an intended visual change run with `UPDATE_GOLDENS=1` and **look at the PNGs**. Run them before and after any refactor of rendering code.
+
 `OnActiveSlideChanged` in `LivePane.axaml.cs` and `ProjectorWindow.axaml.cs` (and the stage display's `DefaultLayout.axaml.cs`) converts the active `Slide` to a `SlideRenderSpec` via `SlideSpecResolver.Resolve(slide, logoPath)` and calls `SlideCanvas.Transition(spec, TimeSpan)`.
 
 ### Slide type switch — one shared copy: `SlideSpecResolver.Resolve`
@@ -112,7 +123,7 @@ C:\VisionScreens Data\avares:\HandsLiftedApp.Core\Assets\DefaultTheme\logo-defau
 
 **Root cause is fixed for new saves** — `RelativeFilePathResolver.ToRelativePath` / `ToAbsolutePath` now leave `avares://` URIs alone (`IsAvaresUri` guard). Anything that stores a media path and might hold an `avares://` URI must go through those resolvers, not hand-rolled `Path` logic.
 
-`SlideRenderer.DrawBackground` handles `avares://` URIs via `AssetLoader.Open(new Uri(path))`.
+`SlideRenderer.DrawBackground` handles `avares://` URIs through `RenderServices.Assets` (the Avalonia implementation calls `AssetLoader.Open(new Uri(path))`). The path repair itself is `MediaPaths.Normalize` in the Rendering library (`SlideSpecResolver.NormalizeMediaPath` delegates to it).
 
 ---
 
@@ -317,7 +328,7 @@ Never run `find` or `grep` via Bash/PowerShell in this repo — Git-Bash `find.e
 
 ## Custom slide editor
 
-- **One drawer.** `CustomSlideDrawer` (with `CustomSlideTextLayout` for text layout and `SlideImageCache` for decoded images) draws custom slides for BOTH the projector (`CustomSlideSpecBuilder`) and the editor (`CustomSlideEditorCanvas`). Fix rendering bugs there, never in a second copy. `CustomSlideRender` (Avalonia controls) is only for slide-list thumbnails and the stage display's next-slide view (via `SlideRender`), never the projector or editor.
+- **One drawer.** `CustomSlideDrawer` (in `HandsLiftedApp.Rendering`, with `CustomSlideTextLayout` for text layout and `SlideImageCache` for decoded images) draws custom slides for BOTH the projector (`CustomSlideSpecBuilder`) and the editor (`CustomSlideEditorCanvas`). Fix rendering bugs there, never in a second copy. `CustomSlideRender` (Avalonia controls) is only for slide-list thumbnails and the stage display's next-slide view (via `SlideRender`), never the projector or editor.
 - **Proxy borders.** The designer draws nothing itself: `Root` holds a transparent `Border` per element so `SelectedAdorner` (drag/resize handles) keeps working; the adorner adorns a proxy, not a drawn control. Proxy rects are bound two-way to the element.
 - **Z-order = list order, index 0 frontmost**. Bring forward / Send backward swap list positions.
 - **Inline text editing.** `InlineTextEditor` is an overlay `TextBox` that commits `Text` exactly once (commit, Esc, LostFocus or detach); while it is open the canvas hides that element's text (`HiddenTextElement`). Don't write `Text` per keystroke - that breaks undo (one step per edit). The element stays selected while typing (outline + resize handles stay up); only the adorner's move area (`SelectedAdorner.BodyHitTestable`) goes click-through so clicks reach the box. A rebuilt adorner must get the same flag at creation (`SelectionBodyHitTestableFor`). The designer's `ZoomBorder` has `EnableDoubleClickZoom="False"`: its default double-click zoom (2x) otherwise fires together with the double-click that starts editing.
@@ -332,10 +343,14 @@ Never run `find` or `grep` via Bash/PowerShell in this repo — Git-Bash `find.e
 
 | File | Purpose |
 |---|---|
-| `HandsLiftedApp.Core/Render/Skia/SlideRenderer.cs` | SkiaSharp drawing engine |
+| `HandsLiftedApp.Rendering/SlideRenderer.cs` | SkiaSharp drawing engine (UI-free library) |
+| `HandsLiftedApp.Rendering/ThemeSnapshot.cs`, `CustomSlideSnapshot.cs`, `RenderServices.cs` | Plain-value inputs of the builders; font/asset seams |
+| `HandsLiftedApp.Rendering/Builders/` | The real Song / SongTitle / Scripture / Custom slide spec builders, custom-slide drawer and text layout |
+| `HandsLiftedApp.Core/Render/Skia/Builders/` | Same-named Core adapters (runtime slide / live theme -> snapshot -> Rendering builder), `SlideSpecResolver`, `ThemePreviewSpecBuilder` |
+| `HandsLiftedApp.Core/Render/Skia/*SnapshotExtensions.cs`, `AvaloniaRenderServices.cs` | `ToSnapshot()` conversions; registers the `avares://`-aware asset source |
 | `HandsLiftedApp.Core/Render/Skia/SlideCanvas.cs` | Avalonia Skia host control (code-only, no AXAML) |
-| `HandsLiftedApp.Core/Render/Skia/Builders/` | Song / SongTitle / Scripture / Custom slide spec builders |
-| `HandsLiftedApp.Core/Render/Skia/Builders/SlideSpecResolver.cs` | The one shared `Slide -> SlideRenderSpec` switch, logo path resolution, `avares://` repair |
+| `HandsLiftedApp.Core/Render/Skia/Builders/SlideSpecResolver.cs` | The one shared `Slide -> SlideRenderSpec` switch, logo path resolution |
+| `HandsLiftedApp.Tests/Render/Skia/SlideGoldenImageTests.cs` | Golden-image tests for the renderer; baselines in `HandsLiftedApp.Tests/Render/Golden/` |
 | `HandsLiftedApp.Core/Undo/` | `UndoStack`, recorders (`PlaylistPropertyRecorder`, `SongEditRecorder`, `CustomSlideEditRecorder`, `ThemeEditRecorder`) and actions |
 | `HandsLiftedApp.Tests/TestSupport/DispatcherTestThread.cs` | Run `ReactiveObject` tests on a dispatcher thread |
 | `HandsLiftedApp.Core/Render/MotionBackground/MotionBackgroundLayer.axaml.cs` | libmpv owner — LivePane only |
@@ -345,7 +360,7 @@ Never run `find` or `grep` via Bash/PowerShell in this repo — Git-Bash `find.e
 | `Libraries/LibMpv/src/LibMpv.Context/MpvContext.Rendering.cs` | Render context lifecycle |
 | `HandsLiftedApp.Core/Views/LivePane.axaml.cs` | Slide subscription, spec building (MainWindow) |
 | `HandsLiftedApp.Core/Views/ProjectorWindow.axaml.cs` | Slide subscription, spec building (projector) |
-| `HandsLiftedApp.Core/Render/Skia/Builders/CustomSlideDrawer.cs` | The one custom-slide drawer (projector + editor canvas) |
+| `HandsLiftedApp.Rendering/Builders/CustomSlideDrawer.cs` | The one custom-slide drawer (projector + editor canvas), drawing a `CustomSlideSnapshot`; Core's `CustomSlideDrawer` adapter takes the live model |
 | `HandsLiftedApp.Core/Render/Skia/CustomSlideEditorCanvas.cs` | Editor canvas; draws via `CustomSlideDrawer` |
 | `HandsLiftedApp.Core/Views/Editors/MediaGroupItemEditor/SlideItemEditor/Parts/CustomSlideDesigner.axaml.cs` | Designer: selection proxies, keyboard (`HandleKey`), zoom |
 | `HandsLiftedApp.Core/Views/Editors/MediaGroupItemEditor/SlideItemEditor/Parts/CustomSlideToolbar.axaml` | Editor toolbar |

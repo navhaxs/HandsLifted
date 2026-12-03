@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 /// <summary>
 /// Small LRU of area-averaged (see <see cref="BitmapScaling.Downscale"/>) copies of big background bitmaps, used when a

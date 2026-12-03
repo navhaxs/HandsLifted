@@ -3,6 +3,7 @@ using System;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
 using HandsLiftedApp.Data.Slides;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Render.Skia.Builders;
 
@@ -46,22 +47,7 @@ public static class SlideSpecResolver
     /// absolute path (e.g. "C:\...\avares:\Assembly\Assets\...").
     /// Returns the corrected avares:// URI, or the original path unchanged for normal files.
     /// </summary>
-    public static string? NormalizeMediaPath(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return path;
-
-        var idx = path.IndexOf("avares:", StringComparison.OrdinalIgnoreCase);
-        if (idx > 0)
-        {
-            var rest = path.Substring(idx + "avares:".Length)
-                           .Replace('\\', '/')
-                           .TrimStart('/');
-            if (rest.Length == 0) return path; // malformed — return original unchanged
-            return "avares://" + rest;
-        }
-
-        return path;
-    }
+    public static string? NormalizeMediaPath(string? path) => HandsLiftedApp.Rendering.MediaPaths.Normalize(path);
 
     // Returns true when a media path is expected to resolve to real content.
     // avares:// URIs are always treated as valid (checked at render time).

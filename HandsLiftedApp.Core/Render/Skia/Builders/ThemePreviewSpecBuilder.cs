@@ -4,6 +4,7 @@ using SkiaSharp;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Data.Slides;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Render.Skia.Builders;
 

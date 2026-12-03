@@ -4,6 +4,7 @@ using Avalonia.Media;
 using HandsLiftedApp.Data.SlideTheme;
 using SkiaSharp;
 using AvaloniaVerticalAlignment = Avalonia.Layout.VerticalAlignment;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Render.Skia;
 

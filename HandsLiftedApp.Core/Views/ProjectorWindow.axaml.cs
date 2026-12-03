@@ -25,6 +25,7 @@ using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Extensions;
 using ReactiveUI;
 using Serilog;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Views
 {

@@ -7,6 +7,7 @@ using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Tests.Render;
 

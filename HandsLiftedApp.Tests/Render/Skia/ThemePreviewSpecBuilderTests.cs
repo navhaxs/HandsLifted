@@ -9,6 +9,7 @@ using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Tests.TestSupport;
 using ReactiveUI;
 using SkiaSharp;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Tests.Render.Skia;
 

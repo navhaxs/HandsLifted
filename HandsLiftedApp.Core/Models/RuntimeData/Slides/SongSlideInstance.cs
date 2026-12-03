@@ -17,6 +17,7 @@ using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Data.Slides
 {

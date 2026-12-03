@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
 using HandsLiftedApp.Core.Render.Skia;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Tests.Render.Skia;
 

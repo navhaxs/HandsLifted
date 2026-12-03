@@ -6,7 +6,7 @@ using System.Linq;
 using Serilog;
 using SkiaSharp;
 
-namespace HandsLiftedApp.Core.Render.Skia;
+namespace HandsLiftedApp.Rendering;
 
 public static class SlideRenderer
 {

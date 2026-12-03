@@ -2,27 +2,24 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkiaSharp;
-using HandsLiftedApp.Core.Render.Skia;
+using HandsLiftedApp.Rendering;
 using HandsLiftedApp.Data.SlideTheme;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 {
-    public readonly record struct ScriptureParagraphRun(string Text, bool IsSuperscript);
-
-    public readonly record struct ScriptureParagraphLine(IReadOnlyList<ScriptureParagraphRun> Runs, bool IsHeader);
-
     public readonly record struct ScriptureParagraphPage(IReadOnlyList<ScriptureParagraphLine> Lines, float FontSize);
 
     public static class ScriptureParagraphLayoutEngine
     {
-        public const int CanvasWidth = 1920;
-        public const int CanvasHeight = 1080;
-        public const float HorizontalMargin = 80f;
-        public const float VerticalMargin = 80f;
-        public const float HeaderFontSizeRatio = 1.3f;
-        public const float SuperscriptFontSizeRatio = 0.6f;
-        public const float SuperscriptBaselineOffsetRatio = 0.35f;
-        public const float HeaderSpacingBelow = 20f;
+        // The geometry is shared with the spec builder, which lives in the UI-free rendering library.
+        public const int CanvasWidth = ScriptureLayoutConstants.CanvasWidth;
+        public const int CanvasHeight = ScriptureLayoutConstants.CanvasHeight;
+        public const float HorizontalMargin = ScriptureLayoutConstants.HorizontalMargin;
+        public const float VerticalMargin = ScriptureLayoutConstants.VerticalMargin;
+        public const float HeaderFontSizeRatio = ScriptureLayoutConstants.HeaderFontSizeRatio;
+        public const float SuperscriptFontSizeRatio = ScriptureLayoutConstants.SuperscriptFontSizeRatio;
+        public const float SuperscriptBaselineOffsetRatio = ScriptureLayoutConstants.SuperscriptBaselineOffsetRatio;
+        public const float HeaderSpacingBelow = ScriptureLayoutConstants.HeaderSpacingBelow;
         private const float ShrinkStep = 2f;
 
         // Paginates at the theme's own font size. The only exception: if that leaves a reading a
