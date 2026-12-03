@@ -1,11 +1,10 @@
-// HandsLiftedApp.Tests/Render/Skia/SlideRendererTests.cs
+// HandsLiftedApp.Rendering.Tests/SlideRendererTests.cs
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaSharp;
-using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Rendering;
 
-namespace HandsLiftedApp.Tests.Render.Skia;
+namespace HandsLiftedApp.Rendering.Tests;
 
 [TestClass]
 public class SlideRendererTests

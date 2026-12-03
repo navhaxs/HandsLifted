@@ -13,6 +13,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="HandsLiftedApp.Tests" />
+        <InternalsVisibleTo Include="HandsLiftedApp.Rendering.Tests" />
     </ItemGroup>
 
     <ItemGroup>

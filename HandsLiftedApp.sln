@@ -116,6 +116,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HandsLiftedApp.DevTools", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HandsLiftedApp.Rendering", "HandsLiftedApp.Rendering\HandsLiftedApp.Rendering.csproj", "{11CB9453-B57F-40C9-A719-C620F457AAE8}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HandsLiftedApp.Rendering.Tests", "HandsLiftedApp.Rendering.Tests\HandsLiftedApp.Rendering.Tests.csproj", "{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -596,6 +598,18 @@ Global
 		{11CB9453-B57F-40C9-A719-C620F457AAE8}.Release|x64.Build.0 = Release|Any CPU
 		{11CB9453-B57F-40C9-A719-C620F457AAE8}.Release|x86.ActiveCfg = Release|Any CPU
 		{11CB9453-B57F-40C9-A719-C620F457AAE8}.Release|x86.Build.0 = Release|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Debug|x64.Build.0 = Debug|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Debug|x86.Build.0 = Debug|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Release|x64.ActiveCfg = Release|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Release|x64.Build.0 = Release|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Release|x86.ActiveCfg = Release|Any CPU
+		{ED2DD32B-B7E1-47DF-AD0F-9090762D8C19}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

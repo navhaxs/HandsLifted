@@ -4,12 +4,12 @@
   Build warnings (hundreds of nullable/obsolete warnings) are hidden, which keeps the output small for humans and agents.
 
 .EXAMPLES
-  tools\test.ps1                                   # HandsLiftedApp.Tests then HandsLiftedApp.UiTests
+  tools\test.ps1                                   # Rendering.Tests, Tests, then UiTests
   tools\test.ps1 -Project UiTests -Filter ThemePicker
   tools\test.ps1 -Project UiTests -NoBuild -Repeat 10    # flake hunting: build once, run 10 times
 #>
 param(
-    [ValidateSet('Tests', 'UiTests', 'All')][string]$Project = 'All',
+    [ValidateSet('Tests', 'UiTests', 'RenderingTests', 'All')][string]$Project = 'All',
     [string]$Filter,
     [int]$Repeat = 1,
     [switch]$NoBuild
@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $env:PATH = "$env:USERPROFILE\.dotnet;$env:PATH"
-$projects = switch ($Project) { 'Tests' { @('HandsLiftedApp.Tests') } 'UiTests' { @('HandsLiftedApp.UiTests') } default { @('HandsLiftedApp.Tests', 'HandsLiftedApp.UiTests') } }
+$projects = switch ($Project) { 'Tests' { @('HandsLiftedApp.Tests') } 'UiTests' { @('HandsLiftedApp.UiTests') } 'RenderingTests' { @('HandsLiftedApp.Rendering.Tests') } default { @('HandsLiftedApp.Rendering.Tests', 'HandsLiftedApp.Tests', 'HandsLiftedApp.UiTests') } }
 
 $failed = $false
 foreach ($p in $projects) {
