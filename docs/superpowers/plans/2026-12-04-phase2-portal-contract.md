@@ -19,7 +19,13 @@ The XML/playlist file format must not change: `XmlColor` & co. serialise to the 
 
 Also true: the desktop already has the "shared song" behaviour decided in section 6 (`SongLibraryIndex` = UUID-keyed cache, write-through edits; songs have stable UUIDs; `SongItem.Design` is a theme `Guid`).
 
-Consequence for the rest of the plan: **the mappers and most record types go away.** The web core uses `SongItem`/`BaseSlideTheme` directly, serialised with a source-generated JSON context (or the existing XML). `HandsLiftedApp.Portal` shrinks to what is genuinely new: `MediaRef`, record meta/version, font records, plan records, pull/push messages.
+Consequence for the rest of the plan: the web core and desktop share the `Data` models (`SongItem`, `BaseSlideTheme`, ...), so there is one model, not two.
+
+## Decision: wire format is JSON through small DTOs (2026-12-05)
+
+The WASM probe (task 0e) showed `XmlSerializer` and Newtonsoft *can* run in the browser (needs `WasmStripILAfterAOT=false` and a trimmer root for Data), so they are not ruled out. Alternatives considered (MessagePack, Protobuf, CBOR/BSON, FlatBuffers/MemoryPack, a SQLite file, YAML) were rejected: PocketBase speaks JSON and cannot query inside binary blobs, payloads are small text (media goes via Drive), and binary adds nothing here.
+
+**Decided:** the portal contract is a set of small plain DTOs (`SongDto`, `ThemeDto`, `PlanDto`, ...) serialised with a **source-generated `System.Text.Json` context** (trim-safe, no reflection roots, inspectable in PocketBase). XML stays the **desktop file format** (existing playlists and songs). Desktop and WASM core map between the DTOs and the `Data` models in one shared place. This brings back a thin mapper layer: the DTO is the stable, versioned contract, so internal model changes and XML quirks do not leak onto the wire. MessagePack-CSharp could replace the JSON serialiser later without changing the DTOs.
 
 ## Rules for every task
 
@@ -56,7 +62,7 @@ New project, `net10.0`, references `HandsLiftedApp.Data` (now UI-free) and nothi
 
 - Common: `RecordMeta` (`Id` UUID, `Version` int, `UpdatedAt` UTC, `Deleted` bool). Client-generated UUIDs so the desktop can create records offline.
 - `MediaRef`: `Kind` (`Drive`, `Server`, `Local`), `Name`, `Md5`, `DriveFileId?`, `DriveRelativePath?` (path under the Drive mount root, because the desktop keeps using the mount), `ServerFileId?`.
-- Songs and themes: **no parallel records**. The wire form is `RecordMeta` + the existing `SongItem` / `BaseSlideTheme` content (serialised via the Data models' own JSON/XML), with `MotionBackgroundVideoPath` / background paths translated to `MediaRef` in one place (the media store, task 5).
+- Songs and themes: `SongRecord` / `ThemeRecord` DTOs (`RecordMeta` + the persisted content as plain fields, stable names, no `Calculated*` values), mapped to and from `SongItem` / `BaseSlideTheme` in task 3. `MotionBackgroundVideoPath` / background paths become `MediaRef` in one place (the media store, task 5).
 - `FontRecord`: family, weight, italic, source (`Google`/`Custom`), license note (required), `File: MediaRef`.
 - `PlanRecord` + `SlotRecord`: date, name; slots with type (`Song`, `Talk`, `Announcement`, `Media`, `Scripture`, `Heading`), order, title, owner, status (`Empty`/`Draft`/`Ready`), `SongId?`, `ThemeId?` (the slot's theme choice), and content reference.
 - `PullRequest`/`PullResponse`, `PushRequest`/`PushResult` (per-record accepted / rejected-with-server-copy): defines the push/pull protocol shape without picking a transport.
@@ -67,9 +73,9 @@ Done when: round-trip tests pass for each type, a committed sample JSON file per
 
 Pure MSTest project (no Avalonia, no dispatcher), mirroring `HandsLiftedApp.Rendering.Tests`. `tools\test.ps1 -Project PortalTests`. Add it to the script.
 
-### 3. Song and theme serialisation for the wire (replaces the mappers)
+### 3. Song and theme mappers (Data model <-> DTO)
 
-With `Data` UI-free, a mapper layer is unnecessary. Instead: a `PortalSerializer` in `HandsLiftedApp.Portal` that reads/writes `SongItem` and `BaseSlideTheme` as versioned JSON (stable field names, `SchemaVersion`, no `Calculated*` or other derived values), and reuses the existing XML serialiser where the desktop already has it. Tests: live object -> JSON -> live object equality for every persisted property; a test that fails when a new persisted `BaseSlideTheme` property is not covered (same idea as `ThemeSnapshotTests`).
+With `Data` UI-free, one mapper layer serves desktop and WASM: `SongMapper` / `ThemeMapper` in `HandsLiftedApp.Portal` convert `SongItem` / `BaseSlideTheme` to and from `SongRecord` / `ThemeRecord` (versioned: `SchemaVersion`, stable field names, no `Calculated*` or other derived values). Wire JSON uses the source-generated `System.Text.Json` context from task 1; XML stays only as the desktop file format. Tests: live object -> DTO -> JSON -> DTO -> live object equality for every persisted property; a test that fails when a new persisted `BaseSlideTheme` property is not covered by the DTO (same idea as `ThemeSnapshotTests`).
 
 Risk: song XML has legacy quirks (no persisted UUID before a past fix, relative motion-background path). Desktop-side reads go through the already-registered `SongLibraryIndex` entry, so those are normalised first.
 
