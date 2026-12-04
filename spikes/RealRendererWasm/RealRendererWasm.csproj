@@ -10,16 +10,13 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <WasmBuildNative>true</WasmBuildNative>
     <WasmEnableSIMD>false</WasmEnableSIMD>
-    <TrimMode>partial</TrimMode>
+    <WasmStripILAfterAOT>false</WasmStripILAfterAOT>
     <UseSystemResourceKeys>false</UseSystemResourceKeys>
   </PropertyGroup>
 
   <ItemGroup>
-    <TrimmerRootDescriptor Include="roots.xml" />
+    <!-- Data types are created by XmlSerializer/Newtonsoft via reflection: keep their constructors when trimming -->
     <TrimmerRootAssembly Include="HandsLiftedApp.Data" />
-    <TrimmerRootAssembly Include="ReactiveUI" />
-    <TrimmerRootAssembly Include="Newtonsoft.Json" />
-    <TrimmerRootAssembly Include="System.Private.Xml" />
   </ItemGroup>
 
   <ItemGroup>

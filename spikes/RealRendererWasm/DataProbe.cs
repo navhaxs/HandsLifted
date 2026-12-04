@@ -31,11 +31,6 @@ public static partial class DataProbe
     }
 
     [JSExport]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(XmlColor))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(XmlFontWeight))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(XmlFontFamily))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(XmlColorJsonConverter))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(BaseSlideTheme))]
     public static string Run()
     {
         var lines = new List<string>();

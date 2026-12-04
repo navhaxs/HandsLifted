@@ -28,35 +28,26 @@ Run: `dotnet publish -c Release` in this folder, `node ../serve.mjs 8123`, open 
 - Bold/italic come from real Arial files; a theme asking for another family would need that font supplied.
 - The previous spike's worktree and branch had disappeared, so this was rebuilt from scratch; the earlier numbers in the brainstorm summary are not reproduced here.
 
-## 0e: `HandsLiftedApp.Data` in the browser (phase 2 task 0, timeboxed)
+## 0e: `HandsLiftedApp.Data` in the browser (phase 2 task 0)
 
 `DataProbe.cs` (`[JSExport] DataProbe.Run`) runs each step in its own try/catch; `main.js` puts the text in `window.spikeResults.dataProbe`.
-Same trimmed publish as above, plus a `ProjectReference` to Data (`UseSystemResourceKeys=false` so messages are readable).
 
-| Step | Result |
-|---|---|
-| Data project loads, `ArgbColor`, `SongStanza` default colour | ok (`#ffc6e3ff`) |
-| `ReactiveObject` (`BaseSlideTheme` with its `WhenAnyValue`/`ToProperty`/`ObserveOn` pipelines) | **ok, but only after two fixes below** |
-| `PropertyChanged` raised from `RaiseAndSetIfChanged` | ok (`FontSize`, `LineHeight`) |
-| Building a `ThemeSnapshot` from the Data model and rendering a song slide with `SongSlideSpecBuilder` | ok, 1920x1080 |
-| `XmlSerializer` on `BaseSlideTheme` | **fails** |
-| Newtonsoft with `[JsonConverter(typeof(XmlColorJsonConverter))]` | **fails** |
+**Result: all 9 steps pass** with the real Data model in the trimmed, non-AOT publish: ReactiveUI init, `BaseSlideTheme` construction (its `WhenAnyValue`/`ToProperty`/`ObserveOn` pipelines),
+property-changed notifications, `XmlSerializer` write and read of a theme, Newtonsoft with `XmlColorJsonConverter`, `ArgbColor` maths, and building a `ThemeSnapshot` from the model and rendering a song slide.
 
-Findings:
+What it needed (three things):
 
-1. **Plain ReactiveUI works in WASM once told how.** (a) It throws "ReactiveUI has not been initialized" until `RxAppBuilder.CreateReactiveUIBuilder().WithCoreServices().BuildApp()` runs
-   (the desktop gets this from `ReactiveUI.Avalonia`'s `UseReactiveUI`). (b) The default schedulers make `ObserveOn` start a thread
-   (`ObserveOnObserverLongRunning` -> `Thread.Start` -> `PlatformNotSupportedException`: the browser build has no threads). Setting
-   `RxSchedulers.MainThreadScheduler` and `TaskpoolScheduler` to `ImmediateScheduler.Instance` fixes it. So the web host needs a small init
-   step, and anything in Data that expects to hop threads will run inline there. The "drop ReactiveUI from Data" question is therefore **not forced**.
-2. **Reflection-created types lose their constructors in the published WASM build.** `XmlSerializer` ("XmlColor ... does not have a parameterless
-   constructor") and Newtonsoft ("No parameterless constructor defined for XmlColorJsonConverter") both fail, and a direct
-   `Activator.CreateInstance(typeof(XmlColor))` throws `MissingMethodException`, although the constructor is in the source and works on the desktop.
-   Not fixed by `TrimMode=partial`, `TrimmerRootAssembly`, `TrimmerRootDescriptor` with `preserve="all"` for Data and Rendering, or
-   `[DynamicDependency(All, ...)]`. `PublishTrimmed=false` does not boot at all (the runtime throws during `mono_wasm_load_runtime`), so trimming cannot simply be turned off.
-   Types created with `new` in code (e.g. `BaseSlideTheme`, `SongStanza`) are fine. Cause not found.
-3. **Implication:** XML playlist loading (`XmlSerializer` over the Data graph) and Newtonsoft-based app-state JSON cannot be assumed to work in the
-   browser. Phase 2 reads/writes JSON from PocketBase, so the likely route is source-generated `System.Text.Json` (or hand-written mappers) for the
-   portal contract, not these serializers. **That is a decision for the user, not made here.**
-4. Size: with `TrimMode=partial` and Data/ReactiveUI/Newtonsoft/System.Private.Xml rooted, `_framework` grew from 58 MB to 109 MB on disk (includes
-   `.br`/`.gz` copies); not tuned.
+1. **ReactiveUI init + immediate schedulers.** Plain ReactiveUI throws "has not been initialized" until `RxAppBuilder.CreateReactiveUIBuilder().WithCoreServices().BuildApp()` runs (the desktop gets this from
+   `ReactiveUI.Avalonia`), and its default schedulers make `ObserveOn` start a thread (`PlatformNotSupportedException`, the browser has no threads). Set `RxSchedulers.MainThreadScheduler` and
+   `TaskpoolScheduler` to `ImmediateScheduler.Instance`. Anything in Data that expects to hop threads therefore runs inline in the browser. So "drop ReactiveUI from Data" is **not** forced.
+2. **`<WasmStripILAfterAOT>false</WasmStripILAfterAOT>`.** The WASM SDK defaults this to true and, in this non-AOT publish, still stripped IL from assemblies (published `HandsLiftedApp.Data.wasm` was 31 KB against 77 KB;
+   Newtonsoft 374 KB against 711 KB). Reflection-created types then had no constructors (`Activator.CreateInstance(typeof(XmlColor))` threw `MissingMethodException`; `XmlSerializer`/Newtonsoft failed with
+   "no parameterless constructor"). This was the main cause of the earlier failures. **Caution: the strip step is incremental, so after changing it delete `obj` and `bin`; stale stripped files in
+   `obj/.../webcil/publish` otherwise keep being published and the probe misleadingly still fails.**
+3. **`<TrimmerRootAssembly Include="HandsLiftedApp.Data" />`.** With it off, `XmlSerializer` fails again ("XmlFontWeight ... does not have a parameterless constructor"): the trimmer drops constructors only reflection uses.
+   Rooting `ReactiveUI`, `Newtonsoft.Json`, `System.Private.Xml`, a `preserve="all"` descriptor and `[DynamicDependency]` were all unnecessary. `PublishTrimmed=false` still does not boot.
+
+Size of this publish (clean build): `_framework` 29 MB on disk including `.br`/`.gz` copies (an earlier larger figure included stale files). Not tuned.
+
+Consequence for phase 2: the XML playlist model and Newtonsoft app-state JSON can run in the browser, so the portal contract does not have to avoid them. Whether to still prefer source-generated `System.Text.Json` for the contract
+(smaller, trim-safe, no reflection roots) stays a design choice, not a constraint.
