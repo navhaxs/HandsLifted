@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Layout;
 using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Types;
@@ -30,6 +31,22 @@ namespace HandsLiftedApp.Controls.Extensions
         public static VerticalAlignment ToAvalonia(this SlideVerticalAlignment a) => (VerticalAlignment)(int)a;
         public static SlideVerticalAlignment ToData(this VerticalAlignment a) => (SlideVerticalAlignment)(int)a;
 
-        public static FontFamily ToAvalonia(this XmlFontFamily f) => FontFamily.Parse(f);
+        /// <summary>
+        /// A comma list is stored as <c>compositefont:A, B#A, B</c> (what Avalonia printed). Parse the list part: parsing the
+        /// whole string again would wrap it a second time.
+        /// </summary>
+        public static FontFamily ToAvalonia(this XmlFontFamily f)
+        {
+            const string prefix = "compositefont:";
+            string text = f;
+            if (text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !text.Contains("://"))
+            {
+                var rest = text.Substring(prefix.Length);
+                var hash = rest.IndexOf('#');
+                text = hash > 0 ? rest.Substring(0, hash) : rest;
+            }
+
+            return FontFamily.Parse(text);
+        }
     }
 }

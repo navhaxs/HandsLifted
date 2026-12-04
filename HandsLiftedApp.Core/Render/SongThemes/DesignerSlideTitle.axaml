@@ -32,7 +32,7 @@
                                    TextWrapping="Wrap"
                                    HorizontalAlignment="Stretch"
                                    VerticalAlignment="Center"
-                                   FontFamily="{Binding Theme.FontFamilyAsText, FallbackValue='Garamond, Playfair Display'}"
+                                   FontFamily="{Binding Theme.FontFamilyAsText, Converter={x:Static dtc:FontFamilyTextConverter.Instance}}"
                                    RenderOptions.BitmapInterpolationMode="HighQuality"
                                    Foreground="{Binding Theme.TextArgb, Converter={x:Static dtc:XmlColorToBrushConverter.Instance}, FallbackValue=Red}"
                                    FontSize="170" />
@@ -43,7 +43,7 @@
                         <TextBlock
                             Text="{Binding Copyright, FallbackValue='CCLI Song # 7127647&#x0a;Brooke Ligertwood | Jason Ingram | Scott Ligertwood&#x0a;© 2019 Fellow Ships Music (Admin. by Essential Music  Publishing LLC)&#x0a;So Essential Tunes (Admin. by Essential Music Publishing LLC)&#x0a;Hillsong Music Publishing Australia&#x0a;For use solely with the SongSelect® Terms of Use. All rights reserved. www.ccli.com&#x0a;Note: Reproduction of this sheet music requires a CCLI Music Reproduction License. Please report all copies.&#x0a;CCLI Licence # 317371'}"
                             Foreground="{Binding Theme.TextArgb, Converter={x:Static dtc:XmlColorToBrushConverter.Instance}, FallbackValue=Red}"
-                            FontFamily="{Binding Theme.FontFamilyAsText, FallbackValue='Garamond, Playfair Display'}"
+                            FontFamily="{Binding Theme.FontFamilyAsText, Converter={x:Static dtc:FontFamilyTextConverter.Instance}}"
                             FontSize="30"
                             Width="1760" />
                     </Viewbox>

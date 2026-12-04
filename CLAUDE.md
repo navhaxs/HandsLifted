@@ -307,6 +307,15 @@ Raw: `curl http://127.0.0.1:9333/` lists every endpoint; POST ones need `-X POST
 
 ---
 
+## `HandsLiftedApp.Data` is Avalonia-free (so the web/WASM host can share it)
+
+`HandsLiftedApp.Data` references only `ReactiveUI` (plain, not `ReactiveUI.Avalonia`) and `Newtonsoft.Json`. Check with `dotnet list HandsLiftedApp.Data package --include-transitive` (no Avalonia); `DataTypeParityTests.DataProject_HasNoAvaloniaReference` also fails if Data's assembly references Avalonia. Never add an Avalonia type, `Design.IsDesignMode`, `Bitmap` or `IPageTransition` to a Data model: put it on the Core runtime instance instead (e.g. `VideoSlideInstance.PageTransition`).
+
+- **Data owns its value types** (`HandsLiftedApp.Data.Data.Models.Types`): `ArgbColor` (uint ARGB, `Parse`/`ToString` mirror Avalonia's colour names and `#aarrggbb`), `SlideFontWeight`, `SlideFontStyle`, `SlideTextAlignment`, `SlideVerticalAlignment` (same names and numbers as Avalonia's, so saved XML/JSON text is unchanged; pinned by `DataTypePinningTests` / `DataTypeParityTests`). `XmlColor`, `XmlFontWeight`, `XmlFontFamily` wrap them. `default(ArgbColor)` is NOT transparent: use `ArgbColor.Transparent`.
+- **Model properties** are `TextArgb`, `BackgroundArgb`, `DropShadowArgb`, `ForegroundArgb`, `ItemGroupArgb`, `FontFamilyAsText`. The old `*AvaloniaColour` / `FontFamilyAsAvalonia` views are gone.
+- **Crossing into Avalonia** is `HandsLiftedApp.Controls/Extensions/DataTypeConversions.cs` (`ToAvalonia` / `ToData` / `ToArgb`). In XAML bind through `ArgbToColorConverter` (ColorPicker, two-way), `XmlColorToBrushConverter` / `ColorToBrush` (brushes), `FontFamilyTextConverter` (font family text); namespace `xmlns:dtc="clr-namespace:HandsLiftedApp.Controls.Converters;assembly=HandsLiftedApp.Controls"`. A binding with a Converter cannot use a string `FallbackValue` for a `Color`. `ArgbBindingTests` pins these bindings (a broken one only shows as a picker that does nothing).
+- **Font families**: a comma list is stored as `compositefont:A, B#A, B`; it is no longer re-wrapped on every load (old behaviour grew the string). `ToAvalonia(XmlFontFamily)` strips the wrapper before `FontFamily.Parse`.
+
 ## A C# namespace does not tell you which project a file lives in
 
 This codebase does not enforce folder-equals-namespace or namespace-equals-project. Several runtime classes physically live in `HandsLiftedApp.Core` (folder-wise, e.g. under `Core/Models/RuntimeData/Slides/`) but declare themselves in the `HandsLiftedApp.Data.Slides`/`HandsLiftedApp.Data.Models.*` **namespace**, matching their base class's namespace rather than their own project (`ScriptureSlideInstance`, `SongItemInstance`, etc.). Likewise `ScriptureAddDialog` physically lives under `Views/AddItem/` but declares `namespace HandsLiftedApp.Core.Views` (flat), matching its folder-sibling `AddItemWindow`'s own namespace rather than `.AddItem`.

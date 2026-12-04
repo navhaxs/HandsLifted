@@ -502,7 +502,7 @@
 
                     <DockPanel>
                         <ColorPicker
-                            Color="{Binding TextArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}, FallbackValue='White'}"
+                            Color="{Binding TextArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}"
                             DockPanel.Dock="Right"
                             Name="TextColour" />
                         <TextBlock Text="Colour" />
@@ -516,7 +516,7 @@
                     <TextBlock Text="Background" />
 
                     <ColorPicker
-                        Color="{Binding BackgroundArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}, FallbackValue='Black'}"
+                        Color="{Binding BackgroundArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}"
                         HorizontalAlignment="Right"
                         Name="BackgroundColour" />
 
@@ -599,7 +599,7 @@
                         </Grid>
 
                         <DockPanel Margin="0,4,0,0">
-                            <ColorPicker Color="{Binding DropShadowArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}, FallbackValue='Black'}" DockPanel.Dock="Right" />
+                            <ColorPicker Color="{Binding DropShadowArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}" DockPanel.Dock="Right" />
                             <TextBlock Text="Colour" VerticalAlignment="Center" />
                         </DockPanel>
                     </StackPanel>

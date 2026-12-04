@@ -250,7 +250,7 @@
                     <TextBlock Text="Background" />
 
                     <ColorPicker HorizontalAlignment="Right"
-                                 Color="{Binding BackgroundArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}, FallbackValue='Black'}" />
+                                 Color="{Binding BackgroundArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}" />
 
                     <TextBlock Text="Graphic" />
                     <DockPanel>
