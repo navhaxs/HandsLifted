@@ -86,7 +86,8 @@ async function main() {
     results.map(r => r.sizeMismatch ? `<tr><td>${r.name}</td><td colspan=8 class=bad>${r.sizeMismatch}</td></tr>` :
       `<tr><td>${r.name}</td><td>${(r.fraction * 100).toFixed(3)}</td><td>${(r.bigFraction * 100).toFixed(3)}</td><td>${r.maxDiff}</td><td>${r.meanDiff.toFixed(3)}</td><td>${r.buildMs.toFixed(1)}</td><td>${r.warmDrawMs.toFixed(1)}</td><td>${r.coldTotalMs.toFixed(0)}</td><td class=${r.pass ? 'ok' : 'bad'}>${r.pass}</td></tr>`).join('');
   status.textContent = `runtime start ${runtimeMs.toFixed(0)} ms, Init ${initMs.toFixed(0)} ms, ${results.filter(r => r.pass).length}/${results.length} within golden tolerance`;
-  window.spikeResults = { runtimeMs, initMs, results };
+  let dataProbe = 'n/a'; try { dataProbe = exports.RealSpike.DataProbe.Run(); } catch (e) { dataProbe = 'THREW ' + e; }
+  window.spikeResults = { runtimeMs, initMs, results, dataProbe };
   window.spikeDone = true;
 }
 

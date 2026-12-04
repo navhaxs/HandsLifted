@@ -1,0 +1,4 @@
+<linker>
+  <assembly fullname="HandsLiftedApp.Data" preserve="all" />
+  <assembly fullname="HandsLiftedApp.Rendering" preserve="all" />
+</linker>

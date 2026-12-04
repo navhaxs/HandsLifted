@@ -10,11 +10,22 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <WasmBuildNative>true</WasmBuildNative>
     <WasmEnableSIMD>false</WasmEnableSIMD>
+    <TrimMode>partial</TrimMode>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
   </PropertyGroup>
+
+  <ItemGroup>
+    <TrimmerRootDescriptor Include="roots.xml" />
+    <TrimmerRootAssembly Include="HandsLiftedApp.Data" />
+    <TrimmerRootAssembly Include="ReactiveUI" />
+    <TrimmerRootAssembly Include="Newtonsoft.Json" />
+    <TrimmerRootAssembly Include="System.Private.Xml" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" VersionOverride="3.119.4" />
     <ProjectReference Include="..\..\HandsLiftedApp.Rendering\HandsLiftedApp.Rendering.csproj" />
+    <ProjectReference Include="..\..\HandsLiftedApp.Data\HandsLiftedApp.Data.csproj" />
   </ItemGroup>
 
 </Project>

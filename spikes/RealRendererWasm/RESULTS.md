@@ -27,3 +27,36 @@ Run: `dotnet publish -c Release` in this folder, `node ../serve.mjs 8123`, open 
 - Not AOT, no Web Worker, no mobile browser, no comparison of spec JSON native-vs-WASM (only visual layout).
 - Bold/italic come from real Arial files; a theme asking for another family would need that font supplied.
 - The previous spike's worktree and branch had disappeared, so this was rebuilt from scratch; the earlier numbers in the brainstorm summary are not reproduced here.
+
+## 0e: `HandsLiftedApp.Data` in the browser (phase 2 task 0, timeboxed)
+
+`DataProbe.cs` (`[JSExport] DataProbe.Run`) runs each step in its own try/catch; `main.js` puts the text in `window.spikeResults.dataProbe`.
+Same trimmed publish as above, plus a `ProjectReference` to Data (`UseSystemResourceKeys=false` so messages are readable).
+
+| Step | Result |
+|---|---|
+| Data project loads, `ArgbColor`, `SongStanza` default colour | ok (`#ffc6e3ff`) |
+| `ReactiveObject` (`BaseSlideTheme` with its `WhenAnyValue`/`ToProperty`/`ObserveOn` pipelines) | **ok, but only after two fixes below** |
+| `PropertyChanged` raised from `RaiseAndSetIfChanged` | ok (`FontSize`, `LineHeight`) |
+| Building a `ThemeSnapshot` from the Data model and rendering a song slide with `SongSlideSpecBuilder` | ok, 1920x1080 |
+| `XmlSerializer` on `BaseSlideTheme` | **fails** |
+| Newtonsoft with `[JsonConverter(typeof(XmlColorJsonConverter))]` | **fails** |
+
+Findings:
+
+1. **Plain ReactiveUI works in WASM once told how.** (a) It throws "ReactiveUI has not been initialized" until `RxAppBuilder.CreateReactiveUIBuilder().WithCoreServices().BuildApp()` runs
+   (the desktop gets this from `ReactiveUI.Avalonia`'s `UseReactiveUI`). (b) The default schedulers make `ObserveOn` start a thread
+   (`ObserveOnObserverLongRunning` -> `Thread.Start` -> `PlatformNotSupportedException`: the browser build has no threads). Setting
+   `RxSchedulers.MainThreadScheduler` and `TaskpoolScheduler` to `ImmediateScheduler.Instance` fixes it. So the web host needs a small init
+   step, and anything in Data that expects to hop threads will run inline there. The "drop ReactiveUI from Data" question is therefore **not forced**.
+2. **Reflection-created types lose their constructors in the published WASM build.** `XmlSerializer` ("XmlColor ... does not have a parameterless
+   constructor") and Newtonsoft ("No parameterless constructor defined for XmlColorJsonConverter") both fail, and a direct
+   `Activator.CreateInstance(typeof(XmlColor))` throws `MissingMethodException`, although the constructor is in the source and works on the desktop.
+   Not fixed by `TrimMode=partial`, `TrimmerRootAssembly`, `TrimmerRootDescriptor` with `preserve="all"` for Data and Rendering, or
+   `[DynamicDependency(All, ...)]`. `PublishTrimmed=false` does not boot at all (the runtime throws during `mono_wasm_load_runtime`), so trimming cannot simply be turned off.
+   Types created with `new` in code (e.g. `BaseSlideTheme`, `SongStanza`) are fine. Cause not found.
+3. **Implication:** XML playlist loading (`XmlSerializer` over the Data graph) and Newtonsoft-based app-state JSON cannot be assumed to work in the
+   browser. Phase 2 reads/writes JSON from PocketBase, so the likely route is source-generated `System.Text.Json` (or hand-written mappers) for the
+   portal contract, not these serializers. **That is a decision for the user, not made here.**
+4. Size: with `TrimMode=partial` and Data/ReactiveUI/Newtonsoft/System.Private.Xml rooted, `_framework` grew from 58 MB to 109 MB on disk (includes
+   `.br`/`.gz` copies); not tuned.

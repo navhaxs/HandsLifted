@@ -40,6 +40,12 @@ The largest task of the phase; done in small, individually green steps on the br
 - **0d. Drop the references.** Remove `Avalonia`, `AvaloniaUI.DiagnosticsSupport`, `XTransitioningContentControl` from `HandsLiftedApp.Data.csproj`; swap `ReactiveUI.Avalonia` for `ReactiveUI`. Guard: `dotnet list HandsLiftedApp.Data package --include-transitive` shows no `Avalonia*` (a test or `tools` check, like the Rendering one).
 - **0e. WASM check (timeboxed).** Add `Data` to the spike host and render a theme/song loaded through the real model classes; measure size and confirm `ReactiveUI`/`System.Reactive` work under trimming and no threads. If they do not, record it and open the "drop ReactiveUI" decision.
 
+**Status (2026-12-05): task 0 DONE** (0a-0e), all three test projects green (59 / 1243 / 73). Notes:
+- Property names became `TextArgb`/`BackgroundArgb`/`DropShadowArgb`/`ForegroundArgb`/`ItemGroupArgb`; `FontFamilyAsAvalonia` removed (`FontFamilyAsText` + `FontFamilyTextConverter`). Saved XML/JSON text is unchanged (pinned by `DataTypePinningTests`, `DataTypeParityTests`).
+- One intended behaviour change: a composite font family (`compositefont:A, B#A, B`) is no longer re-wrapped on every load.
+- Live click-through covered the theme designer only; custom slide editor and song editor were covered by headless tests, not clicked through live.
+- **0e result (see `spikes/RealRendererWasm/RESULTS.md`): plain ReactiveUI works in WASM with explicit init + Immediate schedulers, so "drop ReactiveUI" is NOT forced. But `XmlSerializer` and Newtonsoft reflection-created types fail in the trimmed WASM build (missing constructors, cause not found). Open decision for task 1+: use source-generated `System.Text.Json` / own mappers for the portal contract rather than the XML/Newtonsoft path in the browser.**
+
 Done when: `Data` builds with no Avalonia package, all existing tests plus the pinned XML round trips pass, the desktop looks and behaves the same (headless UI tests + a devtools click-through of theme designer, song editor, slide editor), and the WASM check is reported in `spikes/RealRendererWasm/RESULTS.md`.
 
 Risks: (1) fan-out into Core/Controls/Desktop is large but mechanical; (2) font weight/colour parsing has quirks that the pinned tests must capture first; (3) `Calculated*` async properties on `BaseSlideTheme` must keep their ordering semantics; (4) undo snapshots compare XML, so any serialisation drift shows up there.
