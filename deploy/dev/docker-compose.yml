@@ -1,0 +1,20 @@
+# Dev stack for the VisionScreens web portal (see docs/superpowers/specs/2026-12-04-web-portal-b2-design.md, section 7).
+# Run on a VM/LXC with Docker:  docker compose up -d --build
+services:
+  pocketbase:
+    build:
+      context: .
+      args:
+        PB_VERSION: ${PB_VERSION:-0.28.4}
+    restart: unless-stopped
+    ports:
+      - "${PB_PORT:-8090}:8090"
+    volumes:
+      - ./data/pb_data:/pb/pb_data            # database + uploaded files: back this folder up
+      - ./pb_migrations:/pb/pb_migrations      # collection definitions, committed to git
+      - ./pb_public:/pb/pb_public              # optional: the built web UI (static files) served by PocketBase
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

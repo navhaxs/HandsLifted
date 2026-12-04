@@ -69,7 +69,7 @@ Rules carried over from the spike:
 
 1. **Headless data library.** `HandsLiftedApp.Data` references Avalonia, ReactiveUI and `BaseSlideTheme` is a `ReactiveObject`. The web core needs plan/playlist XML read/write and theme data without them. Extract plain records plus serialisation into a UI-free project that Core and Data then use; `ThemeSnapshot` already exists for rendering.
 2. **`IMediaStore`** with content-hash `MediaRef`, local-disk implementation first (desktop behaviour unchanged), cloud implementation later.
-3. **Font strategy** (section 9, licensing): `IFontProvider` implementations backed by bundled font files in the browser.
+3. **Font strategy** (section 6, Fonts): `IFontProvider` implementations backed by font files loaded from bytes, in the browser and on the desktop, fed by the server's font library.
 4. **WASM golden tests**: baselines rendered in WASM, run in CI with tolerance, alongside the existing desktop goldens.
 
 Each step must keep the existing test projects green (`tools\test.ps1`), and the Rendering library must stay free of Avalonia (CLAUDE.md rule).
@@ -83,7 +83,20 @@ The portal needs slots that different people fill independently, which a playlis
 - The desktop **builds the playlist** from a plan: each slot becomes the existing playlist item types, using the existing `playlist.xml` format. The playlist format is not changed for the portal.
 - Slots have a status (empty, draft, ready) so the AV volunteer can see what is missing before Sunday.
 
-Open: how plan slots map onto existing song library entries and themes (section 9).
+**Songs are shared library entries (decided 2026-12-04).** A song slot references a library song by ID; plans never hold copies of lyrics. Every edit, from the web or the desktop, changes the one library record, and every plan that uses it sees the change. Consequences:
+
+- Concurrency is per song, not per plan: two people editing the same song can collide, so the push/pull version check applies to song records. Section 7's "keep mine / take theirs" prompt is the resolution path.
+- A past service is not frozen: editing a song changes how it would show if re-opened. Accepted; if history matters later, add an automatic version history per song (restore, not copies).
+- The offline pull must include every library song a plan references (and, if the desktop offers search or add-song while offline, the whole library).
+- A song created on the desktop is a new library record (client-generated UUID) added on push.
+- Themes follow the same rule: shared library entries referenced by ID. A theme record stores the plain values of `ThemeSnapshot` (fonts, sizes, colours, alignment, shadow, autofit, background settings); derived values such as the calculated font weights are never stored. Backgrounds are media references (motion backgrounds and videos in Google Drive, small images in PocketBase storage). Editing a shared theme changes every song using it, so the theme editor shows the usage count before saving.
+- **Theme choice lives on the plan's song slot (decided 2026-12-04).** A song may carry a default theme, used when the slot sets none; otherwise the app default applies. The same song can therefore look different in different services without being copied. The default song and scripture themes become server settings the desktop pulls and can push.
+
+**Fonts (decided 2026-12-04).** The server holds a font library with two sources: Google Fonts (downloaded and stored on our server, never hotlinked, so the desktop can work offline) and custom fonts uploaded by an admin. A font record has family, weight, italic, source, a license note and the file reference. Themes refer to a family; the renderer asks `IFontProvider` for family/weight/italic.
+- **Web:** the web core's `IFontProvider` loads the font files from bytes (as in the spike).
+- **Desktop:** the pull downloads the font files into the local cache and a desktop `IFontProvider` serves them with `SKTypeface.FromData`, falling back to system fonts. The pull report lists any theme font that is missing or could not be loaded, so it shows up on Saturday.
+- **Licensing:** Google Fonts are open licensed; uploading custom fonts is an admin-only action and the uploader is responsible for the license (the license note is a required field).
+- **Unverified:** variable-font weight handling in SkiaSharp (static font files per weight are the safe choice), and whether Avalonia-drawn views (slide-list thumbnails, the stage display's next-slide view, which use `CustomSlideRender`) can use fonts that are not installed in the system; they may need the same loading or a switch to the Skia path.
 
 ## 7. Backend and storage (not decided; this section sets the criteria)
 
@@ -97,7 +110,12 @@ Candidates:
 | Cloudflare (Workers + R2 + D1) | Cheap, content-addressed media fits R2, serverless functions also solve Elvanto key custody | More assembly of auth and permissions |
 | Google Drive API only | No server; matches today's workflow | Weak per-slot permissions, awkward sync and conflict handling, quota and auth consent screens |
 
-Recommendation: decide after the first vertical slice (section 8, phase 3), but prefer Supabase or Cloudflare over Drive-only, because per-slot ownership and status are core to the portal. The web core must not depend on the backend: it only reads and writes bytes handed to it.
+**Decision (2026-12-04): self-hosted PocketBase** (one container: database, login with roles, file storage, realtime, TypeScript client), chosen over Drive-only because per-slot ownership and status are core to the portal, and over hosted Supabase/Cloudflare because a Dokploy VPS is already available.
+
+- **Dev:** a VM/LXC with Docker on the dev Proxmox homelab, LAN-only (`deploy/dev/`). **Production:** the same container on the Dokploy VPS, with Dokploy's scheduled backups to off-server storage (restore tested once).
+- **Media:** large files (motion backgrounds, videos) stay in **Google Drive** and are never stored in PocketBase; the backend holds only a reference (Drive file ID plus Drive's `md5Checksum`, used as the `MediaRef` hash so the desktop downloads only files it lacks). Small files (images, logos, thumbnails) may be uploaded to PocketBase's disk storage. S3-compatible storage stays an option if that grows.
+- **Sync model: push/pull, no live sync (for now).** The web editor is for midweek preparation; songs, plans and themes live in PocketBase. On Sunday the desktop **pulls a full snapshot** (plan, songs, themes, media list; later pulls fetch only what changed since a stored marker) and downloads all referenced media, so it runs **100% offline**. The desktop can **push** edits back, each record carrying the version it was pulled at; if the server copy changed meanwhile, that record is rejected and the AV volunteer chooses keep mine / take theirs. Deletes are soft deletes. The pull reports any referenced media that is missing or not yet downloaded so problems show on Saturday, not during the service. No Yjs or realtime co-editing in the MVP; the browser may show a soft "someone is editing" marker.
+- The web core must not depend on the backend: it only reads and writes bytes handed to it, so PocketBase stays swappable. Collections are defined once phase 3 fixes the fields.
 
 ## 8. Phases
 
@@ -112,11 +130,13 @@ Recommendation: decide after the first vertical slice (section 8, phase 3), but 
 ## 9. Open questions
 
 - Backend host and language (section 7).
-- Font licensing and which fonts the web app may offer (bundled set versus a Google Fonts picker).
+- Fonts: decided (Google Fonts plus admin-uploaded custom fonts, stored on the server). Still open: how Google Fonts files are fetched into the server (the Google Fonts repository or API), variable versus static fonts, and Avalonia-drawn thumbnails using non-installed fonts.
 - Web UI framework (React, Svelte, Lit or none); not constrained by the WASM core.
 - AOT versus interpreter: size, startup and draw trade-off, to be measured in phase 3.
 - Whether themes edited in the browser are the same files as desktop themes or a shared synced library.
-- Conflict handling when desktop and web edit the same song.
+- Decided: the desktop keeps using the existing Drive mount for large media for now (Drive API with a Google sign-in is a later option). Still open: how web contributors get Drive access (a service account with the media folder shared to it is the likely answer) and whether Drive thumbnails can drive web previews.
+- Decided: a desktop push may create new songs and plans, not only edit existing ones (so records need client-generated UUIDs and the server must accept creates).
+- Decided: songs are shared library entries, no per-plan copies (section 6). Still open: whether to keep a per-song version history for restore, and whether the desktop pulls the whole library or only referenced songs.
 - Whether NDI causes problems today (not currently reported).
 
 ## 10. Risks
