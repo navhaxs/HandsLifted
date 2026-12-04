@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- SPIKE: compiles the real HandsLiftedApp.Rendering library to WASM and renders the golden-image scenarios in the browser. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmBuildNative>true</WasmBuildNative>
+    <WasmEnableSIMD>false</WasmEnableSIMD>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" VersionOverride="3.119.4" />
+    <ProjectReference Include="..\..\HandsLiftedApp.Rendering\HandsLiftedApp.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>
