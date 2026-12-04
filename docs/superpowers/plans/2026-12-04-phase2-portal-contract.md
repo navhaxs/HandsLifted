@@ -79,6 +79,15 @@ Pure MSTest project (no Avalonia, no dispatcher), mirroring `HandsLiftedApp.Rend
 
 With `Data` UI-free, one mapper layer serves desktop and WASM: `SongMapper` / `ThemeMapper` in `HandsLiftedApp.Portal` convert `SongItem` / `BaseSlideTheme` to and from `SongRecord` / `ThemeRecord` (versioned: `SchemaVersion`, stable field names, no `Calculated*` or other derived values). Wire JSON uses the source-generated `System.Text.Json` context from task 1; XML stays only as the desktop file format. Tests: live object -> DTO -> JSON -> DTO -> live object equality for every persisted property; a test that fails when a new persisted `BaseSlideTheme` property is not covered by the DTO (same idea as `ThemeSnapshotTests`).
 
+**Status (2026-12-05): task 3 DONE** (26 Portal tests in total, also verified in the trimmed WASM build). `SongRecord` (+ `StanzaRecord`) and `ThemeRecord` in `HandsLiftedApp.Portal`; `SongMapper` / `ThemeMapper` (`ToRecord(model, version, updatedAt)` / `ToSong` / `ToTheme`); `HeadlessReactiveUI.Init()` (the init + Immediate schedulers the Data models need outside the desktop). Decisions made while building it:
+- Record ids are the model ids (`SongItem.UUID`, `BaseSlideTheme.Id`); `ThemeId` = `SongItem.Design` / `SongStanza.Design` (empty Guid = use the default).
+- Colours are always `#aarrggbb` (never colour names); font weight is the numeric weight (names such as Normal/Regular and SemiBold/DemiBold share numbers).
+- Media paths become `MediaRef` through a `MediaPathMap` (default: kind `Local`, path kept as the name, lossless). Task 5's media store supplies the real Drive/server mapping.
+- A stanza's default colour (derived from its name when unset) is written explicitly, as the XML already did.
+- `SongItem.Arrangement` (the current arrangement list) is persisted in XML, so it is in the contract.
+- Coverage guard: `ThemeMapper.MappedMembers` / `SongMapper.MappedMembers` must equal the model's persisted members (`[DataMember]` for themes; public settable non-`[XmlIgnore]` properties for songs), and every theme member has a mutation test proving the mapper reads it. Adding a persisted property to the model fails these tests until it is added to the record and mapper.
+- Not covered: non-song playlist items (scripture, media groups, ...), which stay desktop-only for now.
+
 Risk: song XML has legacy quirks (no persisted UUID before a past fix, relative motion-background path). Desktop-side reads go through the already-registered `SongLibraryIndex` entry, so those are normalised first.
 
 ### 4. Plan model decision (small, mostly design)

@@ -125,6 +125,21 @@ public static partial class DataProbe
             return $"{json.Length} chars, slots={back.Slots.Count}, status={back.Slots[0].Status}, date={back.Date}";
         }));
 
+        lines.Add(Step("Portal mappers: song + theme to JSON and back to the Data models", () =>
+        {
+            var song = new SongItem { Title = "Amazing Grace", MotionBackgroundVideoPath = "Media/Motion/g.mp4" };
+            var verse = new SongStanza(Guid.NewGuid(), "Verse 1", "Amazing grace");
+            song.Stanzas.Add(verse);
+            song.Arrangements["Standard"] = new List<Guid> { verse.Id };
+            var songJson = HandsLiftedApp.Portal.PortalJson.Serialize(HandsLiftedApp.Portal.SongMapper.ToRecord(song, 1, DateTimeOffset.UtcNow));
+            var song2 = HandsLiftedApp.Portal.SongMapper.ToSong(HandsLiftedApp.Portal.PortalJson.Deserialize<HandsLiftedApp.Portal.SongRecord>(songJson)!);
+
+            var theme = new BaseSlideTheme { Name = "Blue", FontSize = 77, TextArgb = ArgbColor.Parse("#336699") };
+            var themeJson = HandsLiftedApp.Portal.PortalJson.Serialize(HandsLiftedApp.Portal.ThemeMapper.ToRecord(theme, 1, DateTimeOffset.UtcNow));
+            var theme2 = HandsLiftedApp.Portal.ThemeMapper.ToTheme(HandsLiftedApp.Portal.PortalJson.Deserialize<HandsLiftedApp.Portal.ThemeRecord>(themeJson)!);
+            return $"song '{song2.Title}' stanzas={song2.Stanzas.Count} arr={song2.Arrangements["Standard"].Count} bg={song2.MotionBackgroundVideoPath}; theme '{theme2.Name}' size={theme2.FontSize} text={theme2.TextArgb}";
+        }));
+
         return string.Join("\n", lines);
     }
 }

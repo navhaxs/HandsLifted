@@ -53,3 +53,5 @@ Consequence for phase 2: the XML playlist model and Newtonsoft app-state JSON ca
 (smaller, trim-safe, no reflection roots) stays a design choice, not a constraint.
 
 **Portal contract (added with phase 2 task 1):** `HandsLiftedApp.Portal`'s source-generated `System.Text.Json` context round-trips a `PlanRecord` in the same trimmed build (probe step "Portal contract JSON", ok).
+
+**Song/theme mappers (phase 2 task 3):** `SongMapper`/`ThemeMapper` round-trip a `SongItem` and `BaseSlideTheme` through JSON in the same trimmed build (probe step "Portal mappers", ok).
