@@ -114,6 +114,17 @@ public static partial class DataProbe
             return $"{bmp.Width}x{bmp.Height}, corner pixel={px}";
         }));
 
+        lines.Add(Step("Portal contract JSON (source-generated System.Text.Json, trimmed, no reflection)", () =>
+        {
+            var plan = new HandsLiftedApp.Portal.PlanRecord(
+                new HandsLiftedApp.Portal.RecordMeta(Guid.NewGuid(), 2, DateTimeOffset.UtcNow),
+                new DateOnly(2026, 12, 6), "Sunday",
+                new[] { new HandsLiftedApp.Portal.SlotRecord(Guid.NewGuid(), HandsLiftedApp.Portal.SlotType.Song, 1, "Opening", Status: HandsLiftedApp.Portal.SlotStatus.Ready) });
+            var json = HandsLiftedApp.Portal.PortalJson.Serialize(plan);
+            var back = HandsLiftedApp.Portal.PortalJson.Deserialize<HandsLiftedApp.Portal.PlanRecord>(json)!;
+            return $"{json.Length} chars, slots={back.Slots.Count}, status={back.Slots[0].Status}, date={back.Date}";
+        }));
+
         return string.Join("\n", lines);
     }
 }

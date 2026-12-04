@@ -69,6 +69,8 @@ New project, `net10.0`, references `HandsLiftedApp.Data` (now UI-free) and nothi
 
 Done when: round-trip tests pass for each type, a committed sample JSON file per type is parsed, unknown fields are tolerated, and the package check shows no Avalonia.
 
+**Status (2026-12-05): tasks 1 and 2 DONE** (13 tests, `tools	est.ps1 -Project PortalTests`, no Avalonia in either package list). Shipped: `RecordMeta`, `MediaRef`, `FontRecord` (+ `Validate()` requiring a licence note), `SlotRecord`, `PlanRecord`, `RecordEnvelope` (collection + meta + raw JSON data, so one message can carry any collection), `PullRequest/Response`, `PushRequest/Result` (`PushItemResult`: accepted with `NewVersion`, or rejected with `ServerCopy`), `SchemaVersion` on each top-level record/message, `PortalJsonContext` + `PortalJson.Serialize/Deserialize` (camelCase, enums by name, nulls omitted, unknown fields ignored). A test fails if a contract type is missing from the JSON context. Verified in the trimmed WASM build (probe in `spikes/RealRendererWasm`). **`SongRecord` / `ThemeRecord` are deliberately not here yet: they are defined with their mappers in task 3.**
+
 ### 2. `HandsLiftedApp.Portal.Tests`
 
 Pure MSTest project (no Avalonia, no dispatcher), mirroring `HandsLiftedApp.Rendering.Tests`. `tools\test.ps1 -Project PortalTests`. Add it to the script.

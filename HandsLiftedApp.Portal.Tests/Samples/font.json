@@ -1,0 +1,11 @@
+{
+  "meta": { "id": "5b0f2f0e-6a45-4d4c-9d3b-0a1c1d6e7a10", "version": 3, "updatedAt": "2026-12-01T09:30:00+00:00", "deleted": false },
+  "family": "Playfair Display",
+  "weight": 700,
+  "italic": false,
+  "source": "Google",
+  "licenseNote": "SIL Open Font License 1.1",
+  "file": { "kind": "Server", "name": "PlayfairDisplay-Bold.ttf", "md5": "0cc175b9c0f1b6a831c399e269772661", "serverFileId": "fnt_9f3a" },
+  "schemaVersion": 1,
+  "fieldAddedByANewerServer": { "ignored": true }
+}

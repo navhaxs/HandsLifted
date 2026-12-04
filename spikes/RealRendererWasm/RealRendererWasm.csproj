@@ -23,6 +23,7 @@
     <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" VersionOverride="3.119.4" />
     <ProjectReference Include="..\..\HandsLiftedApp.Rendering\HandsLiftedApp.Rendering.csproj" />
     <ProjectReference Include="..\..\HandsLiftedApp.Data\HandsLiftedApp.Data.csproj" />
+    <ProjectReference Include="..\..\HandsLiftedApp.Portal\HandsLiftedApp.Portal.csproj" />
   </ItemGroup>
 
 </Project>

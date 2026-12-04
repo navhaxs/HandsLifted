@@ -1,0 +1,10 @@
+{
+  "results": [
+    { "id": "5b0f2f0e-6a45-4d4c-9d3b-0a1c1d6e7a10", "outcome": "Accepted", "newVersion": 4 },
+    { "id": "7d1e9c34-0b7f-4c1a-8f52-3a4b5c6d7e20", "outcome": "Rejected", "message": "Server copy is newer",
+      "serverCopy": { "collection": "plans",
+        "meta": { "id": "7d1e9c34-0b7f-4c1a-8f52-3a4b5c6d7e20", "version": 5, "updatedAt": "2026-12-04T18:00:00+00:00" },
+        "data": { "name": "Sunday 6 December" } } }
+  ],
+  "schemaVersion": 1
+}

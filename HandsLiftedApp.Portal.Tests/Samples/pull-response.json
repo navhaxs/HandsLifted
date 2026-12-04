@@ -1,0 +1,9 @@
+{
+  "serverTime": "2026-12-05T10:00:00+00:00",
+  "records": [
+    { "collection": "fonts",
+      "meta": { "id": "5b0f2f0e-6a45-4d4c-9d3b-0a1c1d6e7a10", "version": 3, "updatedAt": "2026-12-01T09:30:00+00:00" },
+      "data": { "family": "Playfair Display", "weight": 700 } }
+  ],
+  "schemaVersion": 1
+}

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      The portal contract: record types and wire messages shared by the desktop sync client and the web core (WASM),
+      serialised with a source-generated System.Text.Json context (no reflection, trim-safe).
+      References HandsLiftedApp.Data (UI-free) and nothing else: no Avalonia. See
+      docs/superpowers/plans/2026-12-04-phase2-portal-contract.md.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>HandsLiftedApp.Portal</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\HandsLiftedApp.Data\HandsLiftedApp.Data.csproj" />
+    </ItemGroup>
+
+</Project>

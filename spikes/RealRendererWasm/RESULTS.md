@@ -51,3 +51,5 @@ Size of this publish (clean build): `_framework` 29 MB on disk including `.br`/`
 
 Consequence for phase 2: the XML playlist model and Newtonsoft app-state JSON can run in the browser, so the portal contract does not have to avoid them. Whether to still prefer source-generated `System.Text.Json` for the contract
 (smaller, trim-safe, no reflection roots) stays a design choice, not a constraint.
+
+**Portal contract (added with phase 2 task 1):** `HandsLiftedApp.Portal`'s source-generated `System.Text.Json` context round-trips a `PlanRecord` in the same trimmed build (probe step "Portal contract JSON", ok).
