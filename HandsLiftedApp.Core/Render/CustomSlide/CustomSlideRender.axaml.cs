@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Reactive.Linq;
 using Avalonia;
+using HandsLiftedApp.Controls.Extensions;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -210,7 +211,7 @@ namespace HandsLiftedApp.Core.Render.CustomSlide
                 textBlockContainer.Bind(TextBlock.BackgroundProperty, new Binding
                 {
                     Source = textElement,
-                    Path = nameof(textElement.BackgroundAvaloniaColour),
+                    Path = nameof(textElement.BackgroundArgb),
                     Mode = BindingMode.OneWay,
                     Converter = new XmlColorToBrushConverter()
                 });
@@ -221,7 +222,7 @@ namespace HandsLiftedApp.Core.Render.CustomSlide
                     Background = Brushes.Transparent,
                     Foreground = Brushes.Yellow,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
-                    VerticalAlignment = textElement.VerticalAlignment,
+                    VerticalAlignment = textElement.VerticalAlignment.ToAvalonia(),
                     TextWrapping = TextWrapping.Wrap,
                     DataContext = slideElement
                 };
@@ -258,7 +259,7 @@ namespace HandsLiftedApp.Core.Render.CustomSlide
                 textBlock.Bind(TextBlock.ForegroundProperty, new Binding
                 {
                     Source = textElement,
-                    Path = nameof(textElement.ForegroundAvaloniaColour),
+                    Path = nameof(textElement.ForegroundArgb),
                     Mode = BindingMode.OneWay,
                     Converter = new XmlColorToBrushConverter()
                 });

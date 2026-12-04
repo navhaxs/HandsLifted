@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System;
 using System.Threading.Tasks;
 using HandsLiftedApp.Tests.TestSupport;
@@ -110,15 +111,15 @@ public class CustomSlideEditRecorderTests
         var (slide, stack, _) = Open();
         var t = (TextElement)slide.SlideElements[0];
         var originalFont = t.FontFamilyAsText;
-        var originalColour = t.ForegroundAvaloniaColour;
+        var originalColour = t.ForegroundArgb;
 
         t.FontFamilyAsText = "Verdana"; // the default is Arial
         Assert.AreEqual("Undo Format Text", stack.UndoMenuText);
-        t.ForegroundAvaloniaColour = Colors.Red;
+        t.ForegroundArgb = ArgbColor.Parse("Red");
         Assert.AreEqual("Undo Change Colour", stack.UndoMenuText);
 
         stack.Undo();
-        Assert.AreEqual(originalColour, t.ForegroundAvaloniaColour);
+        Assert.AreEqual(originalColour, t.ForegroundArgb);
         stack.Undo();
         Assert.AreEqual(originalFont, t.FontFamilyAsText);
         return Task.CompletedTask;
@@ -158,14 +159,14 @@ public class CustomSlideEditRecorderTests
     public Task BackgroundColourAndGraphic_AreUndoable()=> DispatcherTestThread.Run(() =>
     {
         var (slide, stack, _) = Open();
-        var original = slide.BackgroundAvaloniaColour;
+        var original = slide.BackgroundArgb;
 
-        slide.BackgroundAvaloniaColour = Colors.Black;
+        slide.BackgroundArgb = ArgbColor.Parse("Black");
         slide.BackgroundGraphicFilePath = "bg.png";
         stack.Undo();
         Assert.IsNull(slide.BackgroundGraphicFilePath);
         stack.Undo();
-        Assert.AreEqual(original, slide.BackgroundAvaloniaColour);
+        Assert.AreEqual(original, slide.BackgroundArgb);
         return Task.CompletedTask;
     });
 

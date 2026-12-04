@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using HandsLiftedApp.Controls.Extensions;
 using HandsLiftedApp.Data.Data.Models.Types;
 
 namespace HandsLiftedApp.Controls.Converters
@@ -12,6 +13,8 @@ namespace HandsLiftedApp.Controls.Converters
     /// </summary>
     public class XmlColorToBrushConverter : IValueConverter
     {
+        public static readonly XmlColorToBrushConverter Instance = new();
+
         /// <summary>
         /// Converts a <see cref="Color"/> to an <see cref="IBrush"/> if the arguments are of the
         /// correct type.
@@ -60,8 +63,12 @@ namespace HandsLiftedApp.Controls.Converters
         {
             if (targetType == typeof(IBrush) && value is XmlColor xc)
             {
-                var x = (Color)xc;
-                return new ImmutableSolidColorBrush(x);
+                return new ImmutableSolidColorBrush(xc.ToAvalonia());
+            }
+
+            if (targetType == typeof(IBrush) && value is ArgbColor ac)
+            {
+                return new ImmutableSolidColorBrush(ac.ToAvalonia());
             }
 
             if (targetType == typeof(IBrush) && value is Color c)
@@ -88,7 +95,12 @@ namespace HandsLiftedApp.Controls.Converters
             {
                 if (targetType == typeof(XmlColor))
                 {
-                    return new XmlColor(brush.Color);
+                    return new XmlColor(brush.Color.ToArgb());
+                }
+
+                if (targetType == typeof(ArgbColor))
+                {
+                    return brush.Color.ToArgb();
                 }
 
                 if (targetType == typeof(Color))

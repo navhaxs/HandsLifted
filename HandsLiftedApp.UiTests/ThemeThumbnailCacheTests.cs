@@ -39,7 +39,7 @@ public class ThemeThumbnailCacheTests
             var theme = MakeTheme();
             var first = ThemeThumbnailCache.GetOrRender(theme);
 
-            theme.BackgroundAvaloniaColour = Colors.Red;
+            theme.BackgroundArgb = ArgbColor.Parse("Red");
             var second = ThemeThumbnailCache.GetOrRender(theme);
 
             Assert.IsNotNull(second);
@@ -58,7 +58,7 @@ public class ThemeThumbnailCacheTests
             var seen = new List<BaseSlideTheme>();
             using var sub = ThemeThumbnailCache.Invalidated.Subscribe(seen.Add);
 
-            theme.BackgroundAvaloniaColour = Colors.Blue;
+            theme.BackgroundArgb = ArgbColor.Parse("Blue");
             UiTestHelpers.Settle();
 
             CollectionAssert.Contains(seen, theme);
@@ -99,7 +99,7 @@ public class ThemeThumbnailCacheTests
 
             for (var i = 0; i < 4; i++)
             {
-                theme.BackgroundAvaloniaColour = Color.FromRgb((byte)(10 + i), 0, 0);
+                theme.BackgroundArgb = ArgbColor.FromArgb(255, (byte)(10 + i), 0, 0);
                 UiTestHelpers.Settle();
                 var renders = ThemeThumbnailCache.RenderCount;
                 Assert.IsNotNull(ThemeThumbnailCache.GetOrRender(theme));
@@ -126,7 +126,7 @@ public class ThemeThumbnailCacheTests
             var invalidations = 0;
             using var sub = ThemeThumbnailCache.Invalidated.Subscribe(_ => invalidations++);
 
-            theme.FontWeight = (XmlFontWeight)FontWeight.Bold; // the derived CalculatedTextFontBold flips after it
+            theme.FontWeight = (XmlFontWeight)SlideFontWeight.Bold; // the derived CalculatedTextFontBold flips after it
             UiTestHelpers.Settle();
 
             Assert.IsTrue(calculated.Count > 0, "the edit raised no Calculated* notification, so this test proves nothing");

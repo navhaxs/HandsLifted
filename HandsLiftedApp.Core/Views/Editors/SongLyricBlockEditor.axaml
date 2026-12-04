@@ -189,11 +189,11 @@
                                                      <Grid
                                                          Height="130"
                                                          Width="130"
-                                                         Background="{Binding BackgroundAvaloniaColour, Converter={StaticResource XmlColorToBrush}}">
+                                                         Background="{Binding BackgroundArgb, Converter={StaticResource XmlColorToBrush}}">
                                                          <TextBlock Text="A"
                                                                     FontSize="80"
                                                                     Margin="20"
-                                                                    FontFamily="{Binding FontFamilyAsAvalonia, FallbackValue='Arial'}"
+                                                                    FontFamily="{Binding FontFamilyAsText, FallbackValue='Arial'}"
                                                                     FontWeight="SemiBold" />
                                                      </Grid>
                                                  </Viewbox>

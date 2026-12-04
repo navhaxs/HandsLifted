@@ -1,9 +1,10 @@
 // HandsLiftedApp.Core/Render/Skia/ThemeSnapshotExtensions.cs
 // The Avalonia/app-facing half of ThemeSnapshot: stays in Core when the snapshot model moves to the rendering library.
 using Avalonia.Media;
+using HandsLiftedApp.Controls.Extensions;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.SlideTheme;
 using SkiaSharp;
-using AvaloniaVerticalAlignment = Avalonia.Layout.VerticalAlignment;
 using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Render.Skia;
@@ -19,7 +20,7 @@ public static class ThemeSnapshotExtensions
         DropShadowSpec? shadow = null;
         if (theme.DropShadowEnabled)
         {
-            Color shadowColour = theme.DropShadowColour;
+            ArgbColor shadowColour = theme.DropShadowColour;
             shadow = new DropShadowSpec(
                 (float)theme.DropShadowOffsetX,
                 (float)theme.DropShadowOffsetY,
@@ -34,7 +35,7 @@ public static class ThemeSnapshotExtensions
             FontSize: theme.FontSize,
             LineHeight: theme.LineHeight,
             LineHeightEm: (float)theme.LineHeightEm,
-            TextColor: ToSkColor(theme.TextAvaloniaColour),
+            TextColor: ToSkColor(theme.TextArgb),
             TextAlign: ToTextAlign(theme.TextAlignment),
             AutofitEnabled: theme.AutofitEnabled,
             AutofitMinFontSizeRatio: (float)theme.AutofitMinFontSizeRatio,
@@ -44,27 +45,29 @@ public static class ThemeSnapshotExtensions
             TitleTextAlign: ToTextAlign(theme.TitleTextAlignment),
             CopyrightTextAlign: ToTextAlign(theme.CopyrightTextAlignment),
             Shadow: shadow,
-            BackgroundColor: ToSkColor(theme.BackgroundAvaloniaColour),
+            BackgroundColor: ToSkColor(theme.BackgroundArgb),
             BackgroundOpacity: theme.BackgroundOpacity,
             BackgroundGraphicPath: theme.BackgroundGraphicFilePath);
     }
 
+    public static SKColor ToSkColor(ArgbColor c) => new(c.R, c.G, c.B, c.A);
+
     public static SKColor ToSkColor(Color c) => new(c.R, c.G, c.B, c.A);
 
     // Anything other than Left/Right/Justify (Center, and Avalonia's Start/End) was laid out centred by the builders.
-    public static TextAlign ToTextAlign(TextAlignment a) => a switch
+    public static TextAlign ToTextAlign(SlideTextAlignment a) => a switch
     {
-        TextAlignment.Left => TextAlign.Left,
-        TextAlignment.Right => TextAlign.Right,
-        TextAlignment.Justify => TextAlign.Justify,
+        SlideTextAlignment.Left => TextAlign.Left,
+        SlideTextAlignment.Right => TextAlign.Right,
+        SlideTextAlignment.Justify => TextAlign.Justify,
         _ => TextAlign.Center,
     };
 
-    public static VerticalAlign ToVerticalAlign(AvaloniaVerticalAlignment a) => a switch
+    public static VerticalAlign ToVerticalAlign(SlideVerticalAlignment a) => a switch
     {
-        AvaloniaVerticalAlignment.Top => VerticalAlign.Top,
-        AvaloniaVerticalAlignment.Bottom => VerticalAlign.Bottom,
-        AvaloniaVerticalAlignment.Stretch => VerticalAlign.Stretch,
+        SlideVerticalAlignment.Top => VerticalAlign.Top,
+        SlideVerticalAlignment.Bottom => VerticalAlign.Bottom,
+        SlideVerticalAlignment.Stretch => VerticalAlign.Stretch,
         _ => VerticalAlign.Center,
     };
 }

@@ -6,6 +6,7 @@
     x:CompileBindings="False"
     x:DataType="viewModels:MainViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:dtc="clr-namespace:HandsLiftedApp.Controls.Converters;assembly=HandsLiftedApp.Controls"
     xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:controls="clr-namespace:HandsLiftedApp.Controls;assembly=HandsLiftedApp.Controls"
     xmlns:converters="using:Avalonia.Markup.Xaml.Converters"
@@ -501,7 +502,7 @@
 
                     <DockPanel>
                         <ColorPicker
-                            Color="{Binding TextAvaloniaColour, FallbackValue='White'}"
+                            Color="{Binding TextArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}, FallbackValue='White'}"
                             DockPanel.Dock="Right"
                             Name="TextColour" />
                         <TextBlock Text="Colour" />
@@ -515,7 +516,7 @@
                     <TextBlock Text="Background" />
 
                     <ColorPicker
-                        Color="{Binding BackgroundAvaloniaColour, FallbackValue='Black'}"
+                        Color="{Binding BackgroundArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}, FallbackValue='Black'}"
                         HorizontalAlignment="Right"
                         Name="BackgroundColour" />
 
@@ -598,7 +599,7 @@
                         </Grid>
 
                         <DockPanel Margin="0,4,0,0">
-                            <ColorPicker Color="{Binding DropShadowAvaloniaColour, FallbackValue='Black'}" DockPanel.Dock="Right" />
+                            <ColorPicker Color="{Binding DropShadowArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}, FallbackValue='Black'}" DockPanel.Dock="Right" />
                             <TextBlock Text="Colour" VerticalAlignment="Center" />
                         </DockPanel>
                     </StackPanel>

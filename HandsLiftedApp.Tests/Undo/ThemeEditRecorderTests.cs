@@ -70,9 +70,9 @@ public class ThemeEditRecorderTests
 
         themes[0].Name = "Renamed";
         Assert.AreEqual("Undo Rename Theme", stack.UndoMenuText);
-        themes[0].TextAvaloniaColour = Colors.Red;
+        themes[0].TextArgb = ArgbColor.Parse("Red");
         Assert.AreEqual("Undo Change Colour", stack.UndoMenuText);
-        themes[0].TextAlignment = TextAlignment.Left;
+        themes[0].TextAlignment = SlideTextAlignment.Left;
         Assert.AreEqual("Undo Change Alignment", stack.UndoMenuText);
         themes[0].BackgroundGraphicFilePath = "bg.png";
         Assert.AreEqual("Undo Change Background", stack.UndoMenuText);
@@ -102,14 +102,14 @@ public class ThemeEditRecorderTests
     public Task UndoRestoresEverySetting_IncludingAFontWeightThatIsNotNormalOrBold() => DispatcherTestThread.Run(() =>
     {
         var (themes, stack, _) = Open();
-        themes[0].FontWeight = (XmlFontWeight)FontWeight.Light;
-        themes[0].FontStyle = FontStyle.Oblique;
+        themes[0].FontWeight = (XmlFontWeight)SlideFontWeight.Light;
+        themes[0].FontStyle = SlideFontStyle.Oblique;
         stack.Clear();
 
         themes[0].FontSize = 55;
         stack.Undo();
         Assert.AreEqual((int)FontWeight.Light, (int)themes[0].FontWeight);
-        Assert.AreEqual(FontStyle.Oblique, themes[0].FontStyle);
+        Assert.AreEqual(SlideFontStyle.Oblique, themes[0].FontStyle);
 
         stack.Redo();
         Assert.AreEqual((int)FontWeight.Light, (int)themes[0].FontWeight);
@@ -172,7 +172,7 @@ public class ThemeEditRecorderTests
     public Task RemovingATheme_UndoRestoresItAtTheSamePlaceWithTheSameId() => DispatcherTestThread.Run(() =>
     {
         var (themes, stack, _) = Open();
-        themes[1].FontWeight = (XmlFontWeight)FontWeight.SemiBold;
+        themes[1].FontWeight = (XmlFontWeight)SlideFontWeight.SemiBold;
         stack.Clear();
         var id = themes[1].Id;
 

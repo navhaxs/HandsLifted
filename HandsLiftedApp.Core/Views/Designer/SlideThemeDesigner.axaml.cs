@@ -107,17 +107,17 @@ namespace HandsLiftedApp.Core.Views.Designer
 
         public List<XmlFontWeight> FontWeightOptions = new()
         {
-            (XmlFontWeight)FontWeight.Thin,
-            (XmlFontWeight)FontWeight.ExtraLight,
-            (XmlFontWeight)FontWeight.Light,
-            (XmlFontWeight)FontWeight.SemiLight,
-            (XmlFontWeight)FontWeight.Regular,
-            (XmlFontWeight)FontWeight.Medium,
-            (XmlFontWeight)FontWeight.SemiBold,
-            (XmlFontWeight)FontWeight.Bold,
-            (XmlFontWeight)FontWeight.ExtraBold,
-            (XmlFontWeight)FontWeight.Black,
-            (XmlFontWeight)FontWeight.ExtraBlack,
+            (XmlFontWeight)SlideFontWeight.Thin,
+            (XmlFontWeight)SlideFontWeight.ExtraLight,
+            (XmlFontWeight)SlideFontWeight.Light,
+            (XmlFontWeight)SlideFontWeight.SemiLight,
+            (XmlFontWeight)SlideFontWeight.Regular,
+            (XmlFontWeight)SlideFontWeight.Medium,
+            (XmlFontWeight)SlideFontWeight.SemiBold,
+            (XmlFontWeight)SlideFontWeight.Bold,
+            (XmlFontWeight)SlideFontWeight.ExtraBold,
+            (XmlFontWeight)SlideFontWeight.Black,
+            (XmlFontWeight)SlideFontWeight.ExtraBlack,
         };
         
         public SlideThemeDesigner()

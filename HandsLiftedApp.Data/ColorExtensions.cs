@@ -1,4 +1,4 @@
-﻿using Avalonia.Media;
+using HandsLiftedApp.Data.Data.Models.Types;
 using System;
 
 namespace HandsLiftedApp.Utils
@@ -11,7 +11,7 @@ namespace HandsLiftedApp.Utils
         /// <param name="color">The color being tinted.</param>
         /// <param name="percent">The percent to tint. Ex: 0.1 will make the color 10% lighter.</param>
         /// <returns>The new tinted color.</returns>
-        public static Color Lighten(this Color color, float percent)
+        public static ArgbColor Lighten(this ArgbColor color, float percent)
         {
             var lighting = color.GetBrightness();
             lighting = lighting + lighting * percent;
@@ -34,7 +34,7 @@ namespace HandsLiftedApp.Utils
         /// <param name="color">The color being tinted.</param>
         /// <param name="percent">The percent to tint. Ex: 0.1 will make the color 10% darker.</param>
         /// <returns>The new tinted color.</returns>
-        public static Color Darken(this Color color, float percent)
+        public static ArgbColor Darken(this ArgbColor color, float percent)
         {
             var lighting = color.GetBrightness();
             lighting = lighting - lighting * percent;
@@ -55,7 +55,7 @@ namespace HandsLiftedApp.Utils
         ///       Returns the Hue-Saturation-Lightness (HSL) lightness
         ///       for this <see cref='System.Drawing.Color'/> .
         /// </summary>
-        public static float GetBrightness(this Color color)
+        public static float GetBrightness(this ArgbColor color)
         {
             float r = (float)color.R / 255.0f;
             float g = (float)color.G / 255.0f;
@@ -79,7 +79,7 @@ namespace HandsLiftedApp.Utils
         ///       value, in degrees, for this <see cref='System.Drawing.Color'/> .  
         ///       If R == G == B, the hue is meaningless, and the return value is 0.
         /// </summary>
-        public static Single GetHue(this Color color)
+        public static Single GetHue(this ArgbColor color)
         {
             if (color.R == color.G && color.G == color.B)
                 return 0; // 0 makes as good an UNDEFINED value as any
@@ -127,7 +127,7 @@ namespace HandsLiftedApp.Utils
         ///   The Hue-Saturation-Lightness (HSL) saturation for this
         ///    <see cref='System.Drawing.Color'/>
         /// </summary>
-        public static float GetSaturation(this Color color)
+        public static float GetSaturation(this ArgbColor color)
         {
             float r = (float)color.R / 255.0f;
             float g = (float)color.G / 255.0f;

@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using Avalonia.Media;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
@@ -12,16 +13,16 @@ namespace HandsLiftedApp.Tests.Render;
 [TestClass]
 public class CustomSlideDrawerTests
 {
-    private static readonly Color Bg = Color.Parse("#112233");
-    private static readonly Color Fill = Color.Parse("#ff0000");
+    private static readonly ArgbColor Bg = ArgbColor.Parse("#112233");
+    private static readonly ArgbColor Fill = ArgbColor.Parse("#ff0000");
 
-    private static CustomSlideModel NewSlide() => new() { BackgroundAvaloniaColour = Bg };
+    private static CustomSlideModel NewSlide() => new() { BackgroundArgb = Bg };
 
-    private static TextElement Box(string text, int x = 100, int y = 100, int w = 600, int h = 300, Color? fill = null) => new()
+    private static TextElement Box(string text, int x = 100, int y = 100, int w = 600, int h = 300, ArgbColor? fill = null) => new()
     {
         X = x, Y = y, Width = w, Height = h, Text = text, FontSize = 60,
-        BackgroundAvaloniaColour = fill ?? Fill,
-        ForegroundAvaloniaColour = Color.Parse("#ffffff"),
+        BackgroundArgb = fill ?? Fill,
+        ForegroundArgb = ArgbColor.Parse("#ffffff"),
     };
 
     private static SKBitmap Render(CustomSlideModel slide, TextElement? hide = null)
@@ -34,6 +35,7 @@ public class CustomSlideDrawerTests
     }
 
     private static SKColor Sk(Color c) => new(c.R, c.G, c.B, c.A);
+    private static SKColor Sk(ArgbColor c) => new(c.R, c.G, c.B, c.A);
 
     private static int CountNonFill(SKBitmap bmp, int x, int y, int w, int h, SKColor fill)
     {
@@ -126,7 +128,7 @@ public class CustomSlideDrawerTests
     [TestMethod]
     public void ZOrder_FrontElementWinsOverlap()
     {
-        var blue = Color.Parse("#0000ff");
+        var blue = ArgbColor.Parse("#0000ff");
         var slide = NewSlide();
         slide.SlideElements.Add(Box("", 100, 100, 300, 300, blue)); // index 0 = front
         slide.SlideElements.Add(Box("", 200, 200, 300, 300, Fill));

@@ -1,7 +1,9 @@
-﻿using Avalonia.Data;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Markup.Xaml.Converters;
 using Avalonia.Media;
+using HandsLiftedApp.Controls.Extensions;
+using HandsLiftedApp.Data.Data.Models.Types;
 using System;
 using System.Globalization;
 
@@ -16,6 +18,7 @@ namespace HandsLiftedApp.Converters
 
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
+            if (value is ArgbColor argb) value = argb.ToAvalonia();
             if (value is Color color)
             {
                 HslColor hslColor = color.ToHsl();

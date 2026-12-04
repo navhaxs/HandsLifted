@@ -1,4 +1,3 @@
-﻿using Avalonia.Controls;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Data.SlideTheme;
@@ -38,8 +37,6 @@ namespace HandsLiftedApp.Data.Models
         public Playlist()
         {
             Items = new TrulyObservableCollection<Item>();
-            if (Design.IsDesignMode)
-                return;
         }
 
         private String _title = "";

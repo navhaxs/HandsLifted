@@ -1,3 +1,5 @@
+using HandsLiftedApp.Controls.Extensions;
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -49,11 +51,11 @@ public class InlineTextEditorTests
             IsBold = true,
             Italic = true,
             Underline = true,
-            TextAlignment = TextAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom,
+            TextAlignment = SlideTextAlignment.Right,
+            VerticalAlignment = SlideVerticalAlignment.Bottom,
             LineHeightEm = 1.5M,
-            ForegroundAvaloniaColour = Colors.Red,
-            BackgroundAvaloniaColour = Color.FromRgb(0x10, 0x20, 0x30),
+            ForegroundArgb = ArgbColor.Parse("Red"),
+            BackgroundArgb = ArgbColor.FromArgb(255, 0x10, 0x20, 0x30),
             Width = 640,
             Height = 200,
         };
@@ -84,8 +86,8 @@ public class InlineTextEditorTests
         el.IsBold = false;
         el.Italic = false;
         el.Underline = false;
-        el.TextAlignment = TextAlignment.Left;
-        el.VerticalAlignment = VerticalAlignment.Top;
+        el.TextAlignment = SlideTextAlignment.Left;
+        el.VerticalAlignment = SlideVerticalAlignment.Top;
         el.LineHeightEm = 1.0M;
         InlineTextEditor.ApplyStyle(box, el);
         Assert.AreEqual(new Thickness(0), box.Padding, "default line height: no padding at all");
@@ -94,12 +96,12 @@ public class InlineTextEditorTests
         Assert.AreEqual(TextAlignment.Left, box.TextAlignment);
         Assert.AreEqual(VerticalAlignment.Top, box.VerticalContentAlignment);
 
-        el.VerticalAlignment = VerticalAlignment.Center;
+        el.VerticalAlignment = SlideVerticalAlignment.Center;
         InlineTextEditor.ApplyStyle(box, el);
         Assert.AreEqual(VerticalAlignment.Center, box.VerticalContentAlignment);
 
         // the Skia layout puts Stretch text at the top
-        el.VerticalAlignment = VerticalAlignment.Stretch;
+        el.VerticalAlignment = SlideVerticalAlignment.Stretch;
         InlineTextEditor.ApplyStyle(box, el);
         Assert.AreEqual(VerticalAlignment.Top, box.VerticalContentAlignment);
         return Task.CompletedTask;
@@ -120,7 +122,7 @@ public class InlineTextEditorTests
             var el = new TextElement
             {
                 Text = "Hello world one two three", FontFamilyAsText = "Arial", FontSize = 90, LineHeightEm = em,
-                X = 0, Y = 0, Width = 600, Height = 500, TextAlignment = h, VerticalAlignment = v,
+                X = 0, Y = 0, Width = 600, Height = 500, TextAlignment = h.ToData(), VerticalAlignment = v.ToData(),
             };
             // The Skia layout reads TextElement.LineHeight, which follows FontSize/LineHeightEm asynchronously.
             var expectedLineHeight = (int)(el.FontSize * el.LineHeightEm);
@@ -336,7 +338,7 @@ public class InlineTextEditorTests
         Assert.AreEqual(120, overlay.FontSize);
         text.Italic = true;
         Assert.AreEqual(FontStyle.Italic, overlay.FontStyle);
-        text.ForegroundAvaloniaColour = Colors.Yellow;
+        text.ForegroundArgb = ArgbColor.Parse("Yellow");
         Assert.AreEqual(Colors.Yellow, Solid(overlay.Foreground).Color);
         text.Width = 500;
         Assert.AreEqual(500, overlay.Width);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Media;
@@ -30,11 +30,11 @@ namespace HandsLiftedApp.Common.JsonConverter
                 JObject o = (JObject)t;
                 if (value is XmlColor xmlColor)
                 {
-                    writer.WriteValue(((Color)xmlColor).ToString());
+                    writer.WriteValue(xmlColor.ToString());
                 }
                 else if (value is XmlFontFamily xmlFontFamily)
                 {
-                    writer.WriteValue(((FontFamily)xmlFontFamily).ToString());
+                    writer.WriteValue(xmlFontFamily.ToString());
                 }
                 //
                 // IList<string> propertyNames = o.Properties().Select(p => p.Name).ToList();

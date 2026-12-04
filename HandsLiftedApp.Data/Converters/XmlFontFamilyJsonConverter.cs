@@ -1,6 +1,5 @@
 using System;
 using Newtonsoft.Json;
-using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Types;
 
 public class XmlFontFamilyJsonConverter : JsonConverter<XmlFontFamily>

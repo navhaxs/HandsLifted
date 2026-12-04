@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -324,11 +325,11 @@ public class PlaylistItemActionsTests
 
         Assert.IsNotNull(headingClone.GroupColour);
         Assert.IsNotNull(commentClone.GroupColour);
-        Assert.AreEqual(heading.ItemGroupAvaloniaColor, headingClone.ItemGroupAvaloniaColor);
+        Assert.AreEqual(heading.ItemGroupArgb, headingClone.ItemGroupArgb);
 
         p.UndoStack.Execute(new RemovePlaylistItemAction(p, heading));
         p.UndoStack.Undo();
-        Assert.AreEqual(heading.ItemGroupAvaloniaColor, ((SectionHeadingItem)p.Items[0]).ItemGroupAvaloniaColor);
+        Assert.AreEqual(heading.ItemGroupArgb, ((SectionHeadingItem)p.Items[0]).ItemGroupArgb);
     }
 
     [TestMethod]

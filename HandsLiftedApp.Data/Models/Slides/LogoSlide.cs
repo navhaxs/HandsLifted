@@ -1,14 +1,11 @@
-﻿using System;
-using HandsLiftedApp.XTransitioningContentControl;
 
 namespace HandsLiftedApp.Data.Slides
 {
-    public class LogoSlide : Slide, ISlideRender
+    public class LogoSlide : Slide
     {
         // TODO: could have multiple "Event holding / title / section graphics" user-assignable!?
         public LogoSlide() : base()
         {
-            PageTransition = new XFade(TimeSpan.FromMilliseconds(300));
         }
 
         public override string? SlideText => null;

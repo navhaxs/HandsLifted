@@ -1,11 +1,12 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reactive.Linq;
 using System.Runtime.Serialization;
 using System.Xml.Serialization;
-using Avalonia.Layout;
-using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Types;
+using TextAlignment = HandsLiftedApp.Data.Data.Models.Types.SlideTextAlignment;
+using VerticalAlignment = HandsLiftedApp.Data.Data.Models.Types.SlideVerticalAlignment;
+using FontWeight = HandsLiftedApp.Data.Data.Models.Types.SlideFontWeight;
 using Newtonsoft.Json;
 using ReactiveUI;
 
@@ -89,9 +90,6 @@ namespace HandsLiftedApp.Data.Models.SlideElement
         public XmlFontFamily FontFamily = new();
         
         [XmlIgnore]
-        public FontFamily FontFamilyAsAvalonia { get => FontFamily; set => this.RaiseAndSetIfChanged(ref FontFamily, value); }
-
-        [XmlIgnore]
         public string FontFamilyAsText
         {
             get => (string)FontFamily;
@@ -141,20 +139,20 @@ namespace HandsLiftedApp.Data.Models.SlideElement
         public VerticalAlignment VerticalAlignment { get => _verticalAlignment; set => this.RaiseAndSetIfChanged(ref _verticalAlignment, value); }
         
         [DataMember]
-        public XmlColor ForegroundColour = Color.Parse("White");
+        public XmlColor ForegroundColour = ArgbColor.White;
 
         [XmlIgnore]
-        public Color ForegroundAvaloniaColour
+        public ArgbColor ForegroundArgb
         {
             get => ForegroundColour;
             set => this.RaiseAndSetIfChanged(ref ForegroundColour, value);
         }
 
         [DataMember]
-        public XmlColor BackgroundColour = Color.Parse("#4d347f");
+        public XmlColor BackgroundColour = ArgbColor.Parse("#4d347f");
 
         [XmlIgnore]
-        public Color BackgroundAvaloniaColour
+        public ArgbColor BackgroundArgb
         {
             get => BackgroundColour;
             set => this.RaiseAndSetIfChanged(ref BackgroundColour, value);

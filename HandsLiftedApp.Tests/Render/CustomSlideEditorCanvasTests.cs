@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -44,7 +45,7 @@ public class CustomSlideEditorCanvasTests
         // an element added after the canvas started listening is followed too
         AssertIncrements(canvas, "added element's Text", () => added.Text = "Changed");
 
-        AssertIncrements(canvas, "BackgroundAvaloniaColour", () => slide.BackgroundAvaloniaColour = Colors.Red);
+        AssertIncrements(canvas, "BackgroundArgb", () => slide.BackgroundArgb = ArgbColor.Parse("Red"));
         AssertIncrements(canvas, "BackgroundGraphicFilePath", () => slide.BackgroundGraphicFilePath = "C:/nope.png");
         return Task.CompletedTask;
     });
@@ -72,7 +73,7 @@ public class CustomSlideEditorCanvasTests
         text.X = 42;
         text.Italic = true;
         slide.SlideElements.Add(new TextElement());
-        slide.BackgroundAvaloniaColour = Colors.Red;
+        slide.BackgroundArgb = ArgbColor.Parse("Red");
         Dispatcher.UIThread.RunJobs();
 
         Assert.AreEqual(before, canvas.InvalidationCount, "canvas still listens to a slide it no longer shows");

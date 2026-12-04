@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Avalonia.Media;
@@ -16,8 +17,8 @@ public class ScriptureParagraphSpecBuilderTests
     private static BaseSlideTheme MakeTheme() => new BaseSlideTheme
     {
         FontSize = 60,
-        TextColour = Colors.White,
-        BackgroundColour = Colors.Black,
+        TextColour = ArgbColor.Parse("White"),
+        BackgroundColour = ArgbColor.Parse("Black"),
     };
 
     private static ScriptureParagraphLine HeaderLine(string text) =>

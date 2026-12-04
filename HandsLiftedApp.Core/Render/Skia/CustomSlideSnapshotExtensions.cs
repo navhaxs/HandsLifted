@@ -1,9 +1,8 @@
 // HandsLiftedApp.Core/Render/Skia/CustomSlideSnapshotExtensions.cs
 // The Avalonia/app-facing half of CustomSlideSnapshot: stays in Core when the rendering library is split out.
 using System.Linq;
-using Avalonia.Media;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.Models.SlideElement;
-using AvaloniaVerticalAlignment = Avalonia.Layout.VerticalAlignment;
 using CustomSlideModel = HandsLiftedApp.Data.Data.Models.Slides.CustomSlide;
 using HandsLiftedApp.Rendering;
 
@@ -12,7 +11,7 @@ namespace HandsLiftedApp.Core.Render.Skia;
 public static class CustomSlideSnapshotExtensions
 {
     public static CustomSlideSnapshot ToSnapshot(this CustomSlideModel slide) => new(
-        Background: ThemeSnapshotExtensions.ToSkColor(slide.BackgroundAvaloniaColour),
+        Background: ThemeSnapshotExtensions.ToSkColor(slide.BackgroundArgb),
         BackgroundGraphicPath: slide.BackgroundGraphicFilePath,
         Elements: slide.SlideElements.Select(ToSnapshot).ToArray());
 
@@ -28,23 +27,23 @@ public static class CustomSlideSnapshotExtensions
         el.X, el.Y, el.Width, el.Height,
         Text: el.Text,
         FontFamily: el.FontFamilyAsText,
-        Bold: el.FontWeight == FontWeight.Bold,
+        Bold: el.FontWeight == SlideFontWeight.Bold,
         Italic: el.Italic,
         Underline: el.Underline,
         FontSize: el.FontSize,
         LineHeight: el.LineHeight,
         TextAlign: ToTextAlign(el.TextAlignment),
         VerticalAlign: ThemeSnapshotExtensions.ToVerticalAlign(el.VerticalAlignment),
-        Foreground: ThemeSnapshotExtensions.ToSkColor(el.ForegroundAvaloniaColour),
-        Background: ThemeSnapshotExtensions.ToSkColor(el.BackgroundAvaloniaColour));
+        Foreground: ThemeSnapshotExtensions.ToSkColor(el.ForegroundArgb),
+        Background: ThemeSnapshotExtensions.ToSkColor(el.BackgroundArgb));
 
     // Custom text laid out anything but Center/Right/Justify (Left, and Avalonia's Start/End) at the left edge. The theme
     // builders centre those instead, so this is deliberately not ThemeSnapshotExtensions.ToTextAlign.
-    private static TextAlign ToTextAlign(TextAlignment a) => a switch
+    private static TextAlign ToTextAlign(SlideTextAlignment a) => a switch
     {
-        TextAlignment.Center => TextAlign.Center,
-        TextAlignment.Right => TextAlign.Right,
-        TextAlignment.Justify => TextAlign.Justify,
+        SlideTextAlignment.Center => TextAlign.Center,
+        SlideTextAlignment.Right => TextAlign.Right,
+        SlideTextAlignment.Justify => TextAlign.Justify,
         _ => TextAlign.Left,
     };
 }
