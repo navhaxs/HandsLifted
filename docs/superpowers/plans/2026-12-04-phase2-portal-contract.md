@@ -92,6 +92,8 @@ Risk: song XML has legacy quirks (no persisted UUID before a past fix, relative 
 
 ### 4. Plan model decision (small, mostly design)
 
+**Status (2026-12-05): task 4 DONE** (`PlanBuilder` + `ScriptureReference` in Portal, 20 new tests; 46 Portal tests total). Decision as proposed: no conversion of existing playlists; the plan is the source and the playlist is built from it. `PlanBuilder.Build(plan, defaultTranslation)` returns the items plus a list of `SlotIssue`s (slots that could not be built, with a reason: no song chosen, unreadable scripture reference, Talk/Announcement/Media not supported yet). Item UUID = slot id, so rebuilding a changed plan keeps item identity. Limitations to carry into phase 4: a song slot's `ThemeId` is not applied (`SongItemReference` has no theme field; the song's own theme is used); scripture translation is a single builder argument, not per slot; a bare chapter ("Psalm 23") is stored as verses 1..999.
+
 Decide and document how a playlist relates to a plan. Proposal for this phase: **no automatic conversion** of existing playlists. Phase 4 builds a playlist from a plan (song slots -> `SongItemInstance` by UUID, scripture and heading items -> the existing item types; Talk/Announcement/Media slots -> media group items using `MediaRef`s). In phase 2 only the record types exist, plus an in-memory `PlanBuilder` test showing a plan can be turned into the item list for song/heading/scripture slots.
 
 ### 5. `IMediaStore`
