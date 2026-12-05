@@ -31,6 +31,22 @@
       </div>
       <div id="libraryMsg" class="muted"></div>
 
+      <div id="plansPanel" hidden>
+        <h2>Service plan <small>(server)</small></h2>
+        <div class="row"><select id="planList"></select> <button id="openPlan" type="button">Open</button> <button id="newPlan" type="button">New plan</button> <button id="refreshPlans" type="button">Refresh</button></div>
+        <div id="planEditor" hidden>
+          <div class="grid">
+            <label>Name <input id="planName"></label>
+            <label>Date <input id="planDate" type="date"></label>
+          </div>
+          <ol id="slotList"></ol>
+          <div class="row"><select id="addSlotType"></select> <button id="addSlot" type="button">Add slot</button> <button id="savePlan" type="button">Save plan</button></div>
+          <div id="planSummary" class="muted"></div>
+          <ul id="planProblems" class="problems"></ul>
+        </div>
+        <div id="planMsg" class="muted"></div>
+      </div>
+
       <h2>Song</h2>
       <label>Title <input id="title" value="Amazing Grace"></label>
       <label>Copyright <input id="copyright" value="Public Domain"></label>

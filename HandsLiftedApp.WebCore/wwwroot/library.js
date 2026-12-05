@@ -10,6 +10,7 @@ export async function initLibrary(host) {
   const songs = new Map();    // uuid -> {record, version}
   const themes = new Map();   // uuid -> {record, version}
   let current = null;         // the song loaded into the editor: {record, version}, or null for a new song
+  const listeners = [];       // called whenever the lists or the signed-in user change
 
   const say = (text, bad = false) => { $('libraryMsg').textContent = text; $('libraryMsg').className = bad ? 'bad' : 'muted'; };
   const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { say(e.message === 'Failed to fetch' ? 'Server not reachable.' : e.message, true); } };
@@ -26,11 +27,12 @@ export async function initLibrary(host) {
     const user = client.user;
     $('loginForm').hidden = !!user;
     $('libraryPanel').hidden = !user;
-    if (!user) return;
+    if (!user) { for (const fn of listeners) fn(); return; }
     $('who').textContent = `${user.email} (${user.role})`;
     for (const id of ['saveSong', 'saveTheme']) $(id).disabled = !client.canEditLibrary;
     fill($('songList'), songs, r => r.title || '(untitled)');
     fill($('themeList'), themes, r => r.name || '(unnamed)');
+    for (const fn of listeners) fn();
   }
 
   async function refresh() {
@@ -103,5 +105,15 @@ export async function initLibrary(host) {
     say(`Saved theme "${record.name}" (version ${version}).`);
   }));
 
+  /** Loads a library song (and its theme) into the editor; false when it is not in the library. */
+  function openSong(id) {
+    const entry = songs.get(id);
+    if (!entry) return false;
+    $('songList').value = id;
+    $('loadSong').click();
+    return true;
+  }
+
   if (await client.restore()) await guard(refresh)(); else show();
+  return { client, songs, themes, openSong, onChange: fn => listeners.push(fn) };
 }

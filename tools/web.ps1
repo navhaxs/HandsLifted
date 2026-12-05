@@ -30,6 +30,6 @@ switch ($Command) {
         node (Join-Path $web 'serve.mjs') $Port
     }
     'test' {
-        node --test (Join-Path $web 'test\song-mapping.test.mjs')   # page-side logic (no browser needed)
+        node --test (Join-Path $web 'test\song-mapping.test.mjs') (Join-Path $web 'test\plan-model.test.mjs')   # page-side logic (no browser needed)
     }
 }

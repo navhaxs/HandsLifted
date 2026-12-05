@@ -24,4 +24,12 @@ canvas { width: 100%; height: auto; display: block; }
 #thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 #thumbs canvas { border: 2px solid transparent; border-radius: 3px; cursor: pointer; background: #000; }
 #thumbs canvas.active { border-color: #3b82f6; }
+#slotList { list-style: none; margin: 0 0 8px; padding: 0; counter-reset: slot; }
+.slot { counter-increment: slot; border: 1px solid #8884; border-radius: 4px; padding: 6px; margin-bottom: 6px; }
+.slotline { display: flex; gap: 4px; margin-bottom: 4px; } .slotline:last-child { margin-bottom: 0; }
+.slotline > input, .slotline > select:not(.status) { flex: 1; min-width: 0; }
+.slotline button { padding: 3px 8px; }
+.status.Empty { color: #9ca3af; } .status.Draft { color: #d97706; } .status.Ready { color: #16a34a; }
+.problems { font-size: .75rem; margin: 4px 0; padding-left: 18px; color: #d97706; }
+#planList { flex: 1; min-width: 0; }
 pre { font-size: .7rem; overflow: auto; max-height: 260px; background: #8882; padding: 8px; border-radius: 4px; }

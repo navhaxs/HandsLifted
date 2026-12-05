@@ -92,4 +92,17 @@ public class PlanBuilderTests
         Assert.AreEqual(1, result.Issues.Count);
         Assert.AreEqual(SlotType.Media.ToString(), result.Issues[0].Reason.Split(' ')[0]);
     }
+
+    // web-plan.json was written by the web page's plan editor (plans.js) and read back from the PocketBase server.
+    [TestMethod]
+    public void A_plan_written_by_the_web_page_builds_into_items()
+    {
+        var plan = PortalJson.Deserialize<PlanRecord>(File.ReadAllText(Path.Combine("Samples", "web-plan.json")))!;
+        Assert.AreEqual(3, plan.Slots.Count);
+        Assert.AreEqual(SlotStatus.Ready, plan.Slots[1].Status);
+        var result = PlanBuilder.Build(plan);
+        Assert.AreEqual(0, result.Issues.Count, string.Join("; ", result.Issues.Select(i => i.Reason)));
+        Assert.AreEqual(3, result.Items.Count);
+        CollectionAssert.AreEqual(plan.Slots.Select(s => s.Id).ToArray(), result.Items.Select(i => i.UUID).ToArray());
+    }
 }

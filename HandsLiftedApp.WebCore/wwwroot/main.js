@@ -1,6 +1,7 @@
 import { Core } from './core.js';
 import { FONTS } from './fonts.js';
 import { initLibrary } from './library.js';
+import { initPlans } from './plans.js';
 
 const $ = id => document.getElementById(id);
 const PREVIEW = { w: 1280 }, THUMB = { w: 320 };
@@ -132,11 +133,12 @@ async function main() {
     if (e.key === 'ArrowLeft') $('prev').click(); else if (e.key === 'ArrowRight') $('next').click();
   });
 
-  initLibrary({
+  const library = await initLibrary({
     getEditor: () => { controlsToTheme(); return { title: $('title').value, copyright: $('copyright').value, lyrics: $('lyrics').value, theme }; },
     setSong: s => { $('title').value = s.title; $('copyright').value = s.copyright; $('lyrics').value = s.lyrics; current = 0; request(); },
     setTheme: t => { theme = t; themeToControls(); request(); },
   });
+  initPlans(library);
 
   request();
   await new Promise(r => { const t = setInterval(() => { if (!busy && !dirty) { clearInterval(t); r(); } }, 20); });
