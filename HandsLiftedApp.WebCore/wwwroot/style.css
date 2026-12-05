@@ -12,6 +12,11 @@ label.check { flex-direction: row; align-items: center; gap: 6px; }
 input:not([type=checkbox]), select, textarea, button { font: inherit; padding: 5px 7px; }
 input[type=color] { padding: 0; height: 30px; width: 100%; }
 textarea { resize: vertical; width: 100%; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; font-size: .8rem; }
+.grid .row { grid-column: span 1; }
+#libraryMsg.bad { color: #f87171; opacity: 1; }
+select[size] { width: 100%; }
+button[hidden], [hidden] { display: none !important; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .stage { background: #000; line-height: 0; border-radius: 4px; overflow: hidden; }
 canvas { width: 100%; height: auto; display: block; }

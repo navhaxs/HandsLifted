@@ -1,5 +1,6 @@
 import { Core } from './core.js';
 import { FONTS } from './fonts.js';
+import { initLibrary } from './library.js';
 
 const $ = id => document.getElementById(id);
 const PREVIEW = { w: 1280 }, THUMB = { w: 320 };
@@ -23,6 +24,7 @@ const hex = argb => '#' + argb.slice(3);            // '#aarrggbb' -> '#rrggbb' 
 const argb = (rgb, alphaFrom) => '#' + alphaFrom.slice(1, 3) + rgb.slice(1);
 
 const bindings = [
+  ['themeName', 'name', 'value'],
   ['fontFamily', 'fontFamily', 'value'],
   ['fontSize', 'fontSize', 'number'],
   ['titleFontSize', 'titleFontSize', 'number'],
@@ -34,6 +36,9 @@ const bindings = [
 ];
 
 function themeToControls() {
+  // a theme from the server may name a font this page has not loaded: keep it selectable so saving does not change it
+  const fonts = $('fontFamily');
+  if (![...fonts.options].some(o => o.value === theme.fontFamily)) fonts.add(new Option(`${theme.fontFamily} (not loaded)`, theme.fontFamily));
   for (const [id, key, kind] of bindings) {
     const el = $(id);
     if (kind === 'check') el.checked = !!theme[key]; else el.value = theme[key];
@@ -125,6 +130,12 @@ async function main() {
   addEventListener('keydown', e => {
     if (e.target.matches('input, textarea, select')) return;
     if (e.key === 'ArrowLeft') $('prev').click(); else if (e.key === 'ArrowRight') $('next').click();
+  });
+
+  initLibrary({
+    getEditor: () => { controlsToTheme(); return { title: $('title').value, copyright: $('copyright').value, lyrics: $('lyrics').value, theme }; },
+    setSong: s => { $('title').value = s.title; $('copyright').value = s.copyright; $('lyrics').value = s.lyrics; current = 0; request(); },
+    setTheme: t => { theme = t; themeToControls(); request(); },
   });
 
   request();

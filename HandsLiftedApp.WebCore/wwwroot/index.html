@@ -14,6 +14,23 @@
 
   <main>
     <section class="editor">
+      <h2>Library <small>(server)</small></h2>
+      <form id="loginForm" class="grid">
+        <label>Email <input id="email" type="email" autocomplete="username" required></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <div id="libraryPanel" hidden>
+        <div class="row">Signed in as <b id="who"></b> <button id="signOut" type="button">Sign out</button> <button id="refreshLibrary" type="button">Refresh</button></div>
+        <div class="grid">
+          <label>Songs <select id="songList" size="5"></select></label>
+          <label>Themes <select id="themeList" size="5"></select></label>
+          <div class="row"><button id="loadSong" type="button">Open song</button> <button id="newSong" type="button">New</button> <button id="saveSong" type="button">Save song</button></div>
+          <div class="row"><button id="loadTheme" type="button">Use theme</button> <button id="saveTheme" type="button">Save theme</button></div>
+        </div>
+      </div>
+      <div id="libraryMsg" class="muted"></div>
+
       <h2>Song</h2>
       <label>Title <input id="title" value="Amazing Grace"></label>
       <label>Copyright <input id="copyright" value="Public Domain"></label>
@@ -32,6 +49,8 @@ The hour I first believed</textarea>
 
       <h2>Theme</h2>
       <div class="grid" id="themeControls">
+        <label>Theme name <input id="themeName"></label>
+        <span></span>
         <label>Font <select id="fontFamily"></select></label>
         <label>Size <input id="fontSize" type="number" min="20" max="300" step="2"></label>
         <label>Line height <input id="lineHeightEm" type="number" min="0.8" max="2.5" step="0.05"></label>

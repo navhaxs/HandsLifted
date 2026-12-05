@@ -13,7 +13,17 @@ const roots = [
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm',
   '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.dat': 'application/octet-stream' };
 
+// /api/ -> PocketBase (same origin for the page, so no CORS). Override with POCKETBASE_URL.
+const pocketbase = new URL(process.env.POCKETBASE_URL ?? 'http://127.0.0.1:8090');
+
 http.createServer((req, res) => {
+  if (req.url.startsWith('/api/')) {
+    const upstream = http.request({ host: pocketbase.hostname, port: pocketbase.port, path: req.url, method: req.method, headers: { ...req.headers, host: pocketbase.host } },
+      up => { res.writeHead(up.statusCode ?? 502, up.headers); up.pipe(res); });
+    upstream.on('error', () => { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end('{"message":"Server not reachable."}'); });
+    req.pipe(upstream);
+    return;
+  }
   const url = decodeURIComponent(req.url.split('?')[0]);
   for (const [prefix, dir] of roots) {
     if (!url.startsWith(prefix)) continue;

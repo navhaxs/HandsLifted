@@ -1,0 +1,41 @@
+{
+  "startOnTitleSlide": true,
+  "title": "Amazing Grace",
+  "copyright": "Public Domain",
+  "endOnBlankSlide": true,
+  "selectedArrangementId": "Standard",
+  "stanzas": [
+    {
+      "colour": "#ffd9ecff",
+      "id": "aba02f67-453f-428b-bd35-5d3079c826bf",
+      "lyrics": "Amazing grace, how sweet the sound\nThat saved a sinner like me\nI once was lost, but now am found\nWas blind, but now I see",
+      "name": "Verse 1",
+      "themeId": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "themeId": "00000000-0000-0000-0000-000000000000",
+      "colour": "#ffd9ecff",
+      "id": "2fcb5301-b036-4b11-8887-e88de288358b",
+      "lyrics": "'Twas grace that taught my heart to fear\nAnd grace my fears relieved\nHow precious did that grace appear\nThe hour I first believed",
+      "name": "Verse 2"
+    }
+  ],
+  "themeId": "50642352-ffe8-4833-bf51-efa89f141f1d",
+  "meta": {
+    "id": "25ce5f93-0263-4e34-9328-ce689a22052e",
+    "version": 2,
+    "updatedAt": "2026-12-05T12:10:54.463Z",
+    "deleted": false
+  },
+  "arrangement": [
+    "aba02f67-453f-428b-bd35-5d3079c826bf",
+    "2fcb5301-b036-4b11-8887-e88de288358b"
+  ],
+  "arrangements": {
+    "Standard": [
+      "aba02f67-453f-428b-bd35-5d3079c826bf",
+      "2fcb5301-b036-4b11-8887-e88de288358b"
+    ]
+  },
+  "schemaVersion": 1
+}

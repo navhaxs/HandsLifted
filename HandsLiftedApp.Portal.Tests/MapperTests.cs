@@ -325,4 +325,24 @@ public class MapperTests
         Assert.AreEqual(1.35M, theme.LineHeightEm);
         Assert.AreEqual(600, (int)(SlideFontWeight)theme.FontWeight);
     }
+
+    // web-song.json / web-theme.json were produced by the web page (song-mapping.js, the theme editor) and read back from the
+    // PocketBase server: they prove records written by the browser are valid for the .NET contract and the Data models.
+    [TestMethod]
+    public void Records_Written_By_The_Web_Page_Map_To_The_Data_Models()
+    {
+        var songRecord = PortalJson.Deserialize<SongRecord>(Sample("web-song.json"))!;
+        var song = SongMapper.ToSong(songRecord);
+        Assert.AreEqual("Amazing Grace", song.Title);
+        Assert.AreEqual(2, song.Stanzas.Count);
+        Assert.AreEqual(songRecord.Meta.Id, song.UUID);
+        CollectionAssert.AreEqual(song.Stanzas.Select(s => s.Id).ToArray(), song.Arrangements["Standard"].ToArray());
+
+        var themeRecord = PortalJson.Deserialize<ThemeRecord>(Sample("web-theme.json"))!;
+        var theme = ThemeMapper.ToTheme(themeRecord);
+        Assert.AreEqual("Sunday blue", theme.Name);
+        Assert.AreEqual("Georgia", theme.FontFamilyAsText);
+        Assert.AreEqual(700, (int)(SlideFontWeight)theme.FontWeight);
+        Assert.AreEqual(ArgbColor.Parse("#ff1e3a8a"), theme.BackgroundArgb);
+    }
 }
