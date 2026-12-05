@@ -50,7 +50,7 @@ public static class PlanBuilder
 
                     items.Add(new ScriptureItem
                     {
-                        UUID = slot.Id, Title = slot.Title, Translation = defaultScriptureTranslation, Book = reference.Book,
+                        UUID = slot.Id, Title = string.IsNullOrWhiteSpace(slot.Title) ? slot.Content!.Trim() : slot.Title, Translation = defaultScriptureTranslation, Book = reference.Book,
                         StartChapter = reference.StartChapter, StartVerse = reference.StartVerse,
                         EndChapter = reference.EndChapter, EndVerse = reference.EndVerse,
                         Design = slot.ThemeId ?? Guid.Empty,

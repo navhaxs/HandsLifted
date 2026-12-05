@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using HandsLiftedApp.Core;
+using HandsLiftedApp.Core.Models.Library;
+using HandsLiftedApp.Core.PortalSync;
+using HandsLiftedApp.Core.ViewModels;
+using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Portal;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace HandsLiftedApp.Tests;
+
+[TestClass]
+public class PortalSyncTests
+{
+    private string _root = null!;
+    private string _songDir = null!;
+    private SongLibraryIndex _songs = null!;
+    private SlideThemeLibrary _themes = null!;
+    private PortalSyncState _state = null!;
+
+    [TestInitialize]
+    public void Setup()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "PortalSyncTests_" + Guid.NewGuid().ToString("N"));
+        _songDir = Path.Combine(_root, "songs");
+        Directory.CreateDirectory(_songDir);
+        Globals.Instance.AppPreferences = new AppPreferencesViewModel();
+        _songs = new SongLibraryIndex();
+        _themes = new SlideThemeLibrary(() => Path.Combine(_root, "media"), a => a());
+        _themes.Initialize(Path.Combine(_root, "themes"), null);
+        _state = new PortalSyncState();
+    }
+
+    [TestCleanup]
+    public void Teardown()
+    {
+        _themes.Dispose();
+        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); } catch (IOException) { /* debounced saves */ }
+    }
+
+    private PortalSyncApplier Applier(string? songDir = "default") =>
+        new(_songs, _themes, () => songDir == "default" ? _songDir : songDir, _state);
+
+    private static RecordEnvelope Envelope(string collection, RecordMeta meta, object record)
+    {
+        var json = record switch
+        {
+            SongRecord s => PortalJson.Serialize(s),
+            ThemeRecord t => PortalJson.Serialize(t),
+            PlanRecord p => PortalJson.Serialize(p),
+            _ => throw new ArgumentException("unsupported"),
+        };
+        return new RecordEnvelope(collection, meta, JsonDocument.Parse(json).RootElement.Clone());
+    }
+
+    private static PullResponse Pull(params RecordEnvelope[] records) => new(DateTimeOffset.UtcNow, records);
+
+    private static SongItem Song(Guid id, string title, params string[] lyrics)
+    {
+        var song = new SongItem { UUID = id, Title = title, Copyright = "PD" };
+        foreach (var l in lyrics)
+        {
+            var stanza = new SongStanza(Guid.NewGuid(), "Verse", l);
+            song.Stanzas.Add(stanza);
+            song.Arrangement.Add(stanza.Id);
+        }
+        return song;
+    }
+
+    private static RecordEnvelope SongEnvelope(SongItem song, int version, bool deleted = false)
+    {
+        var meta = new RecordMeta(song.UUID, version, DateTimeOffset.UtcNow, deleted);
+        return Envelope("songs", meta, SongMapper.ToRecord(song, version, meta.UpdatedAt, deleted));
+    }
+
+    private static RecordEnvelope ThemeEnvelope(BaseSlideTheme theme, int version)
+    {
+        var meta = new RecordMeta(theme.Id, version, DateTimeOffset.UtcNow);
+        return Envelope("themes", meta, ThemeMapper.ToRecord(theme, version, meta.UpdatedAt));
+    }
+
+    [TestMethod]
+    public void A_pull_adds_new_songs_and_themes_here()
+    {
+        var theme = new BaseSlideTheme { Name = "Sunday blue", FontSize = 66 };
+        var song = Song(Guid.NewGuid(), "Amazing Grace", "Amazing grace", "How sweet");
+
+        var report = Applier().Apply(Pull(ThemeEnvelope(theme, 1), SongEnvelope(song, 1)));
+
+        Assert.AreEqual(1, report.ThemesAdded);
+        Assert.AreEqual(1, report.SongsAdded);
+        Assert.AreEqual(66, _themes.Themes.Single(t => t.Id == theme.Id).FontSize);
+        var local = _songs.Resolve(song.UUID);
+        Assert.IsNotNull(local);
+        Assert.AreEqual(2, local!.Stanzas.Count);
+        Assert.AreEqual(1, Directory.GetFiles(_songDir, "*.xml").Length, "the song is written to the song library folder");
+        Assert.AreEqual(1, _state.Applied[song.UUID].Version);
+        Assert.AreEqual(0, report.Notes.Count);
+    }
+
+    [TestMethod]
+    public void Pulling_the_same_versions_again_changes_nothing()
+    {
+        var song = Song(Guid.NewGuid(), "Again", "one");
+        var pull = Pull(SongEnvelope(song, 1));
+        Applier().Apply(pull);
+
+        var second = Applier().Apply(pull);
+
+        Assert.AreEqual(0, second.SongsAdded + second.SongsUpdated);
+        Assert.AreEqual(0, second.Notes.Count);
+    }
+
+    [TestMethod]
+    public void A_newer_server_version_replaces_an_untouched_local_copy()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Old title", "one"), 1)));
+
+        var report = Applier().Apply(Pull(SongEnvelope(Song(id, "New title", "one", "two"), 2)));
+
+        Assert.AreEqual(1, report.SongsUpdated);
+        var local = _songs.Resolve(id)!;
+        Assert.AreEqual("New title", local.Title);
+        Assert.AreEqual(2, local.Stanzas.Count);
+        Assert.AreEqual(2, _state.Applied[id].Version);
+    }
+
+    [TestMethod]
+    public void A_song_edited_here_is_never_overwritten_by_a_newer_server_version()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 1)));
+        _songs.Resolve(id)!.Title = "Edited on the desktop";
+
+        var report = Applier().Apply(Pull(SongEnvelope(Song(id, "Edited on the web", "one"), 2)));
+
+        Assert.AreEqual(0, report.SongsUpdated);
+        Assert.AreEqual("Edited on the desktop", _songs.Resolve(id)!.Title);
+        Assert.AreEqual(1, report.Notes.Count);
+        StringAssert.Contains(report.Notes[0], "changed here and on the server");
+        Assert.AreEqual(1, _state.Applied[id].Version, "still version 1 applied, so the conflict shows again next pull");
+    }
+
+    [TestMethod]
+    public void A_local_edit_with_no_server_change_is_left_for_a_later_push()
+    {
+        var id = Guid.NewGuid();
+        var pull = Pull(SongEnvelope(Song(id, "Original", "one"), 1));
+        Applier().Apply(pull);
+        _songs.Resolve(id)!.Title = "Edited on the desktop";
+
+        var report = Applier().Apply(pull);
+
+        Assert.AreEqual("Edited on the desktop", _songs.Resolve(id)!.Title);
+        Assert.AreEqual(0, report.Notes.Count);
+    }
+
+    [TestMethod]
+    public void A_server_deletion_is_reported_but_not_applied()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Doomed", "one"), 1)));
+
+        var report = Applier().Apply(Pull(SongEnvelope(Song(id, "Doomed", "one"), 2, deleted: true)));
+
+        Assert.IsNotNull(_songs.Resolve(id));
+        StringAssert.Contains(report.Notes.Single(), "deleted on the server");
+    }
+
+    [TestMethod]
+    public void Without_a_song_library_folder_songs_are_reported_not_lost()
+    {
+        var song = Song(Guid.NewGuid(), "Homeless", "one");
+
+        var report = Applier(songDir: null).Apply(Pull(SongEnvelope(song, 1)));
+
+        Assert.AreEqual(0, report.SongsAdded);
+        Assert.IsNull(_songs.Resolve(song.UUID));
+        StringAssert.Contains(report.Notes.Single(), "no song library folder");
+    }
+
+    [TestMethod]
+    public void Plans_are_listed_newest_first_and_skip_deleted_ones()
+    {
+        PlanRecord Plan(string date, string name, bool deleted = false)
+        {
+            var meta = new RecordMeta(Guid.NewGuid(), 1, DateTimeOffset.UtcNow, deleted);
+            return new PlanRecord(meta, DateOnly.Parse(date), name, Array.Empty<SlotRecord>());
+        }
+
+        var a = Plan("2026-12-06", "Older"); var b = Plan("2026-12-13", "Newer"); var c = Plan("2026-12-20", "Gone", deleted: true);
+        var report = Applier().Apply(Pull(
+            Envelope("plans", a.Meta, a), Envelope("plans", b.Meta, b), Envelope("plans", c.Meta, c)));
+
+        CollectionAssert.AreEqual(new[] { "Newer", "Older" }, report.Plans.Select(p => p.Name).ToArray());
+    }
+
+    [TestMethod]
+    public void A_plan_becomes_a_playlist_file_the_desktop_can_load()
+    {
+        var known = Song(Guid.NewGuid(), "Known", "one");
+        _songs.ImportAndCache(known, _songDir);
+        var unknownId = Guid.NewGuid();
+        PlanRecord plan = new(new RecordMeta(Guid.NewGuid(), 1, DateTimeOffset.UtcNow), new DateOnly(2026, 12, 13), "Advent 3", new[]
+        {
+            new SlotRecord(Guid.NewGuid(), SlotType.Heading, 0, "Welcome"),
+            new SlotRecord(Guid.NewGuid(), SlotType.Song, 1, "Known", SongId: known.UUID),
+            new SlotRecord(Guid.NewGuid(), SlotType.Song, 2, "Missing", SongId: unknownId),
+            new SlotRecord(Guid.NewGuid(), SlotType.Scripture, 3, "Reading", Content: "John 3:16-21"),
+            new SlotRecord(Guid.NewGuid(), SlotType.Talk, 4, "Sermon"),
+        });
+        var folder = Path.Combine(_root, "plans");
+
+        var result = PlanPlaylistWriter.Write(plan, folder, "NIV", id => _songs.Resolve(id) != null);
+
+        Assert.AreEqual(3, result.ItemCount);
+        Assert.AreEqual(2, result.Issues.Count, string.Join("; ", result.Issues.Select(i => i.Reason)));
+        var loaded = HandsLiftedDocXmlSerializer.DeserializePlaylist(result.FilePath);
+        Assert.AreEqual("2026-12-13 Advent 3", loaded.Title);
+        CollectionAssert.AreEqual(
+            new[] { typeof(SectionHeadingItem), typeof(SongItemReference), typeof(ScriptureItem) },
+            loaded.Items.Select(i => i.GetType()).ToArray());
+        Assert.AreEqual(known.UUID, ((SongItemReference)loaded.Items[1]).SongId);
+
+        var second = PlanPlaylistWriter.Write(plan, folder, "NIV", id => _songs.Resolve(id) != null);
+        Assert.AreNotEqual(result.FilePath, second.FilePath, "an earlier, possibly edited playlist is never overwritten");
+        Assert.IsTrue(File.Exists(result.FilePath));
+    }
+
+    [TestMethod]
+    public void Sync_state_survives_a_restart()
+    {
+        var id = Guid.NewGuid();
+        var state = new PortalSyncState { ServerUrl = "http://x/", Email = "a@b.test", Token = "t", LastPull = DateTimeOffset.UnixEpoch };
+        state.Applied[id] = new AppliedRecord { Version = 3, Hash = "H" };
+        var path = Path.Combine(_root, "state", "portal.json");
+
+        state.Save(path);
+        var loaded = PortalSyncState.Load(path);
+
+        Assert.AreEqual("a@b.test", loaded.Email);
+        Assert.AreEqual(3, loaded.Applied[id].Version);
+        Assert.AreEqual("H", loaded.Applied[id].Hash);
+        Assert.AreEqual(0, PortalSyncState.Load(Path.Combine(_root, "missing.json")).Applied.Count);
+    }
+}

@@ -1,0 +1,44 @@
+<Window
+    Background="{DynamicResource SurfaceBrush}"
+    Height="560"
+    Title="Portal sync"
+    Width="560"
+    WindowStartupLocation="CenterOwner"
+    x:Class="HandsLiftedApp.Core.Views.PortalSync.PortalSyncWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer>
+        <StackPanel Margin="16" Spacing="8">
+            <TextBlock FontSize="18" FontWeight="SemiBold" Text="Portal sync" />
+            <TextBlock
+                Opacity="0.7"
+                Text="Fetch songs, themes and service plans that your team prepared on the web portal. Nothing is sent back to the portal."
+                TextWrapping="Wrap" />
+
+            <StackPanel Name="SignInPanel" Spacing="6">
+                <TextBlock Text="Portal address" />
+                <TextBox Name="ServerBox" Watermark="https://portal.example.org" />
+                <TextBlock Text="Email" />
+                <TextBox Name="EmailBox" />
+                <TextBlock Text="Password" />
+                <TextBox Name="PasswordBox" PasswordChar="*" />
+                <Button Content="Sign in" Name="SignInButton" />
+            </StackPanel>
+
+            <StackPanel Name="SignedInPanel" IsVisible="False" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Name="WhoText" VerticalAlignment="Center" />
+                    <Button Content="Sign out" Name="SignOutButton" />
+                </StackPanel>
+                <Button Content="Pull from portal" HorizontalAlignment="Left" Name="PullButton" />
+                <TextBlock FontWeight="SemiBold" Text="Service plans" />
+                <ListBox Height="150" Name="PlanList" />
+                <Button Content="Open as playlist" HorizontalAlignment="Left" IsEnabled="False" Name="OpenPlanButton" />
+            </StackPanel>
+
+            <TextBlock Name="StatusText" TextWrapping="Wrap" />
+            <TextBlock Name="NotesText" Opacity="0.85" TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

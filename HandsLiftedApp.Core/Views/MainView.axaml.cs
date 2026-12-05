@@ -278,6 +278,11 @@ public partial class MainView : UserControl
         debugWindow.Show();
     }
 
+    private void PortalSync_OnClick(object? sender, RoutedEventArgs e)
+    {
+        new HandsLiftedApp.Core.Views.PortalSync.PortalSyncWindow().Show();
+    }
+
     private void Setup_OnClick(object? sender, RoutedEventArgs e)
     {
         SetupWindow setupWindow = new SetupWindow();

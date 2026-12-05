@@ -199,6 +199,12 @@
 
                                     <Separator />
 
+                                    <MenuItem Click="PortalSync_OnClick" Header="Portal Sync">
+                                        <MenuItem.Icon>
+                                            <material:MaterialIcon Foreground="#888888" Kind="CloudDownload" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+
                                     <MenuItem Click="Setup_OnClick" Header="Setup">
                                         <MenuItem.Icon>
                                             <material:MaterialIcon Foreground="#888888" Kind="Cog" />
