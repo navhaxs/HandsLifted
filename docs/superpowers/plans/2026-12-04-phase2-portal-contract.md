@@ -96,6 +96,8 @@ Decide and document how a playlist relates to a plan. Proposal for this phase: *
 
 ### 5. `IMediaStore`
 
+**Status (2026-12-05): task 5 DONE** (7 tests in `HandsLiftedApp.Tests/MediaStoreTests.cs`; Core now references Portal). Differences from the text below: the interface also has `CheckAsync(media, verifyChecksum)` returning `MediaStatus` (Ok / Missing / ChecksumMismatch), which the Saturday report (task 7) will use; both stores share `FileMediaStoreBase`; `DriveMountMediaStore.CreatePathMap(mountRoot)` is the real `MediaPathMap` (path under the mount -> Drive ref with forward-slash relative path, anything else stays Local). The Drive store treats a `DriveRelativePath` that escapes the mount (`..`, rooted) as missing. `avares://` counts as available but has no file path. Not tested: opening an `avares://` asset (needs a running Avalonia app). No call sites are rewired yet. A full run showed one unrelated flake (`SongLibraryIndexTests.RegisterFromScan_FileGenuinelyLacksPersistedUuid_StampsIt`, a file-lock IOException; it passed 5 of 5 on rerun).
+
 In `HandsLiftedApp.Portal` (interface, UI-free): `Task<Stream?> OpenAsync(MediaRef)`, `bool IsAvailableLocally(MediaRef)`, `Task EnsureLocalAsync(MediaRef, IProgress<double>?, CancellationToken)`, `string? TryGetLocalPath(MediaRef)` (the renderer and mpv want file paths).
 
 Implementations in Core:
