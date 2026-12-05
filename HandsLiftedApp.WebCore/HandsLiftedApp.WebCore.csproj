@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!--
+    The web core (phase 3 vertical slice): the real HandsLiftedApp.Rendering + Portal libraries compiled to WASM, exposed to the
+    browser through [JSExport] (Api.cs). NOT part of HandsLiftedApp.sln (the browser-wasm build needs the wasm-tools workload and
+    would slow every desktop build); build it with tools/web.ps1. See CLAUDE.md "Web core".
+    The trimming settings are the ones proven by spikes/RealRendererWasm (RESULTS.md, 0e): do not drop them.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmBuildNative>true</WasmBuildNative>
+    <WasmEnableSIMD>false</WasmEnableSIMD>
+    <WasmStripILAfterAOT>false</WasmStripILAfterAOT>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Data types are created by XmlSerializer/Newtonsoft/reflection: keep their constructors when trimming -->
+    <TrimmerRootAssembly Include="HandsLiftedApp.Data" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" VersionOverride="3.119.4" />
+    <ProjectReference Include="..\HandsLiftedApp.Rendering\HandsLiftedApp.Rendering.csproj" />
+    <ProjectReference Include="..\HandsLiftedApp.Data\HandsLiftedApp.Data.csproj" />
+    <ProjectReference Include="..\HandsLiftedApp.Portal\HandsLiftedApp.Portal.csproj" />
+  </ItemGroup>
+
+</Project>

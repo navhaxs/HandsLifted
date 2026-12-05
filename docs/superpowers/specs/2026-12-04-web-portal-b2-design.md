@@ -122,6 +122,7 @@ Candidates:
 1. **Rendering extraction**: done (library, seams, goldens).
 2. **Headless data + `IMediaStore`** on desktop (section 5, steps 1-2). No user-visible change.
 3. **Vertical slice**: web core compiled with the headless data library; a minimal page that takes lyrics and a theme and shows a live slide preview, hosted statically. Includes AOT and trimming measurements, Web Worker setup, WASM goldens, a second real font, and a mobile browser check. Gate: startup and draw budgets from section 3.
+   **Status (2026-12-05): first slice running** (`HandsLiftedApp.WebCore`, `tools\web.ps1`; see CLAUDE.md "Web core"): lyrics + theme controls + live preview and thumbnails, rendering in a Web Worker, three real font families (dev-only Windows fonts), ready in ~0.9 s, 1280-wide draw 55-130 ms, 4.0 MB brotli download, mobile layout checked in an emulated viewport only. Not yet done: AOT comparison, WASM goldens against the desktop PNGs through this page, OFL fonts, a real-device mobile check, hosting.
 4. **Portal MVP**: backend chosen, auth, a plan with song slots and a lyrics editor with preview; desktop fetches a plan into a playlist.
 5. **Talk, announcement and media slots**, uploads and the status view; theme editing.
 6. **Elvanto import**: through the desktop app or a serverless function (the API key never reaches the browser). Verify auth model, rate limits and Elvanto's future before committing.

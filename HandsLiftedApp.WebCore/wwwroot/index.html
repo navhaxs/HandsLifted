@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VisionScreens portal - slide preview</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>VisionScreens <span>portal preview</span></h1>
+    <div id="status">starting...</div>
+  </header>
+
+  <main>
+    <section class="editor">
+      <h2>Song</h2>
+      <label>Title <input id="title" value="Amazing Grace"></label>
+      <label>Copyright <input id="copyright" value="Public Domain"></label>
+      <label class="check"><input id="titleSlide" type="checkbox" checked> Show a title slide first</label>
+      <label>Lyrics <small>(a blank line starts a new slide)</small>
+        <textarea id="lyrics" rows="12" spellcheck="false">Amazing grace, how sweet the sound
+That saved a wretch like me
+I once was lost, but now am found
+Was blind, but now I see
+
+'Twas grace that taught my heart to fear
+And grace my fears relieved
+How precious did that grace appear
+The hour I first believed</textarea>
+      </label>
+
+      <h2>Theme</h2>
+      <div class="grid" id="themeControls">
+        <label>Font <select id="fontFamily"></select></label>
+        <label>Size <input id="fontSize" type="number" min="20" max="300" step="2"></label>
+        <label>Line height <input id="lineHeightEm" type="number" min="0.8" max="2.5" step="0.05"></label>
+        <label>Text colour <input id="textColour" type="color"></label>
+        <label>Background <input id="backgroundColour" type="color"></label>
+        <label>Alignment
+          <select id="textAlignment"><option>Left</option><option>Center</option><option>Right</option><option>Justify</option></select>
+        </label>
+        <label class="check"><input id="bold" type="checkbox"> Bold</label>
+        <label class="check"><input id="italic" type="checkbox"> Italic</label>
+        <label class="check"><input id="autofit" type="checkbox"> Shrink to fit</label>
+        <label class="check"><input id="shadow" type="checkbox"> Drop shadow</label>
+        <label>Shadow blur <input id="shadowBlur" type="number" min="0" max="60" step="1"></label>
+        <label>Title size <input id="titleFontSize" type="number" min="20" max="300" step="2"></label>
+      </div>
+      <details>
+        <summary>Theme record (the JSON the portal would sync)</summary>
+        <pre id="themeJson"></pre>
+      </details>
+    </section>
+
+    <section class="preview">
+      <div class="stage"><canvas id="canvas" width="960" height="540"></canvas></div>
+      <div class="nav">
+        <button id="prev">&larr;</button>
+        <span id="position"></span>
+        <button id="next">&rarr;</button>
+        <span id="timing" class="muted"></span>
+      </div>
+      <div id="thumbs"></div>
+    </section>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
