@@ -17,6 +17,7 @@ namespace HandsLiftedApp.Core.Views.PortalSync
     {
         private readonly PortalSyncService _service;
         private IReadOnlyList<PlanRecord> _plans = Array.Empty<PlanRecord>();
+        private List<PortalConflict> _conflicts = new();
 
         public PortalSyncWindow() : this(new PortalSyncService())
         {
@@ -30,13 +31,16 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             EmailBox.Text = service.State.Email;
 
             SignInButton.Click += async (_, _) => await Guard(SignIn);
-            SignOutButton.Click += (_, _) => { _service.SignOut(); _plans = Array.Empty<PlanRecord>(); PlanList.ItemsSource = null; PushList.ItemsSource = null; ShowState(); Say(""); };
+            SignOutButton.Click += (_, _) => { _service.SignOut(); _plans = Array.Empty<PlanRecord>(); PlanList.ItemsSource = null; PushList.ItemsSource = null; SetConflicts(Array.Empty<PortalConflict>()); ShowState(); Say(""); };
             PullButton.Click += async (_, _) => await Guard(Pull);
             OpenPlanButton.Click += (_, _) => OpenSelectedPlan();
             PlanList.SelectionChanged += (_, _) => OpenPlanButton.IsEnabled = PlanList.SelectedIndex >= 0;
             FindPushButton.Click += async (_, _) => await Guard(FindPush);
             PushButton.Click += async (_, _) => await Guard(Push);
             PushList.SelectionChanged += (_, _) => PushButton.IsEnabled = PushList.SelectedItems?.Count > 0;
+            ConflictList.SelectionChanged += (_, _) => UpdateConflictButtons();
+            KeepMineButton.Click += async (_, _) => await Guard(KeepMine);
+            KeepPortalsButton.Click += (_, _) => KeepPortals();
             Opened += async (_, _) => { if (await _service.TryResumeAsync()) { ShowState(); Say("Signed in again from last time."); } };
             ShowState();
         }
@@ -88,7 +92,62 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             var report = await _service.PullAsync();
             _plans = report.Plans;
             PlanList.ItemsSource = _plans.Select(p => $"{p.Date:yyyy-MM-dd}  {p.Name}  ({p.Slots.Count} slots)").ToList();
+            SetConflicts(report.Conflicts); // a pull sees every conflict there is, so it replaces the list
             Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
+        }
+
+        private void SetConflicts(IEnumerable<PortalConflict> conflicts)
+        {
+            _conflicts = conflicts.ToList();
+            ConflictList.ItemsSource = _conflicts;
+            ConflictPanel.IsVisible = _conflicts.Count > 0;
+            UpdateConflictButtons();
+        }
+
+        /// <summary>Keeps the list as is, minus what was settled, plus anything new the portal just reported.</summary>
+        private void MergeConflicts(IEnumerable<PortalConflict> found)
+        {
+            var fresh = found.ToList();
+            SetConflicts(fresh.Concat(_conflicts.Where(c => fresh.All(f => f.Id != c.Id))));
+        }
+
+        private PortalConflict? SelectedConflict =>
+            ConflictList.SelectedIndex >= 0 && ConflictList.SelectedIndex < _conflicts.Count ? _conflicts[ConflictList.SelectedIndex] : null;
+
+        private void UpdateConflictButtons()
+        {
+            KeepPortalsButton.IsEnabled = SelectedConflict != null;
+            KeepMineButton.IsEnabled = SelectedConflict != null && _service.Session?.CanEditLibrary == true;
+        }
+
+        private async System.Threading.Tasks.Task KeepMine()
+        {
+            if (SelectedConflict is not { } conflict) return;
+            Say($"Sending your copy of \"{conflict.LocalName}\"...");
+            var report = await _service.KeepMineAsync(conflict);
+            var rest = _conflicts.Where(c => c.Id != conflict.Id);
+            SetConflicts(report.Conflicts.Concat(rest)); // refused again: the portal copy changed once more; its newest copy replaces the old one
+            Say(report.Accepted > 0 ? $"Kept yours: \"{conflict.LocalName}\" is now the portal's copy." : report.Summary,
+                string.Join(Environment.NewLine, report.Notes));
+        }
+
+        private void KeepPortals()
+        {
+            if (SelectedConflict is not { } conflict) return;
+            try
+            {
+                var backup = _service.KeepPortalsCopy(conflict);
+                SetConflicts(_conflicts.Where(c => c.Id != conflict.Id));
+                Say(backup == null
+                        ? $"\"{conflict.LocalName}\" is no longer on this computer; nothing was replaced."
+                        : $"Kept the portal's copy of \"{conflict.LocalName}\".",
+                    backup == null ? "" : $"Your previous copy is saved at {backup}");
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "PortalSync: could not keep the portal's copy");
+                Say("Nothing was changed: " + ex.Message);
+            }
         }
 
         private System.Threading.Tasks.Task FindPush()
@@ -110,6 +169,7 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             Say($"Sending {chosen.Count}...");
             var report = await _service.PushAsync(chosen);
             PushList.ItemsSource = _service.FindPushCandidates();
+            MergeConflicts(report.Conflicts);
             Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
         }
 

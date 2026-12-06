@@ -113,6 +113,41 @@ namespace HandsLiftedApp.Core.PortalSync
             return report;
         }
 
+        /// <summary>"Keep mine": replaces the portal's copy with this computer's. Call on the UI thread. Fails (and says so) if the
+        /// portal copy changed again in the meantime; the returned report then carries the newer conflict.</summary>
+        public async Task<PushReport> KeepMineAsync(PortalConflict conflict, CancellationToken ct = default)
+        {
+            var client = _client ?? throw new PortalException("Sign in first.");
+            if (Session is not { CanEditLibrary: true })
+                throw new PortalException("Only an admin or editor can send songs and themes to the portal.");
+            var pusher = Pusher();
+            var envelope = pusher.BuildOverwrite(conflict) ?? throw new PortalException("That item is no longer on this computer.");
+            var sent = new[] { new PushCandidate(conflict.Kind, conflict.Id, conflict.LocalName, false) };
+            var report = pusher.Record(sent, await client.PushAsync(new[] { envelope }, ct));
+            Save();
+            return report;
+        }
+
+        /// <summary>"Keep the portal's": replaces this computer's copy with the portal's. The replaced copy is first written to
+        /// <c>Portal conflict backups</c> in the app data folder. Returns the backup file's path (null if nothing was replaced).</summary>
+        public string? KeepPortalsCopy(PortalConflict conflict)
+        {
+            string? path = null;
+            var replaced = new PortalSyncApplier(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State)
+                .Overwrite(conflict, json =>
+                {
+                    // written before anything is replaced: if this throws, nothing was changed
+                    var folder = Path.Combine(Constants.APP_DATA_DIR, "Portal conflict backups");
+                    Directory.CreateDirectory(folder);
+                    var invalid = Path.GetInvalidFileNameChars();
+                    var safeName = string.Concat(conflict.LocalName.Select(c => invalid.Contains(c) ? '_' : c));
+                    path = Path.Combine(folder, $"{safeName} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.json");
+                    File.WriteAllText(path, json);
+                });
+            if (replaced) Save();
+            return replaced ? path : null;
+        }
+
         public PlanPlaylistResult BuildPlaylist(PlanRecord plan) =>
             PlanPlaylistWriter.Write(plan, Path.Combine(Constants.APP_DATA_DIR, "Portal plans"), ScriptureTranslation,
                 id => Globals.Instance.SongLibraryIndex.Resolve(id) != null);

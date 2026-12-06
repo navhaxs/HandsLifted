@@ -326,6 +326,91 @@ public class PortalSyncTests
     }
 
     [TestMethod]
+    public void A_pull_conflict_is_reported_with_the_portals_copy()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 1)));
+        _songs.Resolve(id)!.Title = "Mine";
+
+        var report = Applier().Apply(Pull(SongEnvelope(Song(id, "Theirs", "one"), 2)));
+
+        var conflict = report.Conflicts.Single();
+        Assert.AreEqual("Mine", conflict.LocalName);
+        Assert.AreEqual("Theirs", conflict.ServerName);
+        Assert.AreEqual(2, conflict.Server.Meta.Version);
+    }
+
+    [TestMethod]
+    public void Keeping_the_portals_copy_replaces_mine_after_writing_a_backup_and_ends_the_conflict()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 1)));
+        _songs.Resolve(id)!.Title = "Mine";
+        var conflict = Applier().Apply(Pull(SongEnvelope(Song(id, "Theirs", "one"), 2))).Conflicts.Single();
+        string? backup = null;
+
+        Assert.IsTrue(Applier().Overwrite(conflict, json => backup = json));
+
+        Assert.AreEqual("Theirs", _songs.Resolve(id)!.Title);
+        Assert.AreEqual("Mine", PortalJson.Deserialize<SongRecord>(backup!)!.Title, "the replaced copy was handed over first");
+        Assert.AreEqual(2, _state.Applied[id].Version);
+        Assert.AreEqual(0, Pusher().FindCandidates().Count, "no longer edited here");
+        Assert.AreEqual(0, Applier().Apply(Pull(SongEnvelope(Song(id, "Theirs", "one"), 2))).Conflicts.Count);
+    }
+
+    [TestMethod]
+    public void Keeping_mine_pushes_my_copy_with_the_portals_current_version()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 1)));
+        _songs.Resolve(id)!.Title = "Mine";
+        var conflict = Applier().Apply(Pull(SongEnvelope(Song(id, "Theirs", "one"), 5))).Conflicts.Single();
+
+        var envelope = Pusher().BuildOverwrite(conflict)!;
+        var report = Pusher().Record(
+            new[] { new PushCandidate(PushKind.Song, id, "Mine", false) }, Accepted(id, 6));
+
+        Assert.AreEqual(5, envelope.Meta.Version, "the portal accepts a push that carries its current version");
+        Assert.AreEqual("Mine", PortalJson.Deserialize<SongRecord>(envelope.Data.GetRawText())!.Title);
+        Assert.AreEqual(1, report.Accepted);
+        Assert.AreEqual(6, _state.Applied[id].Version);
+        Assert.AreEqual(0, Pusher().FindCandidates().Count);
+    }
+
+    [TestMethod]
+    public void A_rejected_push_becomes_a_conflict_to_resolve()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 1)));
+        _songs.Resolve(id)!.Title = "Mine";
+        var candidates = Pusher().FindCandidates();
+
+        var report = Pusher().Record(candidates, new PushResult(new[]
+            { new PushItemResult(id, PushOutcome.Rejected, null, SongEnvelope(Song(id, "Theirs", "one"), 2)) }));
+
+        var conflict = report.Conflicts.Single();
+        Assert.AreEqual("Theirs", conflict.ServerName);
+        Assert.AreEqual(2, conflict.Server.Meta.Version);
+    }
+
+    [TestMethod]
+    public void A_theme_conflict_can_be_resolved_either_way()
+    {
+        var theme = new BaseSlideTheme { Name = "Blue", FontSize = 60 };
+        Applier().Apply(Pull(ThemeEnvelope(theme, 1)));
+        _themes.Themes.Single(t => t.Id == theme.Id).FontSize = 80;
+        var theirs = new BaseSlideTheme { Id = theme.Id, Name = "Blue", FontSize = 90 };
+        var conflict = Applier().Apply(Pull(ThemeEnvelope(theirs, 2))).Conflicts.Single();
+
+        var mine = Pusher().BuildOverwrite(conflict)!;
+        Assert.AreEqual(80, PortalJson.Deserialize<ThemeRecord>(mine.Data.GetRawText())!.FontSize);
+        Assert.AreEqual(2, mine.Meta.Version);
+
+        Assert.IsTrue(Applier().Overwrite(conflict, _ => { }));
+        Assert.AreEqual(90, _themes.Themes.Single(t => t.Id == theme.Id).FontSize);
+    }
+
+    [TestMethod]
     public void Sync_state_survives_a_restart()
     {
         var id = Guid.NewGuid();

@@ -36,6 +36,19 @@
                 <ListBox Height="150" Name="PlanList" />
                 <Button Content="Open as playlist" HorizontalAlignment="Left" IsEnabled="False" Name="OpenPlanButton" />
 
+                <StackPanel IsVisible="False" Name="ConflictPanel" Spacing="6">
+                    <TextBlock FontWeight="SemiBold" Text="Conflicts: changed here and on the portal" />
+                    <TextBlock
+                        Opacity="0.7"
+                        Text="Pick one and choose which version to keep. Keeping the portal's copy saves this computer's copy to the Portal conflict backups folder first."
+                        TextWrapping="Wrap" />
+                    <ListBox Height="110" Name="ConflictList" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Keep mine (replace the portal's)" IsEnabled="False" Name="KeepMineButton" />
+                        <Button Content="Keep the portal's (replace mine)" IsEnabled="False" Name="KeepPortalsButton" />
+                    </StackPanel>
+                </StackPanel>
+
                 <StackPanel Name="PushPanel" Spacing="6">
                     <TextBlock FontWeight="SemiBold" Text="Send to portal (admin / editor)" />
                     <Button Content="Find songs and themes to send" HorizontalAlignment="Left" Name="FindPushButton" />

@@ -21,8 +21,11 @@ namespace HandsLiftedApp.Core.PortalSync
     }
 
     /// <summary>What a push did, in words a person can read.</summary>
-    public sealed record PushReport(int Accepted, IReadOnlyList<string> Notes)
+    public sealed record PushReport(int Accepted, IReadOnlyList<string> Notes, IReadOnlyList<PortalConflict>? Conflicts = null)
     {
+        /// <summary>Records the portal refused because its copy changed: the person can now keep either side.</summary>
+        public IReadOnlyList<PortalConflict> Conflicts { get; init; } = Conflicts ?? Array.Empty<PortalConflict>();
+
         public string Summary => Notes.Count == 0 ? $"Sent {Accepted}." : $"Sent {Accepted}; {Notes.Count} not sent (see below).";
     }
 
@@ -100,6 +103,7 @@ namespace HandsLiftedApp.Core.PortalSync
         {
             var notes = new List<string>();
             var accepted = 0;
+            var conflicts = new List<PortalConflict>();
             foreach (var r in result.Results)
             {
                 var candidate = sent.FirstOrDefault(c => c.Id == r.Id);
@@ -115,13 +119,43 @@ namespace HandsLiftedApp.Core.PortalSync
                 else
                 {
                     var why = r.ServerCopy != null
-                        ? "it was changed on the server since you last pulled; pull first, then decide which version to keep"
+                        ? "it was changed on the server since you last pulled; choose which version to keep under Conflicts"
                         : (string.IsNullOrWhiteSpace(r.Message) ? "the server refused it" : r.Message);
                     notes.Add($"\"{name}\" was not sent: {why}.");
+                    if (r.ServerCopy != null && candidate != null) conflicts.Add(ConflictFrom(candidate, r.ServerCopy));
                 }
             }
 
-            return new PushReport(accepted, notes);
+            return new PushReport(accepted, notes, conflicts);
+        }
+
+        private PortalConflict ConflictFrom(PushCandidate candidate, RecordEnvelope server)
+        {
+            string serverName;
+            try
+            {
+                serverName = candidate.Kind == PushKind.Theme
+                    ? ThemeName(PortalJson.Deserialize<ThemeRecord>(server.Data.GetRawText())?.Name)
+                    : SongName(PortalJson.Deserialize<SongRecord>(server.Data.GetRawText())?.Title);
+            }
+            catch (JsonException)
+            {
+                serverName = candidate.Name;
+            }
+
+            return new PortalConflict(candidate.Kind, candidate.Id, candidate.Name, serverName, server);
+        }
+
+        /// <summary>"Keep mine": this computer's copy, carrying the portal's current version so the portal accepts it.</summary>
+        public RecordEnvelope? BuildOverwrite(PortalConflict conflict)
+        {
+            var version = conflict.Server.Meta.Version;
+            var now = DateTimeOffset.UtcNow;
+            if (conflict.Kind == PushKind.Theme)
+                return _themes.Themes.FirstOrDefault(t => t.Id == conflict.Id) is { } theme
+                    ? Envelope("themes", conflict.Id, version, now, ThemeMapper.ToRecord(theme, version, now, false, _media)) : null;
+            return _songs.Resolve(conflict.Id) is { } song
+                ? Envelope("songs", conflict.Id, version, now, SongMapper.ToRecord(song, version, now, false, _media)) : null;
         }
 
         private static RecordEnvelope Envelope<T>(string collection, Guid id, int version, DateTimeOffset now, T record)

@@ -10,11 +10,25 @@ using HandsLiftedApp.Portal;
 
 namespace HandsLiftedApp.Core.PortalSync
 {
+    /// <summary>A song or theme changed both here and on the server. <see cref="Server"/> is the portal's current copy, so the
+    /// person can keep either: theirs replaces this computer's copy, or this computer's replaces theirs on the portal.</summary>
+    public sealed record PortalConflict(PushKind Kind, Guid Id, string LocalName, string ServerName, RecordEnvelope Server)
+    {
+        public string Label => $"{(Kind == PushKind.Song ? "Song" : "Theme")}: {LocalName}" +
+                               (string.Equals(LocalName, ServerName, StringComparison.Ordinal) ? "" : $"  (portal calls it \"{ServerName}\")") +
+                               $"  (portal version {Server.Meta.Version})";
+
+        public override string ToString() => Label;
+    }
+
     /// <summary>What a pull changed on this computer, in words a person can read on Saturday.</summary>
     public sealed record PullReport(
         int SongsAdded, int SongsUpdated, int ThemesAdded, int ThemesUpdated,
-        IReadOnlyList<string> Notes, IReadOnlyList<PlanRecord> Plans)
+        IReadOnlyList<string> Notes, IReadOnlyList<PlanRecord> Plans,
+        IReadOnlyList<PortalConflict>? Conflicts = null)
     {
+        public IReadOnlyList<PortalConflict> Conflicts { get; init; } = Conflicts ?? Array.Empty<PortalConflict>();
+
         public string Summary =>
             $"Songs: {SongsAdded} new, {SongsUpdated} updated. Themes: {ThemesAdded} new, {ThemesUpdated} updated. Plans: {Plans.Count}.";
     }
@@ -50,6 +64,7 @@ namespace HandsLiftedApp.Core.PortalSync
             var notes = new List<string>();
             int songsAdded = 0, songsUpdated = 0, themesAdded = 0, themesUpdated = 0;
             var plans = new List<PlanRecord>();
+            var conflicts = new List<PortalConflict>();
 
             // themes first: songs refer to them
             foreach (var e in pull.Records.Where(r => r.Collection == "themes"))
@@ -84,6 +99,7 @@ namespace HandsLiftedApp.Core.PortalSync
                         break;
                     case Action.Conflict:
                         notes.Add($"Theme \"{name}\" was changed here and on the server; kept this computer's version.");
+                        conflicts.Add(new PortalConflict(PushKind.Theme, e.Meta.Id, string.IsNullOrWhiteSpace(local!.Name) ? name : local.Name, name, e));
                         break;
                 }
             }
@@ -129,6 +145,7 @@ namespace HandsLiftedApp.Core.PortalSync
                         break;
                     case Action.Conflict:
                         notes.Add($"Song \"{name}\" was changed here and on the server; kept this computer's version.");
+                        conflicts.Add(new PortalConflict(PushKind.Song, e.Meta.Id, string.IsNullOrWhiteSpace(local!.Title) ? name : local.Title, name, e));
                         break;
                 }
             }
@@ -141,7 +158,41 @@ namespace HandsLiftedApp.Core.PortalSync
 
             _state.LastPull = pull.ServerTime;
             return new PullReport(songsAdded, songsUpdated, themesAdded, themesUpdated, notes,
-                plans.OrderByDescending(p => p.Date).ToList());
+                plans.OrderByDescending(p => p.Date).ToList(), conflicts);
+        }
+
+        /// <summary>"Keep the portal's": replaces this computer's copy with the conflict's server copy and records it as applied.
+        /// The replaced local copy is handed to <paramref name="saveBackup"/> (as JSON) before anything changes. UI thread only.</summary>
+        public bool Overwrite(PortalConflict conflict, Action<string> saveBackup)
+        {
+            var e = conflict.Server;
+            if (conflict.Kind == PushKind.Theme)
+            {
+                var record = PortalJson.Deserialize<ThemeRecord>(e.Data.GetRawText());
+                var local = _themes.Themes.FirstOrDefault(t => t.Id == conflict.Id);
+                if (record == null || local == null) return false;
+                var backup = PortalJson.Serialize(ThemeMapper.ToRecord(local, 0, DateTimeOffset.UnixEpoch, false, _media));
+                saveBackup(backup);
+                var incoming = ThemeMapper.ToTheme(record, _media);
+                local.CopyFrom(incoming);
+                _themes.SaveNow(local.Id);
+                MarkApplied(e.Meta, Hash(ThemeMapper.ToRecord(incoming, 0, DateTimeOffset.UnixEpoch, false, _media)));
+                return true;
+            }
+            else
+            {
+                var record = PortalJson.Deserialize<SongRecord>(e.Data.GetRawText());
+                var local = _songs.Resolve(conflict.Id);
+                if (record == null || local == null) return false;
+                var backup = PortalJson.Serialize(SongMapper.ToRecord(local, 0, DateTimeOffset.UnixEpoch, false, _media));
+                saveBackup(backup);
+                var incoming = SongMapper.ToSong(record, _media);
+                CopyInto(local, incoming);
+                _songs.NotifyChanged(local.UUID);
+                _songs.SaveNow(local.UUID);
+                MarkApplied(e.Meta, Hash(SongMapper.ToRecord(incoming, 0, DateTimeOffset.UnixEpoch, false, _media)));
+                return true;
+            }
         }
 
         private enum Action { Add, Update, Same, Conflict, Skip }
