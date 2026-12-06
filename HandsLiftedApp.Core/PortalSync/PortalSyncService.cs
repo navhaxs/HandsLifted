@@ -63,6 +63,8 @@ namespace HandsLiftedApp.Core.PortalSync
             var client = ClientFor(url);
             var session = await client.SignInAsync(email.Trim(), password, ct);
             _client = client;
+            // another portal has other records and versions: what was pulled from the old one says nothing about it
+            if (!string.Equals(State.ServerUrl.TrimEnd('/'), url.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase)) State.LastPull = null;
             State.ServerUrl = url.Trim();
             State.Email = session.Email;
             State.Token = session.Token;
@@ -78,15 +80,32 @@ namespace HandsLiftedApp.Core.PortalSync
             Save();
         }
 
-        /// <summary>Pulls everything from the server and applies it. Call on the UI thread.</summary>
-        public async Task<PullReport> PullAsync(CancellationToken ct = default)
+        /// <summary>How far back an incremental pull looks before the last pull's server time. Re-seeing a record is harmless
+        /// (it hashes the same or is skipped), missing one is not, so this is deliberately generous.</summary>
+        internal static readonly TimeSpan PullOverlap = TimeSpan.FromMinutes(2);
+
+        /// <summary>Fetches what a pull needs. Songs and themes come since the last pull (everything when <paramref name="full"/> or
+        /// when there has been no pull); plans always come whole, because the window lists them and they are few.</summary>
+        internal static async Task<PullResponse> FetchAsync(
+            Func<DateTimeOffset?, string[], Task<PullResponse>> fetch, PortalSyncState state, bool full)
+        {
+            DateTimeOffset? since = full || state.LastPull == null ? null : state.LastPull.Value - PullOverlap;
+            var libraries = await fetch(since, new[] { "songs", "themes" });
+            var plans = await fetch(null, new[] { "plans" });
+            return libraries with { Records = libraries.Records.Concat(plans.Records).ToList() };
+        }
+
+        /// <summary>Pulls from the server and applies it: only what changed since the last pull, or everything when
+        /// <paramref name="full"/> (a full pull also re-lists conflicts the incremental one no longer sees). Call on the UI thread.</summary>
+        public async Task<PullReport> PullAsync(bool full = false, CancellationToken ct = default)
         {
             var client = _client ?? throw new PortalException("Sign in first.");
-            var pull = await client.PullAsync(null, new[] { "songs", "themes", "plans" }, ct);
+            var wasFull = full || State.LastPull == null;
+            var pull = await FetchAsync((since, collections) => client.PullAsync(since, collections, ct), State, full);
             var report = new PortalSyncApplier(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State)
                 .Apply(pull);
             Save();
-            return report;
+            return report with { Full = wasFull };
         }
 
         private PortalSyncPusher Pusher() => new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, State);

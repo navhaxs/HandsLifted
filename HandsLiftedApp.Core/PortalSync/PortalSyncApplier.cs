@@ -29,8 +29,12 @@ namespace HandsLiftedApp.Core.PortalSync
     {
         public IReadOnlyList<PortalConflict> Conflicts { get; init; } = Conflicts ?? Array.Empty<PortalConflict>();
 
+        /// <summary>True when this pull looked at everything (so <see cref="Conflicts"/> is the complete list), false when it
+        /// only looked at what changed since the last pull.</summary>
+        public bool Full { get; init; } = true;
+
         public string Summary =>
-            $"Songs: {SongsAdded} new, {SongsUpdated} updated. Themes: {ThemesAdded} new, {ThemesUpdated} updated. Plans: {Plans.Count}.";
+            $"{(Full ? "Pulled everything" : "Pulled changes")}. Songs: {SongsAdded} new, {SongsUpdated} updated. Themes: {ThemesAdded} new, {ThemesUpdated} updated. Plans: {Plans.Count}.";
     }
 
     /// <summary>
@@ -65,6 +69,7 @@ namespace HandsLiftedApp.Core.PortalSync
             int songsAdded = 0, songsUpdated = 0, themesAdded = 0, themesUpdated = 0;
             var plans = new List<PlanRecord>();
             var conflicts = new List<PortalConflict>();
+            var incomplete = false;
 
             // themes first: songs refer to them
             foreach (var e in pull.Records.Where(r => r.Collection == "themes"))
@@ -125,6 +130,7 @@ namespace HandsLiftedApp.Core.PortalSync
                         if (string.IsNullOrWhiteSpace(directory))
                         {
                             notes.Add($"Song \"{name}\" was not added: no song library folder is set up (Setup > Song libraries).");
+                            incomplete = true;
                             break;
                         }
 
@@ -156,7 +162,9 @@ namespace HandsLiftedApp.Core.PortalSync
                 if (plan != null) plans.Add(plan with { Meta = e.Meta });
             }
 
-            _state.LastPull = pull.ServerTime;
+            // A song that could not be added must come again next time, and an incremental pull would not bring it back:
+            // leave the pull time where it was so the next pull covers the same ground.
+            if (!incomplete) _state.LastPull = pull.ServerTime;
             return new PullReport(songsAdded, songsUpdated, themesAdded, themesUpdated, notes,
                 plans.OrderByDescending(p => p.Date).ToList(), conflicts);
         }

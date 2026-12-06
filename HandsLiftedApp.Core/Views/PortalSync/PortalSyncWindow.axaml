@@ -31,7 +31,14 @@
                     <TextBlock Name="WhoText" VerticalAlignment="Center" />
                     <Button Content="Sign out" Name="SignOutButton" />
                 </StackPanel>
-                <Button Content="Pull from portal" HorizontalAlignment="Left" Name="PullButton" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Pull from portal" Name="PullButton" />
+                    <Button Content="Pull everything again" Name="PullAllButton" />
+                </StackPanel>
+                <TextBlock
+                    Opacity="0.7"
+                    Text="Pulling fetches only what changed on the portal since last time. Pull everything again if something looks missing."
+                    TextWrapping="Wrap" />
                 <TextBlock FontWeight="SemiBold" Text="Service plans" />
                 <ListBox Height="150" Name="PlanList" />
                 <Button Content="Open as playlist" HorizontalAlignment="Left" IsEnabled="False" Name="OpenPlanButton" />

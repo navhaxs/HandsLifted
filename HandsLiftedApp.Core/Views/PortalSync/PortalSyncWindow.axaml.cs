@@ -32,7 +32,8 @@ namespace HandsLiftedApp.Core.Views.PortalSync
 
             SignInButton.Click += async (_, _) => await Guard(SignIn);
             SignOutButton.Click += (_, _) => { _service.SignOut(); _plans = Array.Empty<PlanRecord>(); PlanList.ItemsSource = null; PushList.ItemsSource = null; SetConflicts(Array.Empty<PortalConflict>()); ShowState(); Say(""); };
-            PullButton.Click += async (_, _) => await Guard(Pull);
+            PullButton.Click += async (_, _) => await Guard(() => Pull());
+            PullAllButton.Click += async (_, _) => await Guard(() => Pull(true));
             OpenPlanButton.Click += (_, _) => OpenSelectedPlan();
             PlanList.SelectionChanged += (_, _) => OpenPlanButton.IsEnabled = PlanList.SelectedIndex >= 0;
             FindPushButton.Click += async (_, _) => await Guard(FindPush);
@@ -86,13 +87,15 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             await Pull();
         }
 
-        private async System.Threading.Tasks.Task Pull()
+        private async System.Threading.Tasks.Task Pull(bool full = false)
         {
-            Say("Pulling...");
-            var report = await _service.PullAsync();
+            Say(full ? "Pulling everything..." : "Pulling...");
+            var report = await _service.PullAsync(full);
             _plans = report.Plans;
             PlanList.ItemsSource = _plans.Select(p => $"{p.Date:yyyy-MM-dd}  {p.Name}  ({p.Slots.Count} slots)").ToList();
-            SetConflicts(report.Conflicts); // a pull sees every conflict there is, so it replaces the list
+            // a full pull sees every conflict there is, so it replaces the list; a pull of changes only sees the changed ones
+            if (report.Full) SetConflicts(report.Conflicts);
+            else MergeConflicts(report.Conflicts);
             Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
         }
 

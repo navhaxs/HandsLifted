@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.PortalSync;
@@ -171,6 +172,78 @@ public class PortalSyncTests
 
         Assert.IsNotNull(_songs.Resolve(id));
         StringAssert.Contains(report.Notes.Single(), "deleted on the server");
+    }
+
+    private static (List<(DateTimeOffset? Since, string Collections)> Calls, Func<DateTimeOffset?, string[], Task<PullResponse>> Fetch) RecordingFetch()
+    {
+        var calls = new List<(DateTimeOffset?, string)>();
+        return (calls, (since, collections) =>
+        {
+            calls.Add((since, string.Join(",", collections)));
+            return Task.FromResult(new PullResponse(DateTimeOffset.UtcNow, Array.Empty<RecordEnvelope>()));
+        });
+    }
+
+    [TestMethod]
+    public async Task The_first_pull_asks_for_everything()
+    {
+        var (calls, fetch) = RecordingFetch();
+
+        await PortalSyncService.FetchAsync(fetch, _state, full: false);
+
+        Assert.IsNull(calls[0].Since);
+        Assert.AreEqual("songs,themes", calls[0].Collections);
+    }
+
+    [TestMethod]
+    public async Task A_later_pull_asks_only_for_changes_since_the_last_one_with_some_overlap()
+    {
+        var last = new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+        _state.LastPull = last;
+        var (calls, fetch) = RecordingFetch();
+
+        await PortalSyncService.FetchAsync(fetch, _state, full: false);
+
+        Assert.AreEqual(last - PortalSyncService.PullOverlap, calls[0].Since);
+        Assert.IsTrue(PortalSyncService.PullOverlap > TimeSpan.Zero);
+    }
+
+    [TestMethod]
+    public async Task Pull_everything_ignores_the_last_pull_and_plans_always_come_whole()
+    {
+        _state.LastPull = DateTimeOffset.UtcNow;
+        var (calls, fetch) = RecordingFetch();
+
+        await PortalSyncService.FetchAsync(fetch, _state, full: true);
+        await PortalSyncService.FetchAsync(fetch, _state, full: false);
+
+        Assert.IsNull(calls[0].Since);
+        Assert.IsNull(calls[1].Since, "plans are fetched without a since, so the plan list is always complete");
+        Assert.AreEqual("plans", calls[1].Collections);
+        Assert.AreEqual("plans", calls[3].Collections);
+        Assert.IsNull(calls[3].Since);
+        Assert.IsNotNull(calls[2].Since);
+    }
+
+    [TestMethod]
+    public void A_song_that_could_not_be_added_keeps_the_pull_time_back_so_it_comes_again()
+    {
+        var before = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        _state.LastPull = before;
+
+        Applier(songDir: null).Apply(Pull(SongEnvelope(Song(Guid.NewGuid(), "Homeless", "one"), 1)));
+
+        Assert.AreEqual(before, _state.LastPull);
+    }
+
+    [TestMethod]
+    public void A_complete_pull_moves_the_pull_time_forward()
+    {
+        var response = Pull(SongEnvelope(Song(Guid.NewGuid(), "Home", "one"), 1));
+
+        Applier().Apply(response);
+
+        Assert.AreEqual(response.ServerTime, _state.LastPull);
     }
 
     [TestMethod]
