@@ -160,7 +160,7 @@ namespace HandsLiftedApp.Core.PortalSync
         private void MarkApplied(RecordMeta meta, string hash) =>
             _state.Applied[meta.Id] = new AppliedRecord { Version = meta.Version, Hash = hash };
 
-        private static string Hash<T>(T record) where T : notnull =>
+        internal static string Hash<T>(T record) where T : notnull =>
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(PortalJson.Serialize(record))));
 
         private static void CopyInto(SongItem target, SongItem source)

@@ -41,6 +41,10 @@ namespace HandsLiftedApp.Core.Models.Library
 
         public int Count => _byId.Count;
 
+        /// <summary>Every song currently known to the index (a snapshot, in no particular order).</summary>
+        public System.Collections.Generic.IReadOnlyList<SongItem> AllSongs() =>
+            System.Linq.Enumerable.ToList(System.Linq.Enumerable.Select(_byId.Values, e => e.Song));
+
         public SongItem? Resolve(Guid id) => _byId.TryGetValue(id, out var entry) ? entry.Song : null;
 
         /// <summary>

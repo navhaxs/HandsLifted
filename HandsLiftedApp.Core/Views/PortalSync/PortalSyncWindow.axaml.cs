@@ -30,10 +30,13 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             EmailBox.Text = service.State.Email;
 
             SignInButton.Click += async (_, _) => await Guard(SignIn);
-            SignOutButton.Click += (_, _) => { _service.SignOut(); _plans = Array.Empty<PlanRecord>(); PlanList.ItemsSource = null; ShowState(); Say(""); };
+            SignOutButton.Click += (_, _) => { _service.SignOut(); _plans = Array.Empty<PlanRecord>(); PlanList.ItemsSource = null; PushList.ItemsSource = null; ShowState(); Say(""); };
             PullButton.Click += async (_, _) => await Guard(Pull);
             OpenPlanButton.Click += (_, _) => OpenSelectedPlan();
             PlanList.SelectionChanged += (_, _) => OpenPlanButton.IsEnabled = PlanList.SelectedIndex >= 0;
+            FindPushButton.Click += async (_, _) => await Guard(FindPush);
+            PushButton.Click += async (_, _) => await Guard(Push);
+            PushList.SelectionChanged += (_, _) => PushButton.IsEnabled = PushList.SelectedItems?.Count > 0;
             Opened += async (_, _) => { if (await _service.TryResumeAsync()) { ShowState(); Say("Signed in again from last time."); } };
             ShowState();
         }
@@ -43,7 +46,8 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             var session = _service.Session;
             SignInPanel.IsVisible = session == null;
             SignedInPanel.IsVisible = session != null;
-            WhoText.Text = session == null ? "" : $"Signed in as {session.Email}";
+            WhoText.Text = session == null ? "" : $"Signed in as {session.Email} ({session.Role})";
+            PushPanel.IsVisible = session?.CanEditLibrary == true;
         }
 
         private void Say(string text, string notes = "")
@@ -84,6 +88,28 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             var report = await _service.PullAsync();
             _plans = report.Plans;
             PlanList.ItemsSource = _plans.Select(p => $"{p.Date:yyyy-MM-dd}  {p.Name}  ({p.Slots.Count} slots)").ToList();
+            Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
+        }
+
+        private System.Threading.Tasks.Task FindPush()
+        {
+            var candidates = _service.FindPushCandidates();
+            PushList.ItemsSource = candidates;
+            PushList.SelectedItems?.Clear();
+            foreach (var c in candidates.Where(c => !c.IsNew)) PushList.SelectedItems?.Add(c); // edited here: ticked; new here: your call
+            Say(candidates.Count == 0
+                ? "Nothing to send: everything here matches the portal."
+                : $"{candidates.Count} to consider. Edited ones are ticked; songs and themes new on this computer are not, tick the ones you want on the portal.");
+            return System.Threading.Tasks.Task.CompletedTask;
+        }
+
+        private async System.Threading.Tasks.Task Push()
+        {
+            var chosen = (PushList.SelectedItems ?? new System.Collections.ArrayList()).OfType<PushCandidate>().ToList();
+            if (chosen.Count == 0) return;
+            Say($"Sending {chosen.Count}...");
+            var report = await _service.PushAsync(chosen);
+            PushList.ItemsSource = _service.FindPushCandidates();
             Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
         }
 

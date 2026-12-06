@@ -13,7 +13,7 @@
             <TextBlock FontSize="18" FontWeight="SemiBold" Text="Portal sync" />
             <TextBlock
                 Opacity="0.7"
-                Text="Fetch songs, themes and service plans that your team prepared on the web portal. Nothing is sent back to the portal."
+                Text="Fetch songs, themes and service plans that your team prepared on the web portal, and send songs and themes you edited here back. Nothing is sent unless you tick it."
                 TextWrapping="Wrap" />
 
             <StackPanel Name="SignInPanel" Spacing="6">
@@ -35,6 +35,13 @@
                 <TextBlock FontWeight="SemiBold" Text="Service plans" />
                 <ListBox Height="150" Name="PlanList" />
                 <Button Content="Open as playlist" HorizontalAlignment="Left" IsEnabled="False" Name="OpenPlanButton" />
+
+                <StackPanel Name="PushPanel" Spacing="6">
+                    <TextBlock FontWeight="SemiBold" Text="Send to portal (admin / editor)" />
+                    <Button Content="Find songs and themes to send" HorizontalAlignment="Left" Name="FindPushButton" />
+                    <ListBox Height="150" Name="PushList" SelectionMode="Multiple,Toggle" />
+                    <Button Content="Send selected" HorizontalAlignment="Left" IsEnabled="False" Name="PushButton" />
+                </StackPanel>
             </StackPanel>
 
             <TextBlock Name="StatusText" TextWrapping="Wrap" />

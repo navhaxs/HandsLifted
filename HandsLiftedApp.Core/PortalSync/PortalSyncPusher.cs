@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using HandsLiftedApp.Core.Models.Library;
+using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Portal;
+
+namespace HandsLiftedApp.Core.PortalSync
+{
+    public enum PushKind { Song, Theme }
+
+    /// <summary>A song or theme on this computer that the server does not have in this form. <see cref="IsNew"/>: never synced
+    /// (it came from here), otherwise it was pulled or pushed before and has been edited since.</summary>
+    public sealed record PushCandidate(PushKind Kind, Guid Id, string Name, bool IsNew)
+    {
+        public string Label => $"{(Kind == PushKind.Song ? "Song" : "Theme")}: {Name}  ({(IsNew ? "new here" : "edited here")})";
+
+        public override string ToString() => Label;
+    }
+
+    /// <summary>What a push did, in words a person can read.</summary>
+    public sealed record PushReport(int Accepted, IReadOnlyList<string> Notes)
+    {
+        public string Summary => Notes.Count == 0 ? $"Sent {Accepted}." : $"Sent {Accepted}; {Notes.Count} not sent (see below).";
+    }
+
+    /// <summary>
+    /// Sends songs and themes from this computer to the portal. Pushing is always an explicit choice of records (never "all"):
+    /// <see cref="FindCandidates"/> lists what differs, the person ticks, <see cref="Build"/> + the client's push + <see cref="Record"/>
+    /// finish it. A push carries the version last seen (0 = new), so the server refuses it when someone else has changed that
+    /// record since: nothing on the server is ever overwritten silently. UI thread only (reads live library objects).
+    /// </summary>
+    public sealed class PortalSyncPusher
+    {
+        private readonly SongLibraryIndex _songs;
+        private readonly SlideThemeLibrary _themes;
+        private readonly PortalSyncState _state;
+        private readonly MediaPathMap _media;
+
+        public PortalSyncPusher(SongLibraryIndex songs, SlideThemeLibrary themes, PortalSyncState state, MediaPathMap? media = null)
+        {
+            _songs = songs;
+            _themes = themes;
+            _state = state;
+            _media = media ?? MediaPathMap.Default;
+        }
+
+        private string SongHash(SongItem s) =>
+            PortalSyncApplier.Hash(SongMapper.ToRecord(s, 0, DateTimeOffset.UnixEpoch, false, _media));
+
+        private string ThemeHash(BaseSlideTheme t) =>
+            PortalSyncApplier.Hash(ThemeMapper.ToRecord(t, 0, DateTimeOffset.UnixEpoch, false, _media));
+
+        /// <summary>Edited-here records first, then never-synced ones, each group by name.</summary>
+        public IReadOnlyList<PushCandidate> FindCandidates()
+        {
+            var found = new List<PushCandidate>();
+            foreach (var t in _themes.Themes)
+            {
+                if (!_state.Applied.TryGetValue(t.Id, out var applied)) found.Add(new PushCandidate(PushKind.Theme, t.Id, ThemeName(t.Name), true));
+                else if (applied.Hash != ThemeHash(t)) found.Add(new PushCandidate(PushKind.Theme, t.Id, ThemeName(t.Name), false));
+            }
+
+            foreach (var s in _songs.AllSongs())
+            {
+                if (!_state.Applied.TryGetValue(s.UUID, out var applied)) found.Add(new PushCandidate(PushKind.Song, s.UUID, SongName(s.Title), true));
+                else if (applied.Hash != SongHash(s)) found.Add(new PushCandidate(PushKind.Song, s.UUID, SongName(s.Title), false));
+            }
+
+            return found.OrderBy(c => c.IsNew).ThenBy(c => c.Kind).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        /// <summary>The envelopes to send for the chosen records (themes first, so a song never lands before its theme).</summary>
+        public IReadOnlyList<RecordEnvelope> Build(IEnumerable<PushCandidate> chosen)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var envelopes = new List<RecordEnvelope>();
+            foreach (var c in chosen.OrderBy(c => c.Kind == PushKind.Theme ? 0 : 1))
+            {
+                var version = _state.Applied.TryGetValue(c.Id, out var applied) ? applied.Version : 0;
+                if (c.Kind == PushKind.Theme)
+                {
+                    var theme = _themes.Themes.FirstOrDefault(t => t.Id == c.Id);
+                    if (theme != null) envelopes.Add(Envelope("themes", c.Id, version, now, ThemeMapper.ToRecord(theme, version, now, false, _media)));
+                }
+                else if (_songs.Resolve(c.Id) is { } song)
+                {
+                    envelopes.Add(Envelope("songs", c.Id, version, now, SongMapper.ToRecord(song, version, now, false, _media)));
+                }
+            }
+
+            return envelopes;
+        }
+
+        /// <summary>Notes what the server answered: accepted records count as applied (so they stop showing as edited);
+        /// rejected ones stay as they are and are explained.</summary>
+        public PushReport Record(IReadOnlyList<PushCandidate> sent, PushResult result)
+        {
+            var notes = new List<string>();
+            var accepted = 0;
+            foreach (var r in result.Results)
+            {
+                var candidate = sent.FirstOrDefault(c => c.Id == r.Id);
+                var name = candidate?.Name ?? r.Id.ToString();
+                if (r.Outcome == PushOutcome.Accepted && r.NewVersion is { } version && candidate != null)
+                {
+                    var hash = candidate.Kind == PushKind.Theme
+                        ? _themes.Themes.Where(t => t.Id == r.Id).Select(ThemeHash).FirstOrDefault()
+                        : _songs.Resolve(r.Id) is { } s ? SongHash(s) : null;
+                    if (hash != null) _state.Applied[r.Id] = new AppliedRecord { Version = version, Hash = hash };
+                    accepted++;
+                }
+                else
+                {
+                    var why = r.ServerCopy != null
+                        ? "it was changed on the server since you last pulled; pull first, then decide which version to keep"
+                        : (string.IsNullOrWhiteSpace(r.Message) ? "the server refused it" : r.Message);
+                    notes.Add($"\"{name}\" was not sent: {why}.");
+                }
+            }
+
+            return new PushReport(accepted, notes);
+        }
+
+        private static RecordEnvelope Envelope<T>(string collection, Guid id, int version, DateTimeOffset now, T record)
+        {
+            using var doc = JsonDocument.Parse(PortalJson.Serialize(record));
+            return new RecordEnvelope(collection, new RecordMeta(id, version, now), doc.RootElement.Clone());
+        }
+
+        private static string ThemeName(string? n) => string.IsNullOrWhiteSpace(n) ? "(unnamed theme)" : n;
+        private static string SongName(string? n) => string.IsNullOrWhiteSpace(n) ? "(untitled song)" : n;
+    }
+}

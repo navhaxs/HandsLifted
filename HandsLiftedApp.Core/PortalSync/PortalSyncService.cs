@@ -89,6 +89,30 @@ namespace HandsLiftedApp.Core.PortalSync
             return report;
         }
 
+        private PortalSyncPusher Pusher() => new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, State);
+
+        /// <summary>Songs and themes here that the server does not have in this form. Call on the UI thread.</summary>
+        public System.Collections.Generic.IReadOnlyList<PushCandidate> FindPushCandidates()
+        {
+            if (Session is not { CanEditLibrary: true })
+                throw new PortalException("Only an admin or editor can send songs and themes to the portal.");
+            return Pusher().FindCandidates();
+        }
+
+        /// <summary>Sends the chosen records. The server refuses any that someone changed there since the last pull.</summary>
+        public async Task<PushReport> PushAsync(System.Collections.Generic.IReadOnlyList<PushCandidate> chosen, CancellationToken ct = default)
+        {
+            var client = _client ?? throw new PortalException("Sign in first.");
+            if (Session is not { CanEditLibrary: true })
+                throw new PortalException("Only an admin or editor can send songs and themes to the portal.");
+            if (chosen.Count == 0) return new PushReport(0, Array.Empty<string>());
+            var pusher = Pusher();
+            var result = await client.PushAsync(pusher.Build(chosen), ct);
+            var report = pusher.Record(chosen, result);
+            Save();
+            return report;
+        }
+
         public PlanPlaylistResult BuildPlaylist(PlanRecord plan) =>
             PlanPlaylistWriter.Write(plan, Path.Combine(Constants.APP_DATA_DIR, "Portal plans"), ScriptureTranslation,
                 id => Globals.Instance.SongLibraryIndex.Resolve(id) != null);

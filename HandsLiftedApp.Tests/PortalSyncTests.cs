@@ -233,6 +233,98 @@ public class PortalSyncTests
         Assert.IsTrue(File.Exists(result.FilePath));
     }
 
+    private PortalSyncPusher Pusher() => new(_songs, _themes, _state);
+
+    private static PushResult Accepted(Guid id, int version) =>
+        new(new[] { new PushItemResult(id, PushOutcome.Accepted, version) });
+
+    [TestMethod]
+    public void A_song_pulled_and_untouched_is_not_offered_for_push()
+    {
+        Applier().Apply(Pull(SongEnvelope(Song(Guid.NewGuid(), "Same", "one"), 1)));
+
+        Assert.AreEqual(0, Pusher().FindCandidates().Count);
+    }
+
+    [TestMethod]
+    public void A_song_edited_here_is_offered_as_edited_and_pushed_with_the_version_last_seen()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 3)));
+        _songs.Resolve(id)!.Title = "Edited on the desktop";
+
+        var candidate = Pusher().FindCandidates().Single();
+        var envelope = Pusher().Build(new[] { candidate }).Single();
+
+        Assert.IsFalse(candidate.IsNew);
+        Assert.AreEqual("songs", envelope.Collection);
+        Assert.AreEqual(3, envelope.Meta.Version, "carries the version last seen so the server can refuse a stale push");
+        Assert.AreEqual("Edited on the desktop", PortalJson.Deserialize<SongRecord>(envelope.Data.GetRawText())!.Title);
+    }
+
+    [TestMethod]
+    public void A_song_never_synced_is_offered_as_new_with_version_zero()
+    {
+        var song = Song(Guid.NewGuid(), "Written here", "one");
+        _songs.ImportAndCache(song, _songDir);
+
+        var candidate = Pusher().FindCandidates().Single(c => c.Kind == PushKind.Song);
+        var envelope = Pusher().Build(new[] { candidate }).Single();
+
+        Assert.IsTrue(candidate.IsNew);
+        Assert.AreEqual(0, envelope.Meta.Version);
+    }
+
+    [TestMethod]
+    public void An_accepted_push_stops_the_record_showing_as_edited()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 1)));
+        _songs.Resolve(id)!.Title = "Edited";
+        var candidates = Pusher().FindCandidates();
+
+        var report = Pusher().Record(candidates, Accepted(id, 2));
+
+        Assert.AreEqual(1, report.Accepted);
+        Assert.AreEqual(2, _state.Applied[id].Version);
+        Assert.AreEqual(0, Pusher().FindCandidates().Count);
+    }
+
+    [TestMethod]
+    public void A_rejected_push_keeps_the_record_offered_and_explains_why()
+    {
+        var id = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(id, "Original", "one"), 1)));
+        _songs.Resolve(id)!.Title = "Edited";
+        var candidates = Pusher().FindCandidates();
+        var serverCopy = SongEnvelope(Song(id, "Changed by someone else", "one"), 2);
+
+        var report = Pusher().Record(candidates, new PushResult(new[] { new PushItemResult(id, PushOutcome.Rejected, null, serverCopy) }));
+
+        Assert.AreEqual(0, report.Accepted);
+        Assert.AreEqual(1, report.Notes.Count);
+        StringAssert.Contains(report.Notes[0], "changed on the server");
+        Assert.AreEqual(1, _state.Applied[id].Version);
+        Assert.AreEqual(1, Pusher().FindCandidates().Count);
+    }
+
+    [TestMethod]
+    public void A_theme_edited_here_is_pushed_before_songs()
+    {
+        var theme = new BaseSlideTheme { Name = "Blue", FontSize = 60 };
+        Applier().Apply(Pull(ThemeEnvelope(theme, 1)));
+        var local = _themes.Themes.Single(t => t.Id == theme.Id);
+        local.FontSize = 72;
+        var songId = Guid.NewGuid();
+        Applier().Apply(Pull(SongEnvelope(Song(songId, "S", "one"), 1)));
+        _songs.Resolve(songId)!.Title = "S edited";
+
+        var envelopes = Pusher().Build(Pusher().FindCandidates());
+
+        CollectionAssert.AreEqual(new[] { "themes", "songs" }, envelopes.Select(e => e.Collection).ToArray());
+        Assert.AreEqual(72, PortalJson.Deserialize<ThemeRecord>(envelopes[0].Data.GetRawText())!.FontSize);
+    }
+
     [TestMethod]
     public void Sync_state_survives_a_restart()
     {
