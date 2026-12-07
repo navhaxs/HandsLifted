@@ -35,6 +35,10 @@ namespace HandsLiftedApp.Core.PortalSync
         /// <summary>Pull in the background once a minute (paused while the projector is on). Off until the person ticks it:
         /// library files change on their own otherwise.</summary>
         public bool AutoPull { get; set; }
+
+        /// <summary>This computer's Google Drive folder (the Drive for desktop mount, e.g. <c>G:\My Drive\Church</c>). Drive files in
+        /// songs and themes are found by their path under it. Empty = not set: those files draw as missing.</summary>
+        public string DriveRoot { get; set; } = "";
         public Dictionary<Guid, AppliedRecord> Applied { get; set; } = new();
 
         public static PortalSyncState Load(string path)

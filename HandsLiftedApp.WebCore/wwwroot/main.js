@@ -3,7 +3,7 @@ import { FONTS } from './fonts.js';
 import { initLibrary } from './library.js';
 import { initPlans } from './plans.js';
 import { initMedia } from './media.js';
-import { pickableImages, refOf, serverIdOf, assetPathOf } from './media-model.js';
+import { pickableImages, refOf, serverIdOf, assetPathOf, cleanDrivePath, driveRefOf, drivePathOf } from './media-model.js';
 
 const $ = id => document.getElementById(id);
 const PREVIEW = { w: 1280 }, THUMB = { w: 320 };
@@ -61,7 +61,8 @@ function themeToControls() {
 const KEEP = '__keep__'; // picker value for a reference this page cannot load: it is kept untouched
 function fillPictures() {
   const select = $('backgroundPicture');
-  const other = theme.backgroundGraphic && !serverIdOf(theme.backgroundGraphic); // a Local/Drive reference set on the desktop
+  $('drivePath').value = drivePathOf(theme.backgroundGraphic);
+  const other = theme.backgroundGraphic && !serverIdOf(theme.backgroundGraphic) && !drivePathOf(theme.backgroundGraphic); // a Local reference set on the desktop
   const wanted = other ? KEEP : serverIdOf(theme.backgroundGraphic) ?? '';
   const images = media ? pickableImages(media.items.values()) : [];
   const options = [new Option('(none)', ''), ...images.map(i => new Option(i.name, i.id))];
@@ -73,6 +74,11 @@ function fillPictures() {
 
 /** What the picture select says, as the reference to store: kept as is when unchanged, otherwise built from the library item. */
 function pictureRef() {
+  const drive = $('drivePath').value.trim();
+  if (drive) { // a Drive file wins over the picker; the picker clears the box when it is used (see wiring)
+    if (drivePathOf(theme.backgroundGraphic) === cleanDrivePath(drive)) return theme.backgroundGraphic;
+    return driveRefOf(drive) ?? theme.backgroundGraphic;
+  }
   const id = $('backgroundPicture').value;
   if (!id) return null;
   if (id === KEEP) return theme.backgroundGraphic;
@@ -169,7 +175,10 @@ async function main() {
   themeToControls();
 
   for (const el of document.querySelectorAll('#themeControls input, #themeControls select')) {
-    el.addEventListener('input', () => { controlsToTheme(); request(); });
+    el.addEventListener('input', () => {
+      if (el.id === 'backgroundPicture' && el.value) $('drivePath').value = ''; // picking a library picture replaces a Drive file
+      controlsToTheme(); request();
+    });
   }
   for (const id of ['title', 'copyright', 'lyrics', 'titleSlide']) $(id).addEventListener('input', request);
   $('prev').addEventListener('click', () => { current = Math.max(0, current - 1); request(); });

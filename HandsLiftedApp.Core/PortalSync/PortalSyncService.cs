@@ -116,6 +116,14 @@ namespace HandsLiftedApp.Core.PortalSync
                 return wanted != null && !string.Equals(wanted, path, StringComparison.OrdinalIgnoreCase) ? wanted : null;
             }
 
+            return Repoint(Fix);
+        }
+
+        /// <summary>Rewrites the media path of every theme and song for which <paramref name="fix"/> returns a new path, saving what
+        /// changed. Returns how many themes/songs changed. Call on the UI thread.</summary>
+        private int Repoint(Func<string?, string?> fix)
+        {
+            string? Fix(string? path) => fix(path);
             var changed = 0;
             var themes = Globals.Instance.SlideThemeLibrary;
             foreach (var t in themes.Themes.ToList())
@@ -261,11 +269,57 @@ namespace HandsLiftedApp.Core.PortalSync
             };
         }
 
+        /// <summary>Sets where this computer's Google Drive folder is (empty clears it). Only a full path to an existing folder is
+        /// accepted. Songs and themes already on this computer are re-pointed on the next pull that touches them.</summary>
+        public void SetDriveRoot(string path)
+        {
+            path = path.Trim();
+            if (path.Length > 0)
+            {
+                if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("Choose the Google Drive folder by its full path.", nameof(path));
+                if (!System.IO.Directory.Exists(path)) throw new DirectoryNotFoundException("That folder does not exist.");
+            }
+
+            var old = State.DriveRoot;
+            State.DriveRoot = path;
+            Save();
+
+            // Drive files already on this computer follow the folder: the same path under the new one (or the "not set" marker)
+            string? Move(string? p)
+            {
+                if (string.IsNullOrWhiteSpace(p)) return null;
+                string? relative = null;
+                if (p.StartsWith(DriveMountMediaStore.UnmountedPrefix, StringComparison.Ordinal)) relative = p[DriveMountMediaStore.UnmountedPrefix.Length..];
+                else if (old.Length > 0 && Path.IsPathFullyQualified(p) && Utils.RelativeFilePathResolver.IsUnderDirectory(old, p))
+                    relative = Path.GetRelativePath(old, p).Replace(Path.DirectorySeparatorChar, '/');
+                if (relative == null) return null;
+                var wanted = path.Length == 0
+                    ? DriveMountMediaStore.UnmountedPrefix + relative
+                    : Path.Combine(path, relative.Replace('/', Path.DirectorySeparatorChar));
+                return string.Equals(wanted, p, StringComparison.Ordinal) ? null : wanted;
+            }
+
+            Repoint(Move);
+        }
+
+        /// <summary>The path map for songs and themes: portal files (cache / local override), then Google Drive files under the Drive
+        /// folder, everything else as a Local ref.</summary>
+        public MediaPathMap CreateMediaMap()
+        {
+            var server = MediaStore.CreatePathMap();
+            var drive = DriveMountMediaStore.CreatePathMap(() => State.DriveRoot.Length == 0 ? null : State.DriveRoot);
+            return new MediaPathMap
+            {
+                ToRef = path => server.ToRef(path) is { Kind: MediaKind.Server } s ? s : drive.ToRef(path),
+                ToPath = media => media.Kind == MediaKind.Drive ? drive.ToPath(media) : server.ToPath(media),
+            };
+        }
+
         private PortalSyncApplier Applier() =>
-            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State, MediaStore.CreatePathMap());
+            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State, CreateMediaMap());
 
         private PortalSyncPusher Pusher() =>
-            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, State, MediaStore.CreatePathMap());
+            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, State, CreateMediaMap());
 
         /// <summary>Songs and themes here that the server does not have in this form. Call on the UI thread.</summary>
         public System.Collections.Generic.IReadOnlyList<PushCandidate> FindPushCandidates()

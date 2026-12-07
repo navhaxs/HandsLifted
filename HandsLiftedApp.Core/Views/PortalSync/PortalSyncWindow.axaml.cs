@@ -48,6 +48,9 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             MediaList.SelectionChanged += (_, _) => UpdateMediaButtons();
             UseLocalButton.Click += async (_, _) => await Guard(UseLocalFile);
             StopLocalButton.Click += (_, _) => StopLocalFile();
+            DriveRootBox.Text = _service.State.DriveRoot;
+            DriveSaveButton.Click += (_, _) => SaveDriveRoot();
+            DriveBrowseButton.Click += async (_, _) => await Guard(BrowseDriveRoot);
             RefreshMedia();
 
             AutoPullBox.IsChecked = service.State.AutoPull;
@@ -190,6 +193,34 @@ namespace HandsLiftedApp.Core.Views.PortalSync
                 MediaStatus.ChecksumMismatch => $"Using {path}. It differs from the portal's copy.",
                 _ => $"Using {path} for {entry.Media.Name}.",
             });
+        }
+
+        private void SaveDriveRoot()
+        {
+            try
+            {
+                _service.SetDriveRoot(DriveRootBox.Text ?? "");
+                DriveRootBox.Text = _service.State.DriveRoot;
+                Say(_service.State.DriveRoot.Length == 0 ? "No Google Drive folder is set on this computer."
+                    : $"Google Drive files are now looked up under {_service.State.DriveRoot}. Songs and themes already here were pointed at it.");
+            }
+            catch (Exception ex) when (ex is ArgumentException or System.IO.IOException)
+            {
+                Say(ex.Message);
+            }
+        }
+
+        private async System.Threading.Tasks.Task BrowseDriveRoot()
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
+            {
+                Title = "Choose the Google Drive folder",
+                AllowMultiple = false,
+            });
+            var path = folders.Count == 1 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(folders[0]) : null;
+            if (path == null) return;
+            DriveRootBox.Text = path;
+            SaveDriveRoot();
         }
 
         private void StopLocalFile()

@@ -134,4 +134,45 @@ public class MediaStoreTests
         Assert.AreEqual(new MediaRef(MediaKind.Local, "Media/Images/bg.png"), elsewhere);
         Assert.AreEqual("Media/Images/bg.png", map.ToPath(elsewhere));
     }
+
+    [TestMethod]
+    public void A_Drive_ref_without_a_Drive_folder_comes_back_as_the_same_Drive_ref_not_a_Local_one()
+    {
+        var map = DriveMountMediaStore.CreatePathMap(() => null);
+        var drive = new MediaRef(MediaKind.Drive, "cross.png", DriveRelativePath: "Backgrounds/cross.png");
+
+        var path = map.ToPath(drive)!;
+
+        Assert.IsFalse(Path.IsPathFullyQualified(path), "nothing real to open");
+        Assert.AreEqual(drive, map.ToRef(path));
+    }
+
+    [TestMethod]
+    public void A_Drive_ref_that_climbs_out_of_the_Drive_folder_never_becomes_a_real_path()
+    {
+        var map = DriveMountMediaStore.CreatePathMap(() => _root);
+
+        Assert.IsFalse(Path.IsPathFullyQualified(map.ToPath(new MediaRef(MediaKind.Drive, "s", DriveRelativePath: "../outside/secret.txt"))!));
+        Assert.IsFalse(Path.IsPathFullyQualified(map.ToPath(new MediaRef(MediaKind.Drive, "s", DriveRelativePath: "/etc/passwd"))!));
+    }
+
+    [TestMethod]
+    public void The_service_map_sends_portal_files_Drive_files_and_other_paths_each_where_they_belong()
+    {
+        var service = new HandsLiftedApp.Core.PortalSync.PortalSyncService(
+            Path.Combine(_root, "state.json"), Path.Combine(_root, "cache"));
+        Directory.CreateDirectory(Path.Combine(_root, "drive"));
+        service.SetDriveRoot(Path.Combine(_root, "drive"));
+        var map = service.CreateMediaMap();
+
+        var underDrive = Path.Combine(_root, "drive", "Backgrounds", "cross.png");
+        Assert.AreEqual(new MediaRef(MediaKind.Drive, "cross.png", DriveRelativePath: "Backgrounds/cross.png"), map.ToRef(underDrive));
+        Assert.AreEqual(underDrive, map.ToPath(map.ToRef(underDrive)));
+        Assert.AreEqual(new MediaRef(MediaKind.Local, "Media/x.png"), map.ToRef("Media/x.png"));
+
+        Assert.ThrowsException<ArgumentException>(() => service.SetDriveRoot("relative"));
+        Assert.ThrowsException<DirectoryNotFoundException>(() => service.SetDriveRoot(Path.Combine(_root, "nope")));
+        service.SetDriveRoot("");
+        Assert.AreEqual("", service.State.DriveRoot);
+    }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Portal;
 
@@ -43,6 +44,13 @@ namespace HandsLiftedApp.Core.Media
         {
             ToRef = path =>
             {
+                // a Drive ref turned into a path while no Drive folder is set: it must come back as the same ref, not a Local one
+                if (path.StartsWith(UnmountedPrefix, StringComparison.Ordinal))
+                {
+                    var rel = path[UnmountedPrefix.Length..];
+                    return new MediaRef(MediaKind.Drive, rel.Substring(rel.LastIndexOf('/') + 1), DriveRelativePath: rel);
+                }
+
                 var root = mountRoot();
                 if (root != null && Path.IsPathFullyQualified(root) && Path.IsPathFullyQualified(path)
                     && RelativeFilePathResolver.IsUnderDirectory(root, path))
@@ -61,10 +69,20 @@ namespace HandsLiftedApp.Core.Media
                 }
 
                 var root = mountRoot();
-                return root != null && media.DriveRelativePath != null
+                if (media.DriveRelativePath == null) return media.Name;
+                return root != null && Path.IsPathFullyQualified(root)
+                    && DriveRelativePathIsSafe(media.DriveRelativePath)
                     ? Path.Combine(root, media.DriveRelativePath.Replace('/', Path.DirectorySeparatorChar))
-                    : media.DriveRelativePath ?? media.Name;
+                    : UnmountedPrefix + media.DriveRelativePath;
             },
         };
+
+        /// <summary>Stands in for the path of a Drive file while this computer has no Drive folder set (nothing exists there, so it
+        /// draws as missing), and lets the ref come back unchanged instead of turning into a Local one.</summary>
+        public const string UnmountedPrefix = "drive-unmounted://";
+
+        private static bool DriveRelativePathIsSafe(string relative) =>
+            !Path.IsPathRooted(relative.Replace('/', Path.DirectorySeparatorChar))
+            && !relative.Split('/', '\\').Contains("..");
     }
 }

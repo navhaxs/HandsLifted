@@ -36,6 +36,23 @@ export function problemWith(file) {
 /** The reference a theme/slot stores for a server media item (kind Server; see MediaRef). */
 export const refOf = item => ({ kind: 'Server', name: item.name, md5: item.md5, serverFileId: item.id });
 
+/** Tidies a path typed under the Google Drive folder: forward slashes, no leading/trailing slash. Returns null for an empty path
+ *  or one that climbs out of the folder ("..") or is a drive path / URL (the desktop would refuse it anyway). */
+export function cleanDrivePath(text) {
+  const parts = String(text ?? '').trim().replace(/\\/g, '/').split('/').map(p => p.trim()).filter(p => p && p !== '.');
+  if (!parts.length || parts.some(p => p === '..' || p.includes(':'))) return null;
+  return parts.join('/');
+}
+
+/** A Drive reference: the file is found by its path under the Google Drive folder on each desktop (kind Drive). */
+export const driveRefOf = path => {
+  const clean = cleanDrivePath(path);
+  return clean ? { kind: 'Drive', name: clean.split('/').pop(), driveRelativePath: clean } : null;
+};
+
+/** The Drive path of a reference, or '' when it is not a Drive reference. */
+export const drivePathOf = ref => (ref?.kind === 'Drive' && ref.driveRelativePath) ? ref.driveRelativePath : '';
+
 /** The media id a reference points at on this server, or null (Drive/Local references are not loaded by the page). */
 export const serverIdOf = ref => (ref?.kind === 'Server' && ref.serverFileId) ? ref.serverFileId : null;
 

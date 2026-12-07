@@ -77,6 +77,19 @@
                 </StackPanel>
             </StackPanel>
 
+            <StackPanel Name="DrivePanel" Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="Google Drive folder on this computer" />
+                <TextBlock
+                    Opacity="0.7"
+                    Text="Songs and themes can use files from the team's shared Google Drive folder, found by their path inside it. Choose where that folder is on this computer (the Drive for desktop folder). Make the large files available offline in Drive for desktop before Sunday."
+                    TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox MinWidth="320" Name="DriveRootBox" Watermark="G:\My Drive\Church" />
+                    <Button Content="Choose..." Name="DriveBrowseButton" />
+                    <Button Content="Save" Name="DriveSaveButton" />
+                </StackPanel>
+            </StackPanel>
+
             <StackPanel Name="MediaPanel" Spacing="6">
                 <TextBlock FontWeight="SemiBold" Text="Portal media on this computer" />
                 <TextBlock

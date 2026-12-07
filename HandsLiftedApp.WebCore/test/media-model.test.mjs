@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { kindOfName, kindOfItem, formatSize, problemWith, refOf, serverIdOf, assetPathOf, pickableImages, ACCEPT } from '../wwwroot/media-model.js';
+import { kindOfName, kindOfItem, formatSize, problemWith, refOf, serverIdOf, assetPathOf, pickableImages, ACCEPT, cleanDrivePath, driveRefOf, drivePathOf } from '../wwwroot/media-model.js';
 
 test('kind by file name, case-insensitive', () => {
   assert.equal(kindOfName('Background.PNG'), 'image');
@@ -49,4 +49,23 @@ test('the background picker lists live images by name', () => {
     { id: '3', name: 'loop.mp4', mime: 'video/mp4' }, { id: '4', name: 'gone.png', mime: 'image/png', deleted: true },
   ];
   assert.deepEqual(pickableImages(items).map(i => i.id), ['2', '1']);
+});
+
+test('a Drive path is tidied and anything that could leave the Drive folder is refused', () => {
+  assert.equal(cleanDrivePath('  Backgrounds\\cross.png '), 'Backgrounds/cross.png');
+  assert.equal(cleanDrivePath('/a//b/./c.mp4/'), 'a/b/c.mp4');
+  assert.equal(cleanDrivePath(''), null);
+  assert.equal(cleanDrivePath('../secret.png'), null);
+  assert.equal(cleanDrivePath('a/../b.png'), null);
+  assert.equal(cleanDrivePath('C:/Users/x.png'), null);
+  assert.equal(cleanDrivePath('https://drive.google.com/x'), null);
+});
+
+test('a Drive reference carries the path and the file name, and is not loaded by the page', () => {
+  const ref = driveRefOf('Backgrounds/cross.png');
+  assert.deepEqual(ref, { kind: 'Drive', name: 'cross.png', driveRelativePath: 'Backgrounds/cross.png' });
+  assert.equal(drivePathOf(ref), 'Backgrounds/cross.png');
+  assert.equal(drivePathOf({ kind: 'Server', name: 'x' }), '');
+  assert.equal(assetPathOf(ref), null);
+  assert.equal(driveRefOf('..'), null);
 });
