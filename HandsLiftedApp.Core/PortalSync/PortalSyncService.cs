@@ -14,12 +14,54 @@ namespace HandsLiftedApp.Core.PortalSync
     /// plan into a playlist file. Pull-only for now; pushing desktop edits back is not built. Create it on the UI thread and call
     /// <see cref="PullAsync"/> from there (the apply step touches UI-thread-only collections).
     /// </summary>
-    public sealed class PortalSyncService
+    public sealed class PortalSyncService : ILivePullSource
     {
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
         private readonly string _statePath;
         private PortalClient? _client;
+
+        // One pull or push at a time: a background pull must not interleave with a person's push or conflict resolution
+        private readonly SemaphoreSlim _gate = new(1, 1);
+        private readonly System.Collections.Generic.List<PortalConflict> _conflicts = new();
+
+        /// <summary>Songs and themes changed both here and on the portal that still need a decision. Shared by the Portal Sync
+        /// window and the background pull, so a conflict found while the window is closed is waiting when it opens.</summary>
+        public System.Collections.Generic.IReadOnlyList<PortalConflict> Conflicts => _conflicts;
+
+        /// <summary>The plans from the latest pull.</summary>
+        public System.Collections.Generic.IReadOnlyList<PlanRecord> Plans { get; private set; } = Array.Empty<PlanRecord>();
+
+        public DateTimeOffset? LastSynced { get; private set; }
+
+        /// <summary>Raised on the UI thread when the conflicts, the plans or the last-synced time changed.</summary>
+        public event Action? Changed;
+
+        public bool SignedIn => Session != null;
+
+        public void SetConflicts(System.Collections.Generic.IEnumerable<PortalConflict> conflicts)
+        {
+            var list = conflicts.ToList();
+            _conflicts.Clear();
+            _conflicts.AddRange(list);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Keeps the list as is, minus what was settled, plus anything new the portal just reported.</summary>
+        public void MergeConflicts(System.Collections.Generic.IEnumerable<PortalConflict> found)
+        {
+            var fresh = found.ToList();
+            var kept = _conflicts.Where(c => fresh.All(f => f.Id != c.Id)).ToList();
+            SetConflicts(fresh.Concat(kept));
+        }
+
+        public void RemoveConflict(Guid id) => SetConflicts(_conflicts.Where(c => c.Id != id).ToList());
+
+        public void SetAutoPull(bool on)
+        {
+            State.AutoPull = on;
+            Save();
+        }
 
         public PortalSyncState State { get; }
 
@@ -78,6 +120,8 @@ namespace HandsLiftedApp.Core.PortalSync
             _client = null;
             State.Token = "";
             Save();
+            Plans = Array.Empty<PlanRecord>();
+            SetConflicts(Array.Empty<PortalConflict>());
         }
 
         /// <summary>How far back an incremental pull looks before the last pull's server time. Re-seeing a record is harmless
@@ -96,16 +140,40 @@ namespace HandsLiftedApp.Core.PortalSync
         }
 
         /// <summary>Pulls from the server and applies it: only what changed since the last pull, or everything when
-        /// <paramref name="full"/> (a full pull also re-lists conflicts the incremental one no longer sees). Call on the UI thread.</summary>
+        /// <paramref name="full"/> (a full pull also re-lists conflicts the incremental one no longer sees). Waits for any pull
+        /// or push in progress. Call on the UI thread.</summary>
         public async Task<PullReport> PullAsync(bool full = false, CancellationToken ct = default)
+        {
+            await _gate.WaitAsync(ct);
+            try { return (await PullCoreAsync(full, null, ct))!; }
+            finally { _gate.Release(); }
+        }
+
+        /// <summary>The background pull: only what changed, and nothing at all when <paramref name="proceed"/> says no at the
+        /// moment the fetched changes are about to be applied (the projector may have come on while the request was out).
+        /// Null = nothing was applied (held, or another pull or push was running). The pull time is not moved on when held, so
+        /// the next pull covers the same ground. Call on the UI thread.</summary>
+        public async Task<PullReport?> PullWhileAsync(Func<bool> proceed, CancellationToken ct = default)
+        {
+            if (!await _gate.WaitAsync(0, ct)) return null;
+            try { return await PullCoreAsync(false, proceed, ct); }
+            finally { _gate.Release(); }
+        }
+
+        private async Task<PullReport?> PullCoreAsync(bool full, Func<bool>? proceed, CancellationToken ct)
         {
             var client = _client ?? throw new PortalException("Sign in first.");
             var wasFull = full || State.LastPull == null;
             var pull = await FetchAsync((since, collections) => client.PullAsync(since, collections, ct), State, full);
-            var report = new PortalSyncApplier(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State)
-                .Apply(pull);
+            if (proceed != null && !proceed()) return null;
+            var report = Applier().Apply(pull) with { Full = wasFull };
             Save();
-            return report with { Full = wasFull };
+            Plans = report.Plans;
+            LastSynced = DateTimeOffset.Now;
+            // a full pull sees every conflict there is, so it replaces the list; a pull of changes only sees the changed ones
+            if (report.Full) SetConflicts(report.Conflicts);
+            else MergeConflicts(report.Conflicts);
+            return report;
         }
 
         private PortalSyncApplier Applier() =>
@@ -131,6 +199,19 @@ namespace HandsLiftedApp.Core.PortalSync
                 throw new PortalException("Only an admin or editor can send songs and themes to the portal.");
             if (chosen.Count == 0) return new PushReport(0, Array.Empty<string>());
 
+            await _gate.WaitAsync(ct);
+            try
+            {
+                return await PushLockedAsync(client, chosen, ct);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+
+        private async Task<PushReport> PushLockedAsync(PortalClient client, System.Collections.Generic.IReadOnlyList<PushCandidate> chosen, CancellationToken ct)
+        {
             var pusher = Pusher();
             var accepted = 0;
             var notes = new System.Collections.Generic.List<string>();
@@ -179,12 +260,20 @@ namespace HandsLiftedApp.Core.PortalSync
             var client = _client ?? throw new PortalException("Sign in first.");
             if (Session is not { CanEditLibrary: true })
                 throw new PortalException("Only an admin or editor can send songs and themes to the portal.");
-            var pusher = Pusher();
-            var envelope = pusher.BuildOverwrite(conflict) ?? throw new PortalException("That item is no longer on this computer.");
-            var sent = new[] { new PushCandidate(conflict.Kind, conflict.Id, conflict.LocalName, false) };
-            var report = pusher.Record(sent, await client.PushAsync(new[] { envelope }, ct));
-            Save();
-            return report;
+            await _gate.WaitAsync(ct);
+            try
+            {
+                var pusher = Pusher();
+                var envelope = pusher.BuildOverwrite(conflict) ?? throw new PortalException("That item is no longer on this computer.");
+                var sent = new[] { new PushCandidate(conflict.Kind, conflict.Id, conflict.LocalName, false) };
+                var report = pusher.Record(sent, await client.PushAsync(new[] { envelope }, ct));
+                Save();
+                return report;
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
 
         /// <summary>"Keep the portal's": replaces this computer's copy with the portal's. The replaced copy is first written to

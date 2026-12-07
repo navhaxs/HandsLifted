@@ -16,10 +16,10 @@ namespace HandsLiftedApp.Core.Views.PortalSync
     public partial class PortalSyncWindow : Window
     {
         private readonly PortalSyncService _service;
-        private IReadOnlyList<PlanRecord> _plans = Array.Empty<PlanRecord>();
-        private List<PortalConflict> _conflicts = new();
+        private string _shownPlans = "";
+        private string _shownConflicts = "";
 
-        public PortalSyncWindow() : this(new PortalSyncService())
+        public PortalSyncWindow() : this(Globals.Instance.PortalSync)
         {
         }
 
@@ -31,7 +31,7 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             EmailBox.Text = service.State.Email;
 
             SignInButton.Click += async (_, _) => await Guard(SignIn);
-            SignOutButton.Click += (_, _) => { _service.SignOut(); _plans = Array.Empty<PlanRecord>(); PlanList.ItemsSource = null; PushList.ItemsSource = null; SetConflicts(Array.Empty<PortalConflict>()); ShowState(); Say(""); };
+            SignOutButton.Click += (_, _) => { _service.SignOut(); PushList.ItemsSource = null; ShowState(); Say(""); };
             PullButton.Click += async (_, _) => await Guard(() => Pull());
             PullAllButton.Click += async (_, _) => await Guard(() => Pull(true));
             OpenPlanButton.Click += (_, _) => OpenSelectedPlan();
@@ -44,7 +44,48 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             KeepPortalsButton.Click += (_, _) => KeepPortals();
             MergePartsButton.Click += async (_, _) => await Guard(MergeParts);
             Opened += async (_, _) => { if (await _service.TryResumeAsync()) { ShowState(); Say("Signed in again from last time."); } };
+
+            AutoPullBox.IsChecked = service.State.AutoPull;
+            AutoPullBox.IsCheckedChanged += (_, _) => _service.SetAutoPull(AutoPullBox.IsChecked == true);
+            _service.Changed += RefreshFromService;
+            var live = Globals.Instance.PortalLive;
+            if (live != null) live.StatusChanged += ShowLiveStatus;
+            Closed += (_, _) =>
+            {
+                _service.Changed -= RefreshFromService;
+                if (live != null) live.StatusChanged -= ShowLiveStatus;
+            };
             ShowState();
+            RefreshFromService();
+            ShowLiveStatus();
+        }
+
+        private void ShowLiveStatus() => LiveStatusText.Text = Globals.Instance.PortalLive?.Status ?? "";
+
+        /// <summary>The plans, the conflicts and the last-synced time live in the service (a background pull can change them while
+        /// this window is open). A list is only rebuilt when it really changed, so a choice being made is not wiped by a quiet
+        /// background check.</summary>
+        private void RefreshFromService()
+        {
+            var plans = _service.Plans.Select(p => $"{p.Date:yyyy-MM-dd}  {p.Name}  ({p.Slots.Count} slots)").ToList();
+            var plansKey = string.Join("|", plans);
+            if (plansKey != _shownPlans)
+            {
+                _shownPlans = plansKey;
+                PlanList.ItemsSource = plans;
+            }
+
+            var conflicts = _service.Conflicts.ToList();
+            var conflictsKey = string.Join("|", conflicts.Select(c => $"{c.Id}:{c.Server.Meta.Version}"));
+            if (conflictsKey != _shownConflicts)
+            {
+                _shownConflicts = conflictsKey;
+                ConflictList.ItemsSource = conflicts;
+                ConflictPanel.IsVisible = conflicts.Count > 0;
+                UpdateConflictButtons();
+            }
+
+            LastSyncText.Text = _service.LastSynced is { } t ? $"Last pulled from the portal at {t:HH:mm}." : "";
         }
 
         private void ShowState()
@@ -91,32 +132,12 @@ namespace HandsLiftedApp.Core.Views.PortalSync
         private async System.Threading.Tasks.Task Pull(bool full = false)
         {
             Say(full ? "Pulling everything..." : "Pulling...");
-            var report = await _service.PullAsync(full);
-            _plans = report.Plans;
-            PlanList.ItemsSource = _plans.Select(p => $"{p.Date:yyyy-MM-dd}  {p.Name}  ({p.Slots.Count} slots)").ToList();
-            // a full pull sees every conflict there is, so it replaces the list; a pull of changes only sees the changed ones
-            if (report.Full) SetConflicts(report.Conflicts);
-            else MergeConflicts(report.Conflicts);
+            var report = await _service.PullAsync(full); // the service updates the plan and conflict lists; this window follows
             Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
         }
 
-        private void SetConflicts(IEnumerable<PortalConflict> conflicts)
-        {
-            _conflicts = conflicts.ToList();
-            ConflictList.ItemsSource = _conflicts;
-            ConflictPanel.IsVisible = _conflicts.Count > 0;
-            UpdateConflictButtons();
-        }
-
-        /// <summary>Keeps the list as is, minus what was settled, plus anything new the portal just reported.</summary>
-        private void MergeConflicts(IEnumerable<PortalConflict> found)
-        {
-            var fresh = found.ToList();
-            SetConflicts(fresh.Concat(_conflicts.Where(c => fresh.All(f => f.Id != c.Id))));
-        }
-
         private PortalConflict? SelectedConflict =>
-            ConflictList.SelectedIndex >= 0 && ConflictList.SelectedIndex < _conflicts.Count ? _conflicts[ConflictList.SelectedIndex] : null;
+            ConflictList.SelectedIndex >= 0 && ConflictList.SelectedIndex < _service.Conflicts.Count ? _service.Conflicts[ConflictList.SelectedIndex] : null;
 
         private readonly Dictionary<string, MergeSide> _partChoices = new();
 
@@ -153,7 +174,8 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             if (SelectedConflict is not { } conflict || conflict.Parts.Count == 0) return;
             Say($"Merging \"{conflict.LocalName}\"...");
             var report = await _service.ResolvePartsAsync(conflict, new Dictionary<string, MergeSide>(_partChoices));
-            SetConflicts(report.Conflicts.Concat(_conflicts.Where(c => c.Id != conflict.Id)));
+            _service.RemoveConflict(conflict.Id);
+            _service.MergeConflicts(report.Conflicts);
             var problem = report.Notes.Count > 0 || report.Conflicts.Count > 0;
             Say(report.Accepted > 0 ? $"Merged \"{conflict.LocalName}\" and sent it to the portal."
                     : problem ? report.Summary
@@ -173,8 +195,8 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             if (SelectedConflict is not { } conflict) return;
             Say($"Sending your copy of \"{conflict.LocalName}\"...");
             var report = await _service.KeepMineAsync(conflict);
-            var rest = _conflicts.Where(c => c.Id != conflict.Id);
-            SetConflicts(report.Conflicts.Concat(rest)); // refused again: the portal copy changed once more; its newest copy replaces the old one
+            _service.RemoveConflict(conflict.Id);
+            _service.MergeConflicts(report.Conflicts); // refused again: the portal copy changed once more; its newest copy replaces the old one
             Say(report.Accepted > 0 ? $"Kept yours: \"{conflict.LocalName}\" is now the portal's copy." : report.Summary,
                 string.Join(Environment.NewLine, report.Notes));
         }
@@ -185,7 +207,7 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             try
             {
                 var backup = _service.KeepPortalsCopy(conflict);
-                SetConflicts(_conflicts.Where(c => c.Id != conflict.Id));
+                _service.RemoveConflict(conflict.Id);
                 Say(backup == null
                         ? $"\"{conflict.LocalName}\" is no longer on this computer; nothing was replaced."
                         : $"Kept the portal's copy of \"{conflict.LocalName}\".",
@@ -217,16 +239,16 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             Say($"Sending {chosen.Count}...");
             var report = await _service.PushAsync(chosen);
             PushList.ItemsSource = _service.FindPushCandidates();
-            MergeConflicts(report.Conflicts);
+            _service.MergeConflicts(report.Conflicts);
             Say(report.Summary, string.Join(Environment.NewLine, report.Notes.Concat(report.Merges)));
         }
 
         private void OpenSelectedPlan()
         {
-            if (PlanList.SelectedIndex < 0 || PlanList.SelectedIndex >= _plans.Count) return;
+            if (PlanList.SelectedIndex < 0 || PlanList.SelectedIndex >= _service.Plans.Count) return;
             try
             {
-                var result = _service.BuildPlaylist(_plans[PlanList.SelectedIndex]);
+                var result = _service.BuildPlaylist(_service.Plans[PlanList.SelectedIndex]);
                 var notes = result.Issues.Select(i => $"- {(string.IsNullOrWhiteSpace(i.Title) ? "(untitled slot)" : i.Title)}: {i.Reason}");
                 Say($"Opening playlist with {result.ItemCount} items.", string.Join(Environment.NewLine, notes));
                 MessageBus.Current.SendMessage(new LoadPlaylistAction { FilePath = result.FilePath });

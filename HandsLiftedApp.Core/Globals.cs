@@ -60,6 +60,15 @@ namespace HandsLiftedApp.Core
         public SlideRenderQueue SlideRenderQueue { get; } = new SlideRenderQueue();
         public HandsLiftedApp.Core.Models.Library.SongLibraryIndex SongLibraryIndex { get; } = new();
         public HandsLiftedApp.Core.Models.Library.SlideThemeLibrary SlideThemeLibrary { get; } = new();
+
+        private HandsLiftedApp.Core.PortalSync.PortalSyncService? _portalSync;
+
+        /// <summary>The one portal service for the whole app (the Portal Sync window and the background pull share its sign-in and
+        /// conflict list). Created on first use, on the UI thread.</summary>
+        public HandsLiftedApp.Core.PortalSync.PortalSyncService PortalSync => _portalSync ??= new();
+
+        /// <summary>The background pull; null until <see cref="OnStartup"/> has run (tests and tools never start it).</summary>
+        public HandsLiftedApp.Core.PortalSync.PortalLiveSync? PortalLive { get; private set; }
         public HandsLiftedApp.Core.Services.RemoteControl.RemoteControlServer? RemoteControlServer { get; private set; }
 
         public void OnStartup(IApplicationLifetime applicationLifetime)
@@ -160,6 +169,14 @@ namespace HandsLiftedApp.Core
                 RemoteControlServer.Start();
             }
 
+            // Background portal sync (off until the person ticks it in Portal Sync). Never while the projector or stage display is on.
+            PortalLive = new HandsLiftedApp.Core.PortalSync.PortalLiveSync(
+                PortalSync,
+                enabled: () => PortalSync.State.AutoPull,
+                isLive: () => MainViewModel.ProjectorWindow is { IsVisible: true } || MainViewModel.StageDisplayWindow is { IsVisible: true },
+                notify: text => MessageBus.Current.SendMessage(new HandsLiftedApp.Core.Models.UI.ToastMessage { Text = text, DurationMs = 5000 }));
+            PortalLive.Start();
+
             // Create an observable that combines the changes to both LogoBitmap properties
             _logoBitmap = MainViewModel.WhenAnyValue(x => x.Playlist.LogoBitmap)
                 .Merge(AppPreferences.WhenAnyValue(x => x.LogoBitmap))
@@ -170,6 +187,7 @@ namespace HandsLiftedApp.Core
         public void OnShutdown()
         {
             IsShuttingDown = true;
+            PortalLive?.Dispose();
 
             try
             {

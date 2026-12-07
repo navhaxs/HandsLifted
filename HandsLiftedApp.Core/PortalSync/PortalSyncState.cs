@@ -31,6 +31,10 @@ namespace HandsLiftedApp.Core.PortalSync
         public string Email { get; set; } = "";
         public string Token { get; set; } = "";
         public DateTimeOffset? LastPull { get; set; }
+
+        /// <summary>Pull in the background once a minute (paused while the projector is on). Off until the person ticks it:
+        /// library files change on their own otherwise.</summary>
+        public bool AutoPull { get; set; }
         public Dictionary<Guid, AppliedRecord> Applied { get; set; } = new();
 
         public static PortalSyncState Load(string path)

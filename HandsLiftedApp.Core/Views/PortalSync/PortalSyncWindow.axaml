@@ -39,6 +39,11 @@
                     Opacity="0.7"
                     Text="Pulling fetches only what changed on the portal since last time. Pull everything again if something looks missing."
                     TextWrapping="Wrap" />
+                <CheckBox
+                    Content="Keep this computer up to date automatically (checks every minute, never while the projector is on)"
+                    Name="AutoPullBox" />
+                <TextBlock Name="LiveStatusText" Opacity="0.7" TextWrapping="Wrap" />
+                <TextBlock Name="LastSyncText" Opacity="0.7" TextWrapping="Wrap" />
                 <TextBlock FontWeight="SemiBold" Text="Service plans" />
                 <ListBox Height="150" Name="PlanList" />
                 <Button Content="Open as playlist" HorizontalAlignment="Left" IsEnabled="False" Name="OpenPlanButton" />
