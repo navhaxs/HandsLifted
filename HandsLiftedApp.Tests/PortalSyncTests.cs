@@ -306,6 +306,146 @@ public class PortalSyncTests
         Assert.IsTrue(File.Exists(result.FilePath));
     }
 
+    // --- merging: both sides changed the same record, in different places or the same ones ---
+
+    private static RecordEnvelope Edited(RecordEnvelope from, int version, Func<SongRecord, SongRecord> edit)
+    {
+        var record = edit(PortalJson.Deserialize<SongRecord>(from.Data.GetRawText())!);
+        var meta = new RecordMeta(from.Meta.Id, version, DateTimeOffset.UtcNow);
+        return Envelope("songs", meta, record with { Meta = meta });
+    }
+
+    private static SongRecord WithLyrics(SongRecord s, int stanza, string lyrics) =>
+        s with { Stanzas = s.Stanzas.Select((x, i) => i == stanza ? x with { Lyrics = lyrics } : x).ToList() };
+
+    private (Guid Id, RecordEnvelope First) PulledSong()
+    {
+        var id = Guid.NewGuid();
+        var first = SongEnvelope(Song(id, "Original", "one", "two"), 1);
+        Applier().Apply(Pull(first));
+        return (id, first);
+    }
+
+    [TestMethod]
+    public void A_pull_merges_changes_made_in_different_parts_here_and_on_the_portal()
+    {
+        var (id, first) = PulledSong();
+        _songs.Resolve(id)!.Stanzas[0].Lyrics = "one (edited here)";
+        var theirs = Edited(first, 2, s => WithLyrics(s, 1, "two (edited on the portal)"));
+
+        var report = Applier().Apply(Pull(theirs));
+
+        Assert.AreEqual(0, report.Conflicts.Count);
+        Assert.AreEqual(1, report.Merged);
+        var local = _songs.Resolve(id)!;
+        Assert.AreEqual("one (edited here)", local.Stanzas[0].Lyrics);
+        Assert.AreEqual("two (edited on the portal)", local.Stanzas[1].Lyrics);
+        Assert.AreEqual(2, _state.Applied[id].Version, "agreed with the portal's version, so the next push carries it");
+        Assert.IsTrue(Pusher().FindCandidates().Any(c => c.Id == id), "the merge differs from the portal until it is sent");
+    }
+
+    [TestMethod]
+    public void A_pull_where_both_sides_changed_the_same_part_keeps_mine_and_lists_just_that_part()
+    {
+        var (id, first) = PulledSong();
+        _songs.Resolve(id)!.Title = "Mine";
+        _songs.Resolve(id)!.Stanzas[0].Lyrics = "one (mine)";
+        var theirs = Edited(first, 2, s => WithLyrics(s, 1, "two (theirs)") with { Title = "Theirs" });
+
+        var report = Applier().Apply(Pull(theirs));
+
+        var conflict = report.Conflicts.Single();
+        Assert.AreEqual("title", conflict.Parts.Single().Key);
+        Assert.AreEqual("Mine", _songs.Resolve(id)!.Title, "nothing is changed until the person decides");
+        Assert.AreEqual("two", _songs.Resolve(id)!.Stanzas[1].Lyrics);
+    }
+
+    [TestMethod]
+    public void Settling_parts_merges_the_choice_after_a_backup_and_marks_it_applied()
+    {
+        var (id, first) = PulledSong();
+        _songs.Resolve(id)!.Title = "Mine";
+        _songs.Resolve(id)!.Stanzas[0].Lyrics = "one (mine)";
+        var theirs = Edited(first, 2, s => WithLyrics(s, 1, "two (theirs)") with { Title = "Theirs" });
+        var conflict = Applier().Apply(Pull(theirs)).Conflicts.Single();
+        string? backup = null;
+
+        var ok = Applier().ApplyMerge(PushKind.Song, id, conflict.Server,
+            new Dictionary<string, MergeSide> { ["title"] = MergeSide.Theirs }, json => backup = json);
+
+        Assert.IsTrue(ok);
+        var local = _songs.Resolve(id)!;
+        Assert.AreEqual("Theirs", local.Title);
+        Assert.AreEqual("one (mine)", local.Stanzas[0].Lyrics);
+        Assert.AreEqual("two (theirs)", local.Stanzas[1].Lyrics);
+        Assert.AreEqual("Mine", PortalJson.Deserialize<SongRecord>(backup!)!.Title, "my copy was saved before the choice discarded my title");
+        Assert.AreEqual(2, _state.Applied[id].Version);
+    }
+
+    [TestMethod]
+    public void A_record_synced_before_merging_existed_can_only_conflict_as_a_whole()
+    {
+        var (id, first) = PulledSong();
+        _state.Applied[id].Base = null;
+        _songs.Resolve(id)!.Stanzas[0].Lyrics = "one (mine)";
+        var theirs = Edited(first, 2, s => WithLyrics(s, 1, "two (theirs)"));
+
+        var conflict = Applier().Apply(Pull(theirs)).Conflicts.Single();
+
+        Assert.AreEqual(0, conflict.Parts.Count);
+        Assert.IsNull(Applier().PreviewMerge(PushKind.Song, id, theirs));
+    }
+
+    [TestMethod]
+    public void A_refused_push_that_merges_cleanly_is_merged_and_offered_again_with_the_portals_version()
+    {
+        var (id, first) = PulledSong();
+        _songs.Resolve(id)!.Stanzas[0].Lyrics = "one (mine)";
+        var candidates = Pusher().FindCandidates();
+        var serverCopy = Edited(first, 2, s => WithLyrics(s, 1, "two (theirs)"));
+
+        var report = Pusher().Record(candidates, new PushResult(new[] { new PushItemResult(id, PushOutcome.Rejected, null, serverCopy) }), Applier());
+
+        Assert.AreEqual(0, report.Conflicts.Count);
+        Assert.AreEqual(0, report.Notes.Count);
+        Assert.AreEqual(id, report.Retry.Single().Id);
+        StringAssert.Contains(report.Merges.Single(), "merged");
+        Assert.AreEqual("two (theirs)", _songs.Resolve(id)!.Stanzas[1].Lyrics);
+        var again = Pusher().Build(report.Retry).Single();
+        Assert.AreEqual(2, again.Meta.Version, "sent again carrying the portal's version");
+        var sent = PortalJson.Deserialize<SongRecord>(again.Data.GetRawText())!;
+        Assert.AreEqual("one (mine)", sent.Stanzas[0].Lyrics);
+        Assert.AreEqual("two (theirs)", sent.Stanzas[1].Lyrics);
+    }
+
+    [TestMethod]
+    public void A_refused_push_that_clashes_comes_back_as_a_conflict_with_its_parts_and_changes_nothing()
+    {
+        var (id, first) = PulledSong();
+        _songs.Resolve(id)!.Title = "Mine";
+        var candidates = Pusher().FindCandidates();
+        var serverCopy = Edited(first, 2, s => s with { Title = "Theirs" });
+
+        var report = Pusher().Record(candidates, new PushResult(new[] { new PushItemResult(id, PushOutcome.Rejected, null, serverCopy) }), Applier());
+
+        Assert.AreEqual(0, report.Retry.Count);
+        Assert.AreEqual("title", report.Conflicts.Single().Parts.Single().Key);
+        Assert.AreEqual("Mine", _songs.Resolve(id)!.Title);
+        Assert.AreEqual(1, _state.Applied[id].Version);
+    }
+
+    [TestMethod]
+    public void An_accepted_push_stores_what_was_sent_as_the_new_common_starting_point()
+    {
+        var (id, _) = PulledSong();
+        _songs.Resolve(id)!.Title = "Edited";
+        var candidates = Pusher().FindCandidates();
+
+        Pusher().Record(candidates, Accepted(id, 2));
+
+        Assert.AreEqual("Edited", PortalJson.Deserialize<SongRecord>(_state.Applied[id].Base!)!.Title);
+    }
+
     private PortalSyncPusher Pusher() => new(_songs, _themes, _state);
 
     private static PushResult Accepted(Guid id, int version) =>

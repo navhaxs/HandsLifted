@@ -50,6 +50,14 @@
                         Text="Pick one and choose which version to keep. Keeping the portal's copy saves this computer's copy to the Portal conflict backups folder first."
                         TextWrapping="Wrap" />
                     <ListBox Height="110" Name="ConflictList" />
+                    <StackPanel IsVisible="False" Name="PartsPanel" Spacing="6">
+                        <TextBlock
+                            Opacity="0.7"
+                            Text="Everything else already merged. Only these parts were changed on both sides: pick which to keep for each."
+                            TextWrapping="Wrap" />
+                        <StackPanel Name="PartsList" Spacing="8" />
+                        <Button Content="Merge with these choices" HorizontalAlignment="Left" Name="MergePartsButton" />
+                    </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Keep mine (replace the portal's)" IsEnabled="False" Name="KeepMineButton" />
                         <Button Content="Keep the portal's (replace mine)" IsEnabled="False" Name="KeepPortalsButton" />

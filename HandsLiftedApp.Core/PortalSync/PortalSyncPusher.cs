@@ -26,6 +26,12 @@ namespace HandsLiftedApp.Core.PortalSync
         /// <summary>Records the portal refused because its copy changed: the person can now keep either side.</summary>
         public IReadOnlyList<PortalConflict> Conflicts { get; init; } = Conflicts ?? Array.Empty<PortalConflict>();
 
+        /// <summary>Records that were refused but merged cleanly with the portal's newer copy: send these again.</summary>
+        public IReadOnlyList<PushCandidate> Retry { get; init; } = Array.Empty<PushCandidate>();
+
+        /// <summary>Plain-words lines about records merged with the portal's changes on the way.</summary>
+        public IReadOnlyList<string> Merges { get; init; } = Array.Empty<string>();
+
         public string Summary => Notes.Count == 0 ? $"Sent {Accepted}." : $"Sent {Accepted}; {Notes.Count} not sent (see below).";
     }
 
@@ -99,8 +105,10 @@ namespace HandsLiftedApp.Core.PortalSync
 
         /// <summary>Notes what the server answered: accepted records count as applied (so they stop showing as edited);
         /// rejected ones stay as they are and are explained.</summary>
-        public PushReport Record(IReadOnlyList<PushCandidate> sent, PushResult result)
+        public PushReport Record(IReadOnlyList<PushCandidate> sent, PushResult result, PortalSyncApplier? merger = null)
         {
+            var retry = new List<PushCandidate>();
+            var merges = new List<string>();
             var notes = new List<string>();
             var accepted = 0;
             var conflicts = new List<PortalConflict>();
@@ -110,23 +118,51 @@ namespace HandsLiftedApp.Core.PortalSync
                 var name = candidate?.Name ?? r.Id.ToString();
                 if (r.Outcome == PushOutcome.Accepted && r.NewVersion is { } version && candidate != null)
                 {
-                    var hash = candidate.Kind == PushKind.Theme
-                        ? _themes.Themes.Where(t => t.Id == r.Id).Select(ThemeHash).FirstOrDefault()
-                        : _songs.Resolve(r.Id) is { } s ? SongHash(s) : null;
-                    if (hash != null) _state.Applied[r.Id] = new AppliedRecord { Version = version, Hash = hash };
+                    string? hash = null, json = null;
+                    if (candidate.Kind == PushKind.Theme)
+                    {
+                        if (_themes.Themes.FirstOrDefault(t => t.Id == r.Id) is { } t)
+                        {
+                            hash = ThemeHash(t);
+                            json = PortalJson.Serialize(ThemeMapper.ToRecord(t, version, DateTimeOffset.UnixEpoch, false, _media));
+                        }
+                    }
+                    else if (_songs.Resolve(r.Id) is { } s)
+                    {
+                        hash = SongHash(s);
+                        json = PortalJson.Serialize(SongMapper.ToRecord(s, version, DateTimeOffset.UnixEpoch, false, _media));
+                    }
+
+                    if (hash != null) _state.Applied[r.Id] = new AppliedRecord { Version = version, Hash = hash, Base = json };
                     accepted++;
                 }
                 else
                 {
+                    if (r.ServerCopy != null && candidate != null && merger != null)
+                    {
+                        // someone changed it on the portal meanwhile: merge their changes into ours if the parts do not clash
+                        var preview = merger.PreviewMerge(candidate.Kind, r.Id, r.ServerCopy);
+                        if (preview is { Conflicts.Count: 0 } && merger.ApplyMerge(candidate.Kind, r.Id, r.ServerCopy, null, null))
+                        {
+                            retry.Add(candidate);
+                            merges.Add($"\"{name}\" had changed on the portal too; merged ({preview.Description}) and sent again.");
+                            continue;
+                        }
+                    }
+
                     var why = r.ServerCopy != null
                         ? "it was changed on the server since you last pulled; choose which version to keep under Conflicts"
                         : (string.IsNullOrWhiteSpace(r.Message) ? "the server refused it" : r.Message);
                     notes.Add($"\"{name}\" was not sent: {why}.");
-                    if (r.ServerCopy != null && candidate != null) conflicts.Add(ConflictFrom(candidate, r.ServerCopy));
+                    if (r.ServerCopy != null && candidate != null)
+                    {
+                        var parts = merger?.PreviewMerge(candidate.Kind, r.Id, r.ServerCopy)?.Conflicts ?? Array.Empty<PartConflict>();
+                        conflicts.Add(ConflictFrom(candidate, r.ServerCopy) with { Parts = parts });
+                    }
                 }
             }
 
-            return new PushReport(accepted, notes, conflicts);
+            return new PushReport(accepted, notes, conflicts) { Retry = retry, Merges = merges };
         }
 
         private PortalConflict ConflictFrom(PushCandidate candidate, RecordEnvelope server)

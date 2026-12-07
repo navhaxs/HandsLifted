@@ -16,7 +16,12 @@ namespace HandsLiftedApp.Core.PortalSync
     {
         public string Label => $"{(Kind == PushKind.Song ? "Song" : "Theme")}: {LocalName}" +
                                (string.Equals(LocalName, ServerName, StringComparison.Ordinal) ? "" : $"  (portal calls it \"{ServerName}\")") +
-                               $"  (portal version {Server.Meta.Version})";
+                               $"  (portal version {Server.Meta.Version})" +
+                               (Parts.Count > 0 ? $"  [{Parts.Count} part{(Parts.Count == 1 ? "" : "s")} to decide]" : "");
+
+        /// <summary>The parts both sides changed to different things (empty when the record can only be kept whole, because
+        /// there is no common starting point to compare against).</summary>
+        public IReadOnlyList<PartConflict> Parts { get; init; } = Array.Empty<PartConflict>();
 
         public override string ToString() => Label;
     }
@@ -33,8 +38,11 @@ namespace HandsLiftedApp.Core.PortalSync
         /// only looked at what changed since the last pull.</summary>
         public bool Full { get; init; } = true;
 
+        /// <summary>Songs and themes changed both here and on the portal that merged cleanly (part by part).</summary>
+        public int Merged { get; init; }
+
         public string Summary =>
-            $"{(Full ? "Pulled everything" : "Pulled changes")}. Songs: {SongsAdded} new, {SongsUpdated} updated. Themes: {ThemesAdded} new, {ThemesUpdated} updated. Plans: {Plans.Count}.";
+            $"{(Full ? "Pulled everything" : "Pulled changes")}. Songs: {SongsAdded} new, {SongsUpdated} updated. Themes: {ThemesAdded} new, {ThemesUpdated} updated. Plans: {Plans.Count}.{(Merged > 0 ? $" Merged with your changes: {Merged}." : "")}";
     }
 
     /// <summary>
@@ -70,6 +78,7 @@ namespace HandsLiftedApp.Core.PortalSync
             var plans = new List<PlanRecord>();
             var conflicts = new List<PortalConflict>();
             var incomplete = false;
+            var merged = 0;
 
             // themes first: songs refer to them
             foreach (var e in pull.Records.Where(r => r.Collection == "themes"))
@@ -91,20 +100,32 @@ namespace HandsLiftedApp.Core.PortalSync
                     case Action.Add:
                         _themes.Themes.Add(incoming);
                         themesAdded++;
-                        MarkApplied(e.Meta, incomingHash);
+                        MarkApplied(e.Meta, incomingHash, e.Data.GetRawText());
                         break;
                     case Action.Update:
                         local!.CopyFrom(incoming);
                         _themes.SaveNow(local.Id);
                         themesUpdated++;
-                        MarkApplied(e.Meta, incomingHash);
+                        MarkApplied(e.Meta, incomingHash, e.Data.GetRawText());
                         break;
                     case Action.Same:
-                        MarkApplied(e.Meta, incomingHash);
+                        MarkApplied(e.Meta, incomingHash, e.Data.GetRawText());
                         break;
                     case Action.Conflict:
-                        notes.Add($"Theme \"{name}\" was changed here and on the server; kept this computer's version.");
-                        conflicts.Add(new PortalConflict(PushKind.Theme, e.Meta.Id, string.IsNullOrWhiteSpace(local!.Name) ? name : local.Name, name, e));
+                        var themeMerge = MergeTheme(e.Meta.Id, e, null);
+                        if (themeMerge is { Conflicts.Count: 0 })
+                        {
+                            ApplyMerge(PushKind.Theme, e.Meta.Id, e, null, null);
+                            merged++;
+                            notes.Add($"Theme \"{name}\": merged the portal's changes with yours ({Describe(themeMerge)}). It now differs from the portal: send it to share the merge.");
+                            break;
+                        }
+
+                        notes.Add(themeMerge == null
+                            ? $"Theme \"{name}\" was changed here and on the server; kept this computer's version."
+                            : $"Theme \"{name}\" was changed here and on the server, in the same places; choose which to keep under Conflicts.");
+                        conflicts.Add(new PortalConflict(PushKind.Theme, e.Meta.Id, string.IsNullOrWhiteSpace(local!.Name) ? name : local.Name, name, e)
+                            { Parts = themeMerge?.Conflicts ?? Array.Empty<PartConflict>() });
                         break;
                 }
             }
@@ -137,21 +158,33 @@ namespace HandsLiftedApp.Core.PortalSync
                         System.IO.Directory.CreateDirectory(directory);
                         _songs.ImportAndCache(incoming, directory);
                         songsAdded++;
-                        MarkApplied(e.Meta, incomingHash);
+                        MarkApplied(e.Meta, incomingHash, e.Data.GetRawText());
                         break;
                     case Action.Update:
                         CopyInto(local!, incoming);
                         _songs.NotifyChanged(local!.UUID);
                         _songs.SaveNow(local.UUID);
                         songsUpdated++;
-                        MarkApplied(e.Meta, incomingHash);
+                        MarkApplied(e.Meta, incomingHash, e.Data.GetRawText());
                         break;
                     case Action.Same:
-                        MarkApplied(e.Meta, incomingHash);
+                        MarkApplied(e.Meta, incomingHash, e.Data.GetRawText());
                         break;
                     case Action.Conflict:
-                        notes.Add($"Song \"{name}\" was changed here and on the server; kept this computer's version.");
-                        conflicts.Add(new PortalConflict(PushKind.Song, e.Meta.Id, string.IsNullOrWhiteSpace(local!.Title) ? name : local.Title, name, e));
+                        var songMerge = MergeSong(e.Meta.Id, e, null);
+                        if (songMerge is { Conflicts.Count: 0 })
+                        {
+                            ApplyMerge(PushKind.Song, e.Meta.Id, e, null, null);
+                            merged++;
+                            notes.Add($"Song \"{name}\": merged the portal's changes with yours ({Describe(songMerge)}). It now differs from the portal: send it to share the merge.");
+                            break;
+                        }
+
+                        notes.Add(songMerge == null
+                            ? $"Song \"{name}\" was changed here and on the server; kept this computer's version."
+                            : $"Song \"{name}\" was changed here and on the server, in the same places; choose which to keep under Conflicts.");
+                        conflicts.Add(new PortalConflict(PushKind.Song, e.Meta.Id, string.IsNullOrWhiteSpace(local!.Title) ? name : local.Title, name, e)
+                            { Parts = songMerge?.Conflicts ?? Array.Empty<PartConflict>() });
                         break;
                 }
             }
@@ -166,7 +199,7 @@ namespace HandsLiftedApp.Core.PortalSync
             // leave the pull time where it was so the next pull covers the same ground.
             if (!incomplete) _state.LastPull = pull.ServerTime;
             return new PullReport(songsAdded, songsUpdated, themesAdded, themesUpdated, notes,
-                plans.OrderByDescending(p => p.Date).ToList(), conflicts);
+                plans.OrderByDescending(p => p.Date).ToList(), conflicts) { Merged = merged };
         }
 
         /// <summary>"Keep the portal's": replaces this computer's copy with the conflict's server copy and records it as applied.
@@ -184,7 +217,7 @@ namespace HandsLiftedApp.Core.PortalSync
                 var incoming = ThemeMapper.ToTheme(record, _media);
                 local.CopyFrom(incoming);
                 _themes.SaveNow(local.Id);
-                MarkApplied(e.Meta, Hash(ThemeMapper.ToRecord(incoming, 0, DateTimeOffset.UnixEpoch, false, _media)));
+                MarkApplied(e.Meta, Hash(ThemeMapper.ToRecord(incoming, 0, DateTimeOffset.UnixEpoch, false, _media)), e.Data.GetRawText());
                 return true;
             }
             else
@@ -198,9 +231,92 @@ namespace HandsLiftedApp.Core.PortalSync
                 CopyInto(local, incoming);
                 _songs.NotifyChanged(local.UUID);
                 _songs.SaveNow(local.UUID);
-                MarkApplied(e.Meta, Hash(SongMapper.ToRecord(incoming, 0, DateTimeOffset.UnixEpoch, false, _media)));
+                MarkApplied(e.Meta, Hash(SongMapper.ToRecord(incoming, 0, DateTimeOffset.UnixEpoch, false, _media)), e.Data.GetRawText());
                 return true;
             }
+        }
+
+        /// <summary>What merging the local copy with a server copy would do, without doing it.</summary>
+        public sealed record MergePreview(IReadOnlyList<PartConflict> Conflicts, string Description);
+
+        /// <summary>Compares this computer's copy, the portal's copy and the stored common starting point part by part. Null when
+        /// there is nothing to compare against (synced before merging existed, or the local copy is gone): the record can then
+        /// only be kept whole. Changes nothing.</summary>
+        public MergePreview? PreviewMerge(PushKind kind, Guid id, RecordEnvelope server)
+        {
+            if (kind == PushKind.Song) return MergeSong(id, server, null) is { } s ? new MergePreview(s.Conflicts, Describe(s)) : null;
+            return MergeTheme(id, server, null) is { } t ? new MergePreview(t.Conflicts, Describe(t)) : null;
+        }
+
+        /// <summary>Merges the local copy with the server copy and makes the result the local copy, recorded as applied at the
+        /// server's version (so it shows as "edited here" and can be sent to share the merge). <paramref name="choices"/> settles
+        /// parts both sides changed (mine where not given). <paramref name="saveBackup"/> gets this computer's copy as JSON
+        /// first, so nothing a choice discards is lost. False when there is nothing to merge. UI thread only.</summary>
+        public bool ApplyMerge(PushKind kind, Guid id, RecordEnvelope server, IReadOnlyDictionary<string, MergeSide>? choices, Action<string>? saveBackup)
+        {
+            if (kind == PushKind.Theme)
+            {
+                var result = MergeTheme(id, server, choices);
+                var local = _themes.Themes.FirstOrDefault(t => t.Id == id);
+                var theirs = Read<ThemeRecord>(server);
+                if (result == null || local == null || theirs == null) return false;
+                saveBackup?.Invoke(PortalJson.Serialize(ThemeMapper.ToRecord(local, 0, DateTimeOffset.UnixEpoch, false, _media)));
+                local.CopyFrom(ThemeMapper.ToTheme(result.Merged, _media));
+                _themes.SaveNow(local.Id);
+                MarkApplied(server.Meta, Hash(ThemeMapper.ToRecord(ThemeMapper.ToTheme(theirs, _media), 0, DateTimeOffset.UnixEpoch, false, _media)), server.Data.GetRawText());
+                return true;
+            }
+            else
+            {
+                var result = MergeSong(id, server, choices);
+                var local = _songs.Resolve(id);
+                var theirs = Read<SongRecord>(server);
+                if (result == null || local == null || theirs == null) return false;
+                saveBackup?.Invoke(PortalJson.Serialize(SongMapper.ToRecord(local, 0, DateTimeOffset.UnixEpoch, false, _media)));
+                CopyInto(local, SongMapper.ToSong(result.Merged, _media));
+                _songs.NotifyChanged(local.UUID);
+                _songs.SaveNow(local.UUID);
+                MarkApplied(server.Meta, Hash(SongMapper.ToRecord(SongMapper.ToSong(theirs, _media), 0, DateTimeOffset.UnixEpoch, false, _media)), server.Data.GetRawText());
+                return true;
+            }
+        }
+
+        private static T? Read<T>(RecordEnvelope e)
+        {
+            try { return PortalJson.Deserialize<T>(e.Data.GetRawText()); }
+            catch (System.Text.Json.JsonException) { return default; }
+        }
+
+        private MergeResult<SongRecord>? MergeSong(Guid id, RecordEnvelope server, IReadOnlyDictionary<string, MergeSide>? choices)
+        {
+            if (!_state.Applied.TryGetValue(id, out var applied) || applied.Base == null) return null;
+            var local = _songs.Resolve(id);
+            SongRecord? baseCopy;
+            try { baseCopy = PortalJson.Deserialize<SongRecord>(applied.Base); }
+            catch (System.Text.Json.JsonException) { return null; }
+            var theirs = Read<SongRecord>(server);
+            if (local == null || baseCopy == null || theirs == null) return null;
+            return RecordMerge.Song(baseCopy, SongMapper.ToRecord(local, 0, DateTimeOffset.UnixEpoch, false, _media), theirs, choices);
+        }
+
+        private MergeResult<ThemeRecord>? MergeTheme(Guid id, RecordEnvelope server, IReadOnlyDictionary<string, MergeSide>? choices)
+        {
+            if (!_state.Applied.TryGetValue(id, out var applied) || applied.Base == null) return null;
+            var local = _themes.Themes.FirstOrDefault(t => t.Id == id);
+            ThemeRecord? baseCopy;
+            try { baseCopy = PortalJson.Deserialize<ThemeRecord>(applied.Base); }
+            catch (System.Text.Json.JsonException) { return null; }
+            var theirs = Read<ThemeRecord>(server);
+            if (local == null || baseCopy == null || theirs == null) return null;
+            return RecordMerge.Theme(baseCopy, ThemeMapper.ToRecord(local, 0, DateTimeOffset.UnixEpoch, false, _media), theirs, choices);
+        }
+
+        private static string Describe<T>(MergeResult<T> r)
+        {
+            var parts = new List<string>();
+            if (r.TookTheirs.Count > 0) parts.Add("took the portal's " + string.Join(", ", r.TookTheirs));
+            if (r.KeptMine.Count > 0) parts.Add("kept your " + string.Join(", ", r.KeptMine));
+            return parts.Count == 0 ? "no differences in the parts" : string.Join("; ", parts);
         }
 
         private enum Action { Add, Update, Same, Conflict, Skip }
@@ -216,8 +332,8 @@ namespace HandsLiftedApp.Core.PortalSync
             return localUntouched ? Action.Update : Action.Conflict;
         }
 
-        private void MarkApplied(RecordMeta meta, string hash) =>
-            _state.Applied[meta.Id] = new AppliedRecord { Version = meta.Version, Hash = hash };
+        private void MarkApplied(RecordMeta meta, string hash, string baseJson) =>
+            _state.Applied[meta.Id] = new AppliedRecord { Version = meta.Version, Hash = hash, Base = baseJson };
 
         internal static string Hash<T>(T record) where T : notnull =>
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(PortalJson.Serialize(record))));

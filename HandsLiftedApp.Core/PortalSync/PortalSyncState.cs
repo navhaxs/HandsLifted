@@ -12,6 +12,10 @@ namespace HandsLiftedApp.Core.PortalSync
     {
         public int Version { get; set; }
         public string Hash { get; set; } = "";
+
+        /// <summary>The portal record (JSON) this computer last agreed on with the server: the common starting point for a
+        /// three-way merge. Null for records synced before merging existed: those can only conflict as a whole.</summary>
+        public string? Base { get; set; }
     }
 
     /// <summary>

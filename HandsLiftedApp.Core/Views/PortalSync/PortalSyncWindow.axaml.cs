@@ -42,6 +42,7 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             ConflictList.SelectionChanged += (_, _) => UpdateConflictButtons();
             KeepMineButton.Click += async (_, _) => await Guard(KeepMine);
             KeepPortalsButton.Click += (_, _) => KeepPortals();
+            MergePartsButton.Click += async (_, _) => await Guard(MergeParts);
             Opened += async (_, _) => { if (await _service.TryResumeAsync()) { ShowState(); Say("Signed in again from last time."); } };
             ShowState();
         }
@@ -117,8 +118,52 @@ namespace HandsLiftedApp.Core.Views.PortalSync
         private PortalConflict? SelectedConflict =>
             ConflictList.SelectedIndex >= 0 && ConflictList.SelectedIndex < _conflicts.Count ? _conflicts[ConflictList.SelectedIndex] : null;
 
+        private readonly Dictionary<string, MergeSide> _partChoices = new();
+
+        /// <summary>One row per part both sides changed: the part's name and a Mine / Portal's choice (mine to begin with).</summary>
+        private void ShowParts()
+        {
+            _partChoices.Clear();
+            PartsList.Children.Clear();
+            var parts = SelectedConflict?.Parts ?? Array.Empty<PartConflict>();
+            PartsPanel.IsVisible = parts.Count > 0;
+            foreach (var part in parts)
+            {
+                _partChoices[part.Key] = MergeSide.Mine;
+                var row = new StackPanel { Spacing = 2 };
+                row.Children.Add(new TextBlock { Text = part.Label, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+                row.Children.Add(Choice(part, MergeSide.Mine, "Mine: " + Shorten(part.Mine), true));
+                row.Children.Add(Choice(part, MergeSide.Theirs, "Portal's: " + Shorten(part.Theirs), false));
+                PartsList.Children.Add(row);
+            }
+        }
+
+        private RadioButton Choice(PartConflict part, MergeSide side, string text, bool isChecked)
+        {
+            var radio = new RadioButton { GroupName = "part-" + part.Key, IsChecked = isChecked, Content = new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap } };
+            radio.IsCheckedChanged += (_, _) => { if (radio.IsChecked == true) _partChoices[part.Key] = side; };
+            return radio;
+        }
+
+        private static string Shorten(string text) =>
+            string.Join(" ", (text.Length > 200 ? text[..200] + "..." : text).Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None));
+
+        private async System.Threading.Tasks.Task MergeParts()
+        {
+            if (SelectedConflict is not { } conflict || conflict.Parts.Count == 0) return;
+            Say($"Merging \"{conflict.LocalName}\"...");
+            var report = await _service.ResolvePartsAsync(conflict, new Dictionary<string, MergeSide>(_partChoices));
+            SetConflicts(report.Conflicts.Concat(_conflicts.Where(c => c.Id != conflict.Id)));
+            var problem = report.Notes.Count > 0 || report.Conflicts.Count > 0;
+            Say(report.Accepted > 0 ? $"Merged \"{conflict.LocalName}\" and sent it to the portal."
+                    : problem ? report.Summary
+                    : $"Merged \"{conflict.LocalName}\". It now matches the portal, so there is nothing to send.",
+                string.Join(Environment.NewLine, report.Notes.Concat(report.Merges)));
+        }
+
         private void UpdateConflictButtons()
         {
+            ShowParts();
             KeepPortalsButton.IsEnabled = SelectedConflict != null;
             KeepMineButton.IsEnabled = SelectedConflict != null && _service.Session?.CanEditLibrary == true;
         }
@@ -173,7 +218,7 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             var report = await _service.PushAsync(chosen);
             PushList.ItemsSource = _service.FindPushCandidates();
             MergeConflicts(report.Conflicts);
-            Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
+            Say(report.Summary, string.Join(Environment.NewLine, report.Notes.Concat(report.Merges)));
         }
 
         private void OpenSelectedPlan()

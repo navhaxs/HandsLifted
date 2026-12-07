@@ -108,6 +108,9 @@ namespace HandsLiftedApp.Core.PortalSync
             return report with { Full = wasFull };
         }
 
+        private PortalSyncApplier Applier() =>
+            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State);
+
         private PortalSyncPusher Pusher() => new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, State);
 
         /// <summary>Songs and themes here that the server does not have in this form. Call on the UI thread.</summary>
@@ -118,18 +121,55 @@ namespace HandsLiftedApp.Core.PortalSync
             return Pusher().FindCandidates();
         }
 
-        /// <summary>Sends the chosen records. The server refuses any that someone changed there since the last pull.</summary>
+        /// <summary>Sends the chosen records. The server refuses any that someone changed there since the last pull; those are
+        /// merged with the portal's copy part by part and sent again when the parts do not clash (up to three rounds, in case the
+        /// portal changes yet again), otherwise they come back as conflicts to decide.</summary>
         public async Task<PushReport> PushAsync(System.Collections.Generic.IReadOnlyList<PushCandidate> chosen, CancellationToken ct = default)
         {
             var client = _client ?? throw new PortalException("Sign in first.");
             if (Session is not { CanEditLibrary: true })
                 throw new PortalException("Only an admin or editor can send songs and themes to the portal.");
             if (chosen.Count == 0) return new PushReport(0, Array.Empty<string>());
+
             var pusher = Pusher();
-            var result = await client.PushAsync(pusher.Build(chosen), ct);
-            var report = pusher.Record(chosen, result);
+            var accepted = 0;
+            var notes = new System.Collections.Generic.List<string>();
+            var merges = new System.Collections.Generic.List<string>();
+            var conflicts = new System.Collections.Generic.List<PortalConflict>();
+            var pending = chosen;
+            for (var round = 0; round < 3 && pending.Count > 0; round++)
+            {
+                var result = await client.PushAsync(pusher.Build(pending), ct);
+                var report = pusher.Record(pending, result, Applier());
+                accepted += report.Accepted;
+                notes.AddRange(report.Notes);
+                merges.AddRange(report.Merges);
+                conflicts.AddRange(report.Conflicts);
+                pending = report.Retry;
+            }
+
+            foreach (var left in pending)
+                notes.Add($"\"{left.Name}\" was not sent: the portal copy kept changing while merging; send it again.");
             Save();
-            return report;
+            return new PushReport(accepted, notes, conflicts) { Merges = merges };
+        }
+
+        /// <summary>Settles a conflict part by part: the person's choice for each part both sides changed (mine where not given)
+        /// is merged into this computer's copy, then sent to the portal when this user can edit the library. This computer's
+        /// previous copy is saved to <c>Portal conflict backups</c> first.</summary>
+        public async Task<PushReport> ResolvePartsAsync(
+            PortalConflict conflict, System.Collections.Generic.IReadOnlyDictionary<string, MergeSide> choices, CancellationToken ct = default)
+        {
+            string? backup = null;
+            if (!Applier().ApplyMerge(conflict.Kind, conflict.Id, conflict.Server, choices, json => backup = WriteBackup(conflict.LocalName, json)))
+                throw new PortalException("That item is no longer on this computer, or has nothing to merge against: keep one whole copy instead.");
+            Save();
+            var saved = backup == null ? Array.Empty<string>() : new[] { $"Your previous copy is saved at {backup}" };
+            var candidate = new PushCandidate(conflict.Kind, conflict.Id, conflict.LocalName, false);
+            if (Session is not { CanEditLibrary: true } || !Pusher().FindCandidates().Any(c => c.Id == conflict.Id))
+                return new PushReport(0, Array.Empty<string>()) { Merges = saved }; // nothing differs from the portal now, or this user cannot send: kept here
+            var sent = await PushAsync(new[] { candidate }, ct);
+            return new PushReport(sent.Accepted, sent.Notes, sent.Conflicts) { Merges = saved.Concat(sent.Merges).ToList() };
         }
 
         /// <summary>"Keep mine": replaces the portal's copy with this computer's. Call on the UI thread. Fails (and says so) if the
@@ -152,19 +192,22 @@ namespace HandsLiftedApp.Core.PortalSync
         public string? KeepPortalsCopy(PortalConflict conflict)
         {
             string? path = null;
-            var replaced = new PortalSyncApplier(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State)
-                .Overwrite(conflict, json =>
-                {
-                    // written before anything is replaced: if this throws, nothing was changed
-                    var folder = Path.Combine(Constants.APP_DATA_DIR, "Portal conflict backups");
-                    Directory.CreateDirectory(folder);
-                    var invalid = Path.GetInvalidFileNameChars();
-                    var safeName = string.Concat(conflict.LocalName.Select(c => invalid.Contains(c) ? '_' : c));
-                    path = Path.Combine(folder, $"{safeName} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.json");
-                    File.WriteAllText(path, json);
-                });
+            var replaced = Applier().Overwrite(conflict, json => path = WriteBackup(conflict.LocalName, json));
             if (replaced) Save();
             return replaced ? path : null;
+        }
+
+        /// <summary>Writes this computer's copy to <c>Portal conflict backups</c> in the app data folder; throws (changing nothing)
+        /// when it cannot, so a caller that backs up first never replaces anything unsaved.</summary>
+        private static string WriteBackup(string name, string json)
+        {
+            var folder = Path.Combine(Constants.APP_DATA_DIR, "Portal conflict backups");
+            Directory.CreateDirectory(folder);
+            var invalid = Path.GetInvalidFileNameChars();
+            var safeName = string.Concat(name.Select(c => invalid.Contains(c) ? '_' : c));
+            var path = Path.Combine(folder, $"{safeName} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.json");
+            File.WriteAllText(path, json);
+            return path;
         }
 
         public PlanPlaylistResult BuildPlaylist(PlanRecord plan) =>
