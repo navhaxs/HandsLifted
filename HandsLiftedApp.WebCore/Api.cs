@@ -66,6 +66,16 @@ public static partial class Api
         return Draw(() => SongTitleSlideSpecBuilder.Build(title, copyright, theme, false), width);
     }
 
+    /// <summary>Three-way merge of a song (base = the copy both edits started from, mine = the page's, theirs = the server's); see
+    /// <see cref="RecordMergeJson"/> for the JSON shapes. The same code the desktop uses.</summary>
+    [JSExport]
+    public static string MergeSong(string baseJson, string mineJson, string theirsJson, string choicesJson) =>
+        RecordMergeJson.Song(baseJson, mineJson, theirsJson, choicesJson);
+
+    [JSExport]
+    public static string MergeTheme(string baseJson, string mineJson, string theirsJson, string choicesJson) =>
+        RecordMergeJson.Theme(baseJson, mineJson, theirsJson, choicesJson);
+
     /// <summary>Spec-build and draw times of the last render, as JSON <c>{"buildMs":..,"drawMs":..}</c>.</summary>
     [JSExport]
     public static string LastTiming() => _timing;

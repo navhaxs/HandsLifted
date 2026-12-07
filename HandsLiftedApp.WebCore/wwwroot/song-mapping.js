@@ -1,9 +1,9 @@
 // Page text <-> SongRecord (the Portal contract). Pure functions, tested in test/song-mapping.test.mjs.
 //
 // The page edits a song as an ordered list of stanzas (blocks separated by a blank line). A loaded record keeps what the page
-// cannot edit: stanza names / colours / themes, other arrangements, transition and motion settings. When the number of stanzas is
-// unchanged the arrangements stay exactly as loaded; when stanzas were added or removed, "Standard" becomes all stanzas in order and
-// other arrangements lose the stanzas that no longer exist.
+// cannot edit: stanza names / colours / themes, other arrangements, transition and motion settings. When the stanzas are the same
+// ones in the same order the arrangements stay exactly as loaded; when stanzas were added, removed or moved, "Standard" becomes all
+// stanzas in order and other arrangements lose the stanzas that no longer exist.
 const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
 const DEFAULT_COLOUR = '#ffd9ecff';
 
@@ -16,22 +16,37 @@ export function editorFromSong(record) {
 
 /**
  * The SongRecord to save. `previous` is the record the editor was loaded from (or null for a new song); `themeId` is a theme that
- * exists in the library (or null). Stanza ids are kept by position.
+ * exists in the library (or null). Stanza ids follow the text (unchanged blocks), then position (edited blocks).
  */
 export function songFromEditor({ title, copyright, lyrics }, previous, themeId, newId = () => crypto.randomUUID()) {
   const blocks = blocksOf(lyrics);
   const old = previous?.stanzas ?? [];
-  const stanzas = blocks.map((text, i) => ({
-    id: old[i]?.id ?? newId(),
-    name: old[i]?.name ?? `Verse ${i + 1}`,
-    lyrics: text,
-    themeId: old[i]?.themeId ?? EMPTY_GUID,
-    colour: old[i]?.colour ?? DEFAULT_COLOUR,
-  }));
+
+  // Which old stanza does each block continue? A block whose text is unchanged keeps its stanza wherever it moved to (so the
+  // merge sees "moved", not "rewritten"); the blocks left over are taken to be edits of the old stanzas left over, in order.
+  const match = new Array(blocks.length).fill(-1);
+  const used = new Set();
+  blocks.forEach((text, i) => {
+    const j = old.findIndex((s, k) => !used.has(k) && s.lyrics.trim() === text);
+    if (j >= 0) { match[i] = j; used.add(j); }
+  });
+  const spare = old.map((_, k) => k).filter(k => !used.has(k));
+  blocks.forEach((_, i) => { if (match[i] < 0 && spare.length) match[i] = spare.shift(); });
+
+  const stanzas = blocks.map((text, i) => {
+    const o = match[i] >= 0 ? old[match[i]] : null;
+    return {
+      id: o?.id ?? newId(),
+      name: o?.name ?? `Verse ${i + 1}`,
+      lyrics: text,
+      themeId: o?.themeId ?? EMPTY_GUID,
+      colour: o?.colour ?? DEFAULT_COLOUR,
+    };
+  });
   const ids = stanzas.map(s => s.id);
 
   let arrangements, arrangement, selected;
-  if (previous && old.length === stanzas.length) {
+  if (previous && ids.length === old.length && ids.every((id, i) => id === old[i].id)) {
     ({ arrangements, arrangement } = previous);
     selected = previous.selectedArrangementId;
   } else {

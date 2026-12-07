@@ -12,6 +12,15 @@
     <div id="status">starting...</div>
   </header>
 
+  <dialog id="mergeDialog">
+    <form method="dialog">
+      <h3 id="mergeTitle"></h3>
+      <p class="muted">Everything else already merged. Choose which to keep for each part you both changed.</p>
+      <div id="mergeParts"></div>
+      <div class="row"><button value="ok">Save merged version</button> <button value="cancel" formnovalidate>Cancel</button></div>
+    </form>
+  </dialog>
+
   <main>
     <section class="editor">
       <h2>Library <small>(server)</small></h2>

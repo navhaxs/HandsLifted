@@ -1,6 +1,7 @@
 // Runs the .NET web core off the UI thread. Protocol (all replies echo `id`):
 //   {type:'init', fonts:[{family,weight,italic,url}]}            -> {ok, families, defaultTheme, runtimeMs, fontsMs, fontBytes}
 //   {type:'render', kind:'song'|'title', themeJson, text, copyright, w} -> {pixels(ArrayBuffer, transferred), w, h (16:9), timing}
+//   {type:'merge', kind:'song'|'theme', base, mine, theirs, choices}     -> {result: JSON string, see RecordMergeJson}
 // A failure is reported as {id, error}.
 import { dotnet } from './_framework/dotnet.js';
 
@@ -31,6 +32,9 @@ self.onmessage = async ({ data: m }) => {
   try {
     if (m.type === 'init') {
       self.postMessage({ id: m.id, ...(await init(m.fonts)) });
+    } else if (m.type === 'merge') {
+      const merge = m.kind === 'theme' ? api.MergeTheme : api.MergeSong;
+      self.postMessage({ id: m.id, result: merge(m.base, m.mine, m.theirs, m.choices ?? '') });
     } else if (m.type === 'render') {
       const px = m.kind === 'title'
         ? api.RenderTitle(m.themeJson, m.text, m.copyright, m.w)

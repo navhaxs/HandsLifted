@@ -60,3 +60,26 @@ test('a library theme id is applied, otherwise the previous one is kept', () => 
   assert.equal(songFromEditor({ title: 't', copyright: '', lyrics: 'a' }, sample, 'abc', newId).themeId, 'abc');
   assert.equal(songFromEditor({ title: 't', copyright: '', lyrics: 'a' }, sample, null, newId).themeId, sample.themeId);
 });
+
+test('a stanza inserted before an unchanged one does not take its id', () => {
+  const [a, b] = sample.stanzas;
+  const r = songFromEditor({ title: 'x', copyright: '', lyrics: `new first\n\n${a.lyrics}\n\n${b.lyrics}` }, sample, null, newId);
+  assert.equal(r.stanzas.length, 3);
+  assert.equal(r.stanzas[1].id, a.id);
+  assert.equal(r.stanzas[2].id, b.id);
+  assert.ok(![a.id, b.id].includes(r.stanzas[0].id));
+});
+
+test('moved stanzas keep their ids and name; the arrangement is rebuilt in the new order', () => {
+  const [a, b] = sample.stanzas;
+  const r = songFromEditor({ title: 'x', copyright: '', lyrics: `${b.lyrics}\n\n${a.lyrics}` }, sample, null, newId);
+  assert.deepEqual(r.stanzas.map(s => s.id), [b.id, a.id]);
+  assert.deepEqual(r.stanzas.map(s => s.name), [b.name, a.name]);
+  assert.deepEqual(r.arrangements.Standard, [b.id, a.id]);
+});
+
+test('an edited stanza next to unchanged ones keeps its own id', () => {
+  const [a, b] = sample.stanzas;
+  const r = songFromEditor({ title: 'x', copyright: '', lyrics: `${a.lyrics}\n\nMy chains are GONE` }, sample, null, newId);
+  assert.deepEqual(r.stanzas.map(s => s.id), [a.id, b.id]);
+});

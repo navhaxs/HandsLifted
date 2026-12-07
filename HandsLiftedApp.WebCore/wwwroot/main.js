@@ -137,6 +137,7 @@ async function main() {
     getEditor: () => { controlsToTheme(); return { title: $('title').value, copyright: $('copyright').value, lyrics: $('lyrics').value, theme }; },
     setSong: s => { $('title').value = s.title; $('copyright').value = s.copyright; $('lyrics').value = s.lyrics; current = 0; request(); },
     setTheme: t => { theme = t; themeToControls(); request(); },
+    merge: (kind, base, mine, theirs, choices) => core.merge(kind, base, mine, theirs, choices),
   });
   initPlans(library);
 

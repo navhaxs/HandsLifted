@@ -32,4 +32,9 @@ canvas { width: 100%; height: auto; display: block; }
 .status.Empty { color: #9ca3af; } .status.Draft { color: #d97706; } .status.Ready { color: #16a34a; }
 .problems { font-size: .75rem; margin: 4px 0; padding-left: 18px; color: #d97706; }
 #planList { flex: 1; min-width: 0; }
+#mergeDialog { max-width: min(560px, 92vw); border-radius: 6px; }
+#mergeDialog h3 { margin: 0 0 6px; font-size: 1rem; }
+#mergeDialog fieldset { margin: 0 0 8px; border: 1px solid #8884; border-radius: 4px; }
+#mergeDialog legend { font-size: .8rem; font-weight: 600; }
+#mergeDialog label.check { margin: 2px 0; align-items: flex-start; white-space: pre-wrap; }
 pre { font-size: .7rem; overflow: auto; max-height: 260px; background: #8882; padding: 8px; border-radius: 4px; }
