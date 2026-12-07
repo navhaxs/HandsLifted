@@ -96,6 +96,50 @@ public sealed class PortalClient
         return PortalJson.Deserialize<PushResult>(json) ?? throw new PortalException("The server sent an empty push response.");
     }
 
+    /// <summary>
+    /// Streams a media file (<c>MediaRef.ServerFileId</c>) into <paramref name="destination"/>; <paramref name="progress"/> gets 0..1
+    /// when the server states the length. The caller verifies the checksum (the server does not recompute it).
+    /// </summary>
+    public async Task DownloadMediaAsync(string mediaId, Stream destination, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_baseUri, "api/portal/media/" + Uri.EscapeDataString(mediaId)));
+        if (Session is { Token.Length: > 0 }) request.Headers.Authorization = new AuthenticationHeaderValue(Session.Token);
+        HttpResponseMessage response;
+        try
+        {
+            response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new PortalException($"Cannot reach the portal server ({e.Message}).");
+        }
+
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                if (response.StatusCode == HttpStatusCode.Unauthorized) Session = null;
+                var text = await response.Content.ReadAsStringAsync(ct);
+                throw new PortalException(
+                    response.StatusCode == HttpStatusCode.NotFound ? "That file is no longer on the portal." : ErrorMessage(text) ?? $"HTTP {(int)response.StatusCode}",
+                    response.StatusCode);
+            }
+
+            var length = response.Content.Headers.ContentLength;
+            await using var source = await response.Content.ReadAsStreamAsync(ct);
+            var buffer = new byte[81920];
+            long done = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, ct)) > 0)
+            {
+                await destination.WriteAsync(buffer.AsMemory(0, read), ct);
+                done += read;
+                if (length is > 0) progress?.Report(Math.Min(1.0, (double)done / length.Value));
+            }
+            progress?.Report(1);
+        }
+    }
+
     private async Task<JsonDocument> SendAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct) =>
         JsonDocument.Parse(await SendRawAsync(method, path, content, ct));
 

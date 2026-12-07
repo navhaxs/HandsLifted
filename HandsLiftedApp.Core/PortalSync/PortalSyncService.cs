@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using HandsLiftedApp.Core.Media;
 using HandsLiftedApp.Core.Models.Library.Config;
 using HandsLiftedApp.Portal;
 using System.IO;
@@ -65,10 +66,17 @@ namespace HandsLiftedApp.Core.PortalSync
 
         public PortalSyncState State { get; }
 
-        public PortalSyncService(string? statePath = null)
+        /// <summary>Media kept on the portal, cached on this computer (<c>Portal media</c> in the app data folder). Songs and themes pulled
+        /// from the portal point at files in this cache, so they play with no network.</summary>
+        public ServerMediaStore MediaStore { get; }
+
+        public PortalSyncService(string? statePath = null, string? mediaCacheDirectory = null)
         {
             _statePath = statePath ?? Path.Combine(Constants.APP_DATA_DIR, "portal-sync.json");
             State = PortalSyncState.Load(_statePath);
+            MediaStore = new ServerMediaStore(
+                mediaCacheDirectory ?? Path.Combine(Constants.APP_DATA_DIR, "Portal media"),
+                () => _client is { Session: { Token.Length: > 0 } } c ? c.DownloadMediaAsync : null);
         }
 
         public PortalSession? Session => _client?.Session is { Token.Length: > 0 } s ? s : null;
@@ -167,6 +175,7 @@ namespace HandsLiftedApp.Core.PortalSync
             var pull = await FetchAsync((since, collections) => client.PullAsync(since, collections, ct), State, full);
             if (proceed != null && !proceed()) return null;
             var report = Applier().Apply(pull) with { Full = wasFull };
+            report = await FetchMediaAsync(report, pull, ct);
             Save();
             Plans = report.Plans;
             LastSynced = DateTimeOffset.Now;
@@ -176,10 +185,26 @@ namespace HandsLiftedApp.Core.PortalSync
             return report;
         }
 
-        private PortalSyncApplier Applier() =>
-            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State);
+        /// <summary>Fetches the media files the pulled songs and themes use and this computer lacks, so Sunday needs no network.
+        /// Never fails the pull: what could not be fetched is reported and retried by the next pull (a full one re-checks all).</summary>
+        private async Task<PullReport> FetchMediaAsync(PullReport report, PullResponse pull, CancellationToken ct)
+        {
+            var refs = MediaRefs.ServerRefsIn(pull.Records);
+            if (refs.Count == 0) return report;
+            var result = await MediaStore.PrefetchAsync(refs, null, ct);
+            return report with
+            {
+                MediaDownloaded = result.Downloaded,
+                MediaFailed = result.Failed,
+                Notes = report.Notes.Concat(result.Failed.Select(f => "Media not downloaded: " + f)).ToList(),
+            };
+        }
 
-        private PortalSyncPusher Pusher() => new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, State);
+        private PortalSyncApplier Applier() =>
+            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, SongLibraryDirectory, State, MediaStore.CreatePathMap());
+
+        private PortalSyncPusher Pusher() =>
+            new(Globals.Instance.SongLibraryIndex, Globals.Instance.SlideThemeLibrary, State, MediaStore.CreatePathMap());
 
         /// <summary>Songs and themes here that the server does not have in this form. Call on the UI thread.</summary>
         public System.Collections.Generic.IReadOnlyList<PushCandidate> FindPushCandidates()

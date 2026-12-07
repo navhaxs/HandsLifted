@@ -41,8 +41,16 @@ namespace HandsLiftedApp.Core.PortalSync
         /// <summary>Songs and themes changed both here and on the portal that merged cleanly (part by part).</summary>
         public int Merged { get; init; }
 
+        /// <summary>Media files fetched into this computer's cache because songs or themes use them.</summary>
+        public int MediaDownloaded { get; init; }
+
+        /// <summary>Media files that could not be fetched (one message each); the slide shows its background colour until a later pull gets them.</summary>
+        public IReadOnlyList<string> MediaFailed { get; init; } = Array.Empty<string>();
+
         public string Summary =>
-            $"{(Full ? "Pulled everything" : "Pulled changes")}. Songs: {SongsAdded} new, {SongsUpdated} updated. Themes: {ThemesAdded} new, {ThemesUpdated} updated. Plans: {Plans.Count}.{(Merged > 0 ? $" Merged with your changes: {Merged}." : "")}";
+            $"{(Full ? "Pulled everything" : "Pulled changes")}. Songs: {SongsAdded} new, {SongsUpdated} updated. Themes: {ThemesAdded} new, {ThemesUpdated} updated. Plans: {Plans.Count}.{(Merged > 0 ? $" Merged with your changes: {Merged}." : "")}" +
+            (MediaDownloaded > 0 ? $" Media downloaded: {MediaDownloaded}." : "") +
+            (MediaFailed.Count > 0 ? $" Media NOT downloaded: {MediaFailed.Count}." : "");
     }
 
     /// <summary>
