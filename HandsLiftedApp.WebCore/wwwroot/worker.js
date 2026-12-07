@@ -2,6 +2,8 @@
 //   {type:'init', fonts:[{family,weight,italic,url}]}            -> {ok, families, defaultTheme, runtimeMs, fontsMs, fontBytes}
 //   {type:'render', kind:'song'|'title', themeJson, text, copyright, w} -> {pixels(ArrayBuffer, transferred), w, h (16:9), timing}
 //   {type:'merge', kind:'song'|'theme', base, mine, theirs, choices}     -> {result: JSON string, see RecordMergeJson}
+//   {type:'asset', path, bytes}                                           -> {ok}   an image for a theme background (path media://{id})
+//   {type:'hasAsset', path}                                               -> {has}
 // A failure is reported as {id, error}.
 import { dotnet } from './_framework/dotnet.js';
 
@@ -32,6 +34,11 @@ self.onmessage = async ({ data: m }) => {
   try {
     if (m.type === 'init') {
       self.postMessage({ id: m.id, ...(await init(m.fonts)) });
+    } else if (m.type === 'asset') {
+      api.AddAsset(m.path, new Uint8Array(m.bytes));
+      self.postMessage({ id: m.id, ok: true });
+    } else if (m.type === 'hasAsset') {
+      self.postMessage({ id: m.id, has: api.HasAsset(m.path) });
     } else if (m.type === 'merge') {
       const merge = m.kind === 'theme' ? api.MergeTheme : api.MergeSong;
       self.postMessage({ id: m.id, result: merge(m.base, m.mine, m.theirs, m.choices ?? '') });

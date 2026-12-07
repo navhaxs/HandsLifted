@@ -8,7 +8,8 @@ namespace HandsLiftedApp.WebCore;
 /// <summary>
 /// <see cref="ThemeRecord"/> to the renderer's <see cref="ThemeSnapshot"/>, mirroring Core's <c>BaseSlideTheme.ToSnapshot()</c> without
 /// needing a live theme: line height is <c>(int)(FontSize * LineHeightEm)</c>, anything that is not Left/Right/Justify is centred.
-/// Media backgrounds are not wired in the web slice yet (no path, no motion video).
+/// A picture background (media kind Server) becomes the path <c>media://{id}</c>, which <see cref="WebAssets"/> serves once the page has
+/// handed the image over; motion video is not wired in the web slice yet.
 /// </summary>
 public static class ThemeRecordSnapshot
 {
@@ -43,7 +44,7 @@ public static class ThemeRecordSnapshot
             Shadow: shadow,
             BackgroundColor: Colour(t.BackgroundColour),
             BackgroundOpacity: t.BackgroundOpacity,
-            BackgroundGraphicPath: null);
+            BackgroundGraphicPath: WebAssets.PathOf(t.BackgroundGraphic));
     }
 
     private static SKColor Colour(string hex)

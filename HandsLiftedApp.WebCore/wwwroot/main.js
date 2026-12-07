@@ -2,6 +2,8 @@ import { Core } from './core.js';
 import { FONTS } from './fonts.js';
 import { initLibrary } from './library.js';
 import { initPlans } from './plans.js';
+import { initMedia } from './media.js';
+import { pickableImages, refOf, serverIdOf, assetPathOf } from './media-model.js';
 
 const $ = id => document.getElementById(id);
 const PREVIEW = { w: 1280 }, THUMB = { w: 320 };
@@ -10,6 +12,8 @@ const core = new Core();
 let theme = null;          // the ThemeRecord (camelCase JSON) being edited
 let current = 0;           // selected slide
 let dirty = false, busy = false;
+let media = null;         // the media panel's handle (items, bytesOf), once signed in
+const loadedAssets = new Set(); // media:// paths already handed to the renderer
 
 // ---- slides from the text boxes -------------------------------------------------------------------------
 function slides() {
@@ -34,6 +38,7 @@ const bindings = [
   ['autofit', 'autofitEnabled', 'check'],
   ['shadow', 'dropShadowEnabled', 'check'],
   ['shadowBlur', 'dropShadowBlurRadius', 'number'],
+  ['backgroundOpacity', 'backgroundOpacity', 'number'],
 ];
 
 function themeToControls() {
@@ -48,6 +53,45 @@ function themeToControls() {
   $('backgroundColour').value = hex(theme.backgroundColour);
   $('bold').checked = theme.fontWeight >= 600;
   $('italic').checked = theme.fontStyle === 'Italic';
+  fillPictures();
+}
+
+// The background picture: the images in the media library, plus the one the theme already uses even when it is not in the list
+// (deleted, or not loaded yet) so that saving the theme does not change it.
+const KEEP = '__keep__'; // picker value for a reference this page cannot load: it is kept untouched
+function fillPictures() {
+  const select = $('backgroundPicture');
+  const other = theme.backgroundGraphic && !serverIdOf(theme.backgroundGraphic); // a Local/Drive reference set on the desktop
+  const wanted = other ? KEEP : serverIdOf(theme.backgroundGraphic) ?? '';
+  const images = media ? pickableImages(media.items.values()) : [];
+  const options = [new Option('(none)', ''), ...images.map(i => new Option(i.name, i.id))];
+  if (other) options.push(new Option(`${theme.backgroundGraphic.name} (set on the desktop)`, KEEP));
+  else if (wanted && !images.some(i => i.id === wanted)) options.push(new Option(`${theme.backgroundGraphic.name} (not in the library)`, wanted));
+  select.replaceChildren(...options);
+  select.value = wanted;
+}
+
+/** What the picture select says, as the reference to store: kept as is when unchanged, otherwise built from the library item. */
+function pictureRef() {
+  const id = $('backgroundPicture').value;
+  if (!id) return null;
+  if (id === KEEP) return theme.backgroundGraphic;
+  if (serverIdOf(theme.backgroundGraphic) === id) return theme.backgroundGraphic;
+  const item = media?.items.get(id);
+  return item ? refOf(item) : theme.backgroundGraphic;
+}
+
+/** Makes sure the renderer has the theme's background picture (fetched once, checked against its checksum). A failure draws the colour. */
+async function ensureBackground() {
+  const ref = theme.backgroundGraphic, path = assetPathOf(ref);
+  if (!path || loadedAssets.has(path) || !media) return;
+  try {
+    const data = await media.bytesOf(serverIdOf(ref), ref.md5);
+    await core.addAsset(path, data.slice(0));
+    loadedAssets.add(path);
+  } catch (e) {
+    $('status').textContent = `Background picture: ${e.message}`;
+  }
 }
 
 function controlsToTheme() {
@@ -59,6 +103,7 @@ function controlsToTheme() {
   theme.backgroundColour = argb($('backgroundColour').value, theme.backgroundColour);
   theme.fontWeight = $('bold').checked ? 700 : 400;
   theme.fontStyle = $('italic').checked ? 'Italic' : 'Normal';
+  theme.backgroundGraphic = pictureRef();
 }
 
 // ---- drawing --------------------------------------------------------------------------------------------
@@ -83,6 +128,7 @@ async function refresh() {
       $('position').textContent = list.length ? `${list[current].label} (${current + 1} / ${list.length})` : 'No slides';
       if (!list.length) continue;
 
+      await ensureBackground();
       const main = await core.render(renderRequest(list[current], PREVIEW));
       paint($('canvas'), main);
       $('timing').textContent = `draw ${main.timing.drawMs} ms, layout ${main.timing.buildMs} ms`;
@@ -139,6 +185,8 @@ async function main() {
     setTheme: t => { theme = t; themeToControls(); request(); },
     merge: (kind, base, mine, theirs, choices) => core.merge(kind, base, mine, theirs, choices),
   });
+  media = initMedia(library);
+  media.onChange(() => { fillPictures(); request(); }); // the library listing arrived or changed: refill the picker, redraw
   initPlans(library);
 
   request();

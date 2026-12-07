@@ -23,6 +23,7 @@ public static class Program
 public static partial class Api
 {
     private static readonly FontRegistry Fonts = new();
+    private static readonly WebAssets Assets = new();
     private static string _timing = "{}";
 
     /// <summary>Starts the core: ReactiveUI for the Data models and the (empty) font registry. Call once, then <see cref="AddFont"/>.</summary>
@@ -31,7 +32,15 @@ public static partial class Api
     {
         HeadlessReactiveUI.Init();
         RenderServices.Fonts = Fonts;
+        RenderServices.Assets = Assets;
     }
+
+    /// <summary>Hands the renderer an image (PNG/JPEG/...) under the path <c>media://{id}</c> a theme's background picture resolves to.</summary>
+    [JSExport]
+    public static void AddAsset(string path, byte[] data) => Assets.Add(path, data);
+
+    [JSExport]
+    public static bool HasAsset(string path) => Assets.Has(path);
 
     [JSExport]
     public static void AddFont(string family, int weight, bool italic, byte[] data) => Fonts.Add(family, weight, italic, data);

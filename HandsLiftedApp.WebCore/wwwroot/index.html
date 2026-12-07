@@ -56,6 +56,16 @@
         <div id="planMsg" class="muted"></div>
       </div>
 
+      <div id="mediaPanel" hidden>
+        <h2>Media <small>(server)</small></h2>
+        <div class="row">
+          <label id="mediaUpload" class="filebutton">Upload files <input id="mediaFile" type="file" multiple hidden></label>
+          <button id="refreshMedia" type="button">Refresh</button>
+        </div>
+        <ul id="mediaList" class="medialist"></ul>
+        <div id="mediaMsg" class="muted"></div>
+      </div>
+
       <h2>Song</h2>
       <label>Title <input id="title" value="Amazing Grace"></label>
       <label>Copyright <input id="copyright" value="Public Domain"></label>
@@ -81,6 +91,8 @@ The hour I first believed</textarea>
         <label>Line height <input id="lineHeightEm" type="number" min="0.8" max="2.5" step="0.05"></label>
         <label>Text colour <input id="textColour" type="color"></label>
         <label>Background <input id="backgroundColour" type="color"></label>
+        <label>Background picture <select id="backgroundPicture"><option value="">(none)</option></select></label>
+        <label>Picture opacity <input id="backgroundOpacity" type="number" min="0" max="100" step="5"></label>
         <label>Alignment
           <select id="textAlignment"><option>Left</option><option>Center</option><option>Right</option><option>Justify</option></select>
         </label>

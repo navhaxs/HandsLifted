@@ -35,6 +35,17 @@ export class Core {
     return JSON.parse(r.result);
   }
 
+  /** Gives the renderer an image under `path` (media://{id}); the bytes are transferred, so the caller loses the buffer. */
+  async addAsset(path, bytes) {
+    const id = this.#next++;
+    await new Promise((resolve, reject) => {
+      this.#pending.set(id, { resolve, reject });
+      this.#worker.postMessage({ id, type: 'asset', path, bytes }, [bytes]);
+    });
+  }
+
+  async hasAsset(path) { return (await this.#call({ type: 'hasAsset', path })).has; }
+
   /** Renders one slide. Resolves {pixels: ArrayBuffer (RGBA), w, h, timing:{buildMs, drawMs}}. */
   render({ kind = 'song', theme, text = '', copyright = '', w = 960 }) {
     return this.#call({ type: 'render', kind, themeJson: JSON.stringify(theme), text, copyright, w });
