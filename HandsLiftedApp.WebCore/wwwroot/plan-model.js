@@ -1,7 +1,6 @@
 // Pure logic for service plans (the PlanRecord / SlotRecord contract in HandsLiftedApp.Portal/Records.cs). No DOM, no network.
 // Enums travel as strings, property names are camelCase, `date` is 'yyyy-MM-dd'.
 export const SLOT_TYPES = ['Song', 'Talk', 'Announcement', 'Media', 'Scripture', 'Heading'];
-export const SLOT_STATUSES = ['Empty', 'Draft', 'Ready'];
 
 const newId = () => crypto.randomUUID();
 
@@ -53,12 +52,11 @@ export function moveSlot(plan, slotId, delta) {
 export const hasContent = slot => !!(slot.songId || (slot.content ?? '').trim() || slot.media);
 
 /**
- * Keeps Empty/Draft in step with what the slot holds. Ready is a person's decision and is only dropped when the slot is
- * emptied, since a Ready slot with nothing in it would pass the Saturday check wrongly.
+ * A slot is Ready as soon as it holds something, Empty otherwise: the status follows the content and nobody sets it by hand.
+ * (An older plan may carry 'Draft'; it becomes Ready here. The contract enum keeps Draft so such plans still load.)
  */
 export function syncStatus(slot) {
-  if (!hasContent(slot)) slot.status = 'Empty';
-  else if (slot.status === 'Empty') slot.status = 'Draft';
+  slot.status = hasContent(slot) ? 'Ready' : 'Empty';
   return slot;
 }
 
@@ -75,19 +73,18 @@ export function setSlotSong(slot, song) {
 }
 
 export function summarize(plan) {
-  const counts = { Empty: 0, Draft: 0, Ready: 0 };
-  for (const s of plan.slots) counts[s.status] = (counts[s.status] ?? 0) + 1;
+  const counts = { Empty: 0, Ready: 0 };
+  for (const s of plan.slots) counts[hasContent(s) ? 'Ready' : 'Empty']++;
   return { total: plan.slots.length, ...counts, complete: plan.slots.length > 0 && counts.Ready === plan.slots.length };
 }
 
-/** What still blocks the plan being ready: one message per slot that is not Ready. */
+/** What still blocks the plan being ready: one message per slot that is still empty. */
 export function problems(plan, songs) {
   const out = [];
   for (const s of orderedSlots(plan)) {
     const name = s.title || `${s.type} slot ${s.order + 1}`;
     if (s.type === 'Song' && s.songId && songs && !songs.has(s.songId)) out.push(`${name}: the song is no longer in the library.`);
-    else if (s.status === 'Empty') out.push(`${name}: nothing chosen yet.`);
-    else if (s.status === 'Draft') out.push(`${name}: not marked ready.`);
+    else if (!hasContent(s)) out.push(`${name}: nothing chosen yet.`);
   }
   return out;
 }

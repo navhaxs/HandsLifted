@@ -36,43 +36,43 @@ test('slots from the server are read in stored order, not array order', () => {
   assert.deepEqual(orderedSlots(p).map(s => s.id), ['a', 'b']);
 });
 
-test('choosing a song fills the title if empty, keeps a typed one, and makes the slot a draft', () => {
+test('choosing a song fills the title if empty, keeps a typed one, and makes the slot Ready', () => {
   const p = newPlan();
   const s = addSlot(p, 'Song');
   setSlotSong(s, song('11111111-1111-1111-1111-111111111111', 'Amazing Grace'));
-  assert.equal(s.title, 'Amazing Grace'); assert.equal(s.status, 'Draft');
+  assert.equal(s.title, 'Amazing Grace'); assert.equal(s.status, 'Ready');
   assert.equal(s.songId, '11111111-1111-1111-1111-111111111111');
   s.title = 'Opening hymn';
   setSlotSong(s, song('22222222-2222-2222-2222-222222222222', 'How Great'));
   assert.equal(s.title, 'Opening hymn');
 });
 
-test('clearing the song empties the slot, even one marked Ready', () => {
+test('clearing the song empties the slot', () => {
   const s = addSlot(newPlan(), 'Song');
   setSlotSong(s, song('11111111-1111-1111-1111-111111111111', 'X'));
-  s.status = 'Ready';
+  assert.equal(s.status, 'Ready');
   setSlotSong(s, null);
   assert.equal(s.status, 'Empty'); assert.equal(s.songId, undefined);
 });
 
-test('typed content moves Empty to Draft, and leaves Ready alone', () => {
+test('status follows content: typed text is Ready, blank is Empty, an old Draft becomes Ready', () => {
   const s = addSlot(newPlan(), 'Scripture');
   s.content = 'John 3:16';
-  assert.equal(syncStatus(s).status, 'Draft');
-  s.status = 'Ready'; assert.equal(syncStatus(s).status, 'Ready');
+  assert.equal(syncStatus(s).status, 'Ready');
   s.content = '  '; assert.equal(syncStatus(s).status, 'Empty');
+  s.content = 'x'; s.status = 'Draft'; assert.equal(syncStatus(s).status, 'Ready');
 });
 
 test('summary and problems describe what is left', () => {
   const p = newPlan();
   const a = addSlot(p, 'Song'), b = addSlot(p, 'Talk'), c = addSlot(p, 'Scripture');
-  a.title = 'Opening'; setSlotSong(a, song('11111111-1111-1111-1111-111111111111', 'X')); a.status = 'Ready';
-  b.title = 'Sermon'; b.content = 'Notes'; syncStatus(b);
-  assert.deepEqual(summarize(p), { total: 3, Empty: 1, Draft: 1, Ready: 1, complete: false });
+  a.title = 'Opening'; setSlotSong(a, song('11111111-1111-1111-1111-111111111111', 'X')); 
+  b.title = 'Sermon';
+  assert.deepEqual(summarize(p), { total: 3, Empty: 2, Ready: 1, complete: false });
   const library = new Map([['11111111-1111-1111-1111-111111111111', {}]]);
-  assert.deepEqual(problems(p, library), ['Sermon: not marked ready.', 'Scripture slot 3: nothing chosen yet.']);
+  assert.deepEqual(problems(p, library), ['Sermon: nothing chosen yet.', 'Scripture slot 3: nothing chosen yet.']);
   assert.deepEqual(problems(p, new Map())[0], 'Opening: the song is no longer in the library.');
-  b.status = 'Ready'; c.content = 'Ps 23'; c.status = 'Ready';
+  b.content = 'Notes'; c.content = 'Ps 23';
   assert.ok(summarize(p).complete);
 });
 

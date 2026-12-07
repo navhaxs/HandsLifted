@@ -29,7 +29,7 @@ canvas { width: 100%; height: auto; display: block; }
 .slotline { display: flex; gap: 4px; margin-bottom: 4px; } .slotline:last-child { margin-bottom: 0; }
 .slotline > input, .slotline > select:not(.status) { flex: 1; min-width: 0; }
 .slotline button { padding: 3px 8px; }
-.status.Empty { color: #9ca3af; } .status.Draft { color: #d97706; } .status.Ready { color: #16a34a; }
+
 .problems { font-size: .75rem; margin: 4px 0; padding-left: 18px; color: #d97706; }
 #planList { flex: 1; min-width: 0; }
 #mergeDialog { max-width: min(560px, 92vw); border-radius: 6px; }

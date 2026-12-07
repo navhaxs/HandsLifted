@@ -1,6 +1,6 @@
 // The "Service plan" panel: pick or create a plan, edit its slots (song slots point at library songs), save it to the server.
 // Any signed-in role may edit plans; only admins/editors change the song library (see portal_lib.js).
-import { SLOT_TYPES, SLOT_STATUSES, newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, planLabel } from './plan-model.js';
+import { SLOT_TYPES, newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, planLabel } from './plan-model.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -25,7 +25,7 @@ export function initPlans(lib) {
   function renderSummary() {
     if (!current) { $('planSummary').textContent = ''; return; }
     const s = summarize(current.record);
-    $('planSummary').textContent = `${s.total} slots: ${s.Ready} ready, ${s.Draft} draft, ${s.Empty} empty` + (dirty ? ' - unsaved changes' : '');
+    $('planSummary').textContent = `${s.total} slots: ${s.Ready} filled, ${s.Empty} empty` + (dirty ? ' - unsaved changes' : '');
     const list = problems(current.record, songs);
     $('planProblems').replaceChildren(...list.map(t => el('li', { textContent: t })));
     $('planProblems').hidden = !list.length;
@@ -57,12 +57,9 @@ export function initPlans(lib) {
       what.onchange = () => { setSlotSong(slot, songs.get(what.value)?.record ?? null); touch(); renderSlots(); };
     } else {
       what = el('input', { value: slot.content ?? '', title: 'Content', placeholder: slot.type === 'Scripture' ? 'e.g. John 3:16-21' : 'Notes or text' });
-      what.oninput = () => { slot.content = what.value; syncStatus(slot); status.value = slot.status; touch(); };
+      what.oninput = () => { slot.content = what.value; syncStatus(slot); touch(); };
     }
 
-    const status = el('select', { title: 'Status', className: 'status ' + slot.status }, ...SLOT_STATUSES.map(t => new Option(t, t)));
-    status.value = slot.status;
-    status.onchange = () => { slot.status = status.value; status.className = 'status ' + slot.status; touch(); };
 
     const button = (text, label, onclick, disabled = false) => el('button', { type: 'button', textContent: text, title: label, disabled, onclick });
     const open = slot.type === 'Song' && slot.songId && songs.has(slot.songId)
@@ -70,7 +67,7 @@ export function initPlans(lib) {
 
     return el('li', { className: 'slot' },
       el('div', { className: 'slotline' }, type, title, owner),
-      el('div', { className: 'slotline' }, what, status, open,
+      el('div', { className: 'slotline' }, what, open,
         button('↑', 'Move up', () => { moveSlot(current.record, slot.id, -1); touch(); renderSlots(); }, index === 0),
         button('↓', 'Move down', () => { moveSlot(current.record, slot.id, 1); touch(); renderSlots(); }, index === count - 1),
         button('×', 'Remove this slot', () => { removeSlot(current.record, slot.id); touch(); renderSlots(); })));
@@ -94,6 +91,7 @@ export function initPlans(lib) {
 
   function open(entry) {
     current = { record: structuredClone(entry.record), version: entry.version };
+    current.record.slots.forEach(syncStatus); // statuses follow content (older plans may say Draft)
     dirty = false;
     show();
   }
