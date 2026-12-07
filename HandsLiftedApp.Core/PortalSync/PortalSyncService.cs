@@ -70,13 +70,73 @@ namespace HandsLiftedApp.Core.PortalSync
         /// from the portal point at files in this cache, so they play with no network.</summary>
         public ServerMediaStore MediaStore { get; }
 
-        public PortalSyncService(string? statePath = null, string? mediaCacheDirectory = null)
+        public PortalSyncService(string? statePath = null, string? mediaCacheDirectory = null, string? mediaOverridesFile = null)
         {
             _statePath = statePath ?? Path.Combine(Constants.APP_DATA_DIR, "portal-sync.json");
             State = PortalSyncState.Load(_statePath);
             MediaStore = new ServerMediaStore(
                 mediaCacheDirectory ?? Path.Combine(Constants.APP_DATA_DIR, "Portal media"),
-                () => _client is { Session: { Token.Length: > 0 } } c ? c.DownloadMediaAsync : null);
+                () => _client is { Session: { Token.Length: > 0 } } c ? c.DownloadMediaAsync : null,
+                // next to the cache, not inside it: clearing the cache must not forget which files this computer was told to use
+                mediaOverridesFile ?? (mediaCacheDirectory == null ? Path.Combine(Constants.APP_DATA_DIR, "portal-media-overrides.json") : null));
+        }
+
+        /// <summary>Makes this computer use <paramref name="path"/> for a portal file (the offline copy), then re-points the themes and
+        /// songs that use it. A file that is not the portal's exact file (different checksum) is refused unless
+        /// <paramref name="allowMismatch"/>. Returns the check result. Call on the UI thread.</summary>
+        public async Task<MediaStatus> SetMediaOverrideAsync(MediaRef media, string path, bool allowMismatch, CancellationToken ct = default)
+        {
+            var status = await MediaStore.CheckFileAsync(media, path, ct);
+            if (status == MediaStatus.Missing || (status == MediaStatus.ChecksumMismatch && !allowMismatch)) return status;
+            MediaStore.SetOverride(media, path);
+            ReconcileMedia();
+            return status;
+        }
+
+        /// <summary>Goes back to the downloaded copy of a portal file. Call on the UI thread.</summary>
+        public bool ClearMediaOverride(MediaRef media)
+        {
+            if (!MediaStore.ClearOverride(media)) return false;
+            ReconcileMedia();
+            return true;
+        }
+
+        /// <summary>Re-points every theme and song whose media path is a portal file at the file this computer should use now (the
+        /// local override when it exists, the cache otherwise), so a changed override takes effect without a new pull.
+        /// Call on the UI thread.</summary>
+        public int ReconcileMedia()
+        {
+            var map = MediaStore.CreatePathMap();
+            string? Fix(string? path)
+            {
+                if (string.IsNullOrWhiteSpace(path)) return null;
+                var media = map.ToRef(path);
+                if (media.Kind != MediaKind.Server) return null;
+                var wanted = map.ToPath(media);
+                return wanted != null && !string.Equals(wanted, path, StringComparison.OrdinalIgnoreCase) ? wanted : null;
+            }
+
+            var changed = 0;
+            var themes = Globals.Instance.SlideThemeLibrary;
+            foreach (var t in themes.Themes.ToList())
+            {
+                var touched = false;
+                if (Fix(t.BackgroundGraphicFilePath) is { } bg) { t.BackgroundGraphicFilePath = bg; touched = true; }
+                if (Fix(t.DefaultMotionBackgroundVideoPath) is { } mv) { t.DefaultMotionBackgroundVideoPath = mv; touched = true; }
+                if (touched) { themes.SaveNow(t.Id); changed++; }
+            }
+
+            var songs = Globals.Instance.SongLibraryIndex;
+            foreach (var s in songs.AllSongs().ToList())
+            {
+                if (Fix(s.MotionBackgroundVideoPath) is not { } v) continue;
+                s.MotionBackgroundVideoPath = v;
+                songs.NotifyChanged(s.UUID);
+                songs.SaveNow(s.UUID);
+                changed++;
+            }
+
+            return changed;
         }
 
         public PortalSession? Session => _client?.Session is { Token.Length: > 0 } s ? s : null;
@@ -176,6 +236,7 @@ namespace HandsLiftedApp.Core.PortalSync
             if (proceed != null && !proceed()) return null;
             var report = Applier().Apply(pull) with { Full = wasFull };
             report = await FetchMediaAsync(report, pull, ct);
+            ReconcileMedia();
             Save();
             Plans = report.Plans;
             LastSynced = DateTimeOffset.Now;

@@ -77,6 +77,20 @@
                 </StackPanel>
             </StackPanel>
 
+            <StackPanel Name="MediaPanel" Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="Portal media on this computer" />
+                <TextBlock
+                    Opacity="0.7"
+                    Text="Songs and themes use these files. Point one at a file on this computer when the internet may be down: it is used instead of the downloaded copy, and works offline. This is never sent to the portal."
+                    TextWrapping="Wrap" />
+                <ListBox Height="130" Name="MediaList" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Use a local file..." IsEnabled="False" Name="UseLocalButton" />
+                    <Button Content="Stop using local file" IsEnabled="False" Name="StopLocalButton" />
+                </StackPanel>
+                <CheckBox Content="Allow a file that is not identical to the portal's" Name="AllowMismatchBox" />
+            </StackPanel>
+
             <TextBlock Name="StatusText" TextWrapping="Wrap" />
             <TextBlock Name="NotesText" Opacity="0.85" TextWrapping="Wrap" />
         </StackPanel>

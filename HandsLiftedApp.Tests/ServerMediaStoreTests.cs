@@ -24,7 +24,11 @@ public class ServerMediaStoreTests
     public void Cleanup()
     {
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+        foreach (var f in _extra.Where(Directory.Exists)) Directory.Delete(f, true);
+        _extra.Clear();
     }
+
+    private readonly List<string> _extra = new();
 
     private static byte[] Bytes(int n, byte fill = 7) => Enumerable.Repeat(fill, n).ToArray();
     private static string Md5(byte[] b) => Convert.ToHexString(MD5.HashData(b)).ToLowerInvariant();
@@ -210,5 +214,120 @@ public class ServerMediaStoreTests
         await Task.WhenAll(store.EnsureLocalAsync(media), store.EnsureLocalAsync(media), store.EnsureLocalAsync(media));
 
         Assert.AreEqual(1, calls);
+    }
+
+    // ---- local overrides ----
+
+    private string WriteElsewhere(byte[] bytes, string name = "mine.png")
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "server-media-local-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, name);
+        File.WriteAllBytes(path, bytes);
+        _extra.Add(folder);
+        return path;
+    }
+
+    [TestMethod]
+    public async Task A_local_override_wins_over_the_cache_and_needs_no_network()
+    {
+        var bytes = Bytes(300);
+        var store = new ServerMediaStore(_dir, () => null); // signed out
+        var media = Ref(bytes);
+        var local = WriteElsewhere(bytes);
+
+        Assert.AreEqual(MediaStatus.Ok, await store.CheckFileAsync(media, local));
+        store.SetOverride(media, local);
+
+        Assert.AreEqual(local, store.TryGetLocalPath(media));
+        await store.EnsureLocalAsync(media); // would throw without a network if it tried to download
+        Assert.AreEqual(local, store.CreatePathMap().ToPath(media));
+    }
+
+    [TestMethod]
+    public void The_override_path_maps_back_to_the_same_server_ref_and_survives_a_new_store()
+    {
+        var bytes = Bytes(40);
+        var media = Ref(bytes);
+        var local = WriteElsewhere(bytes);
+        new ServerMediaStore(_dir, () => null).SetOverride(media, local);
+
+        var again = new ServerMediaStore(_dir, () => null);
+        var back = again.CreatePathMap().ToRef(local);
+
+        Assert.AreEqual(MediaKind.Server, back.Kind);
+        Assert.AreEqual(Id, back.ServerFileId);
+        Assert.AreEqual(media.Md5, back.Md5);
+        Assert.AreEqual(local, again.OverridePathOf(media));
+    }
+
+    [TestMethod]
+    public async Task When_the_override_file_disappears_the_downloaded_copy_is_used_again()
+    {
+        var bytes = Bytes(64);
+        var fake = new Fake(bytes);
+        var store = new ServerMediaStore(_dir, () => fake.Download);
+        var media = Ref(bytes);
+        var local = WriteElsewhere(bytes);
+        store.SetOverride(media, local);
+        Assert.AreEqual(MediaSource.LocalOverride, store.Known().Single().Source);
+
+        File.Delete(local);
+
+        Assert.AreEqual(MediaSource.OverrideMissing, store.Known().Single().Source);
+        await store.EnsureLocalAsync(media);
+        Assert.AreEqual(1, fake.Calls);
+        Assert.AreEqual(Path.Combine(Path.GetFullPath(_dir), Id + ".png"), store.TryGetLocalPath(media));
+    }
+
+    [TestMethod]
+    public void An_override_is_refused_for_a_relative_path_a_missing_file_a_cache_file_and_a_non_server_ref()
+    {
+        var bytes = Bytes(10);
+        var store = new ServerMediaStore(_dir, () => null);
+        var media = Ref(bytes);
+        var local = WriteElsewhere(bytes);
+
+        Assert.ThrowsException<ArgumentException>(() => store.SetOverride(media, "relative.png"));
+        Assert.ThrowsException<FileNotFoundException>(() => store.SetOverride(media, local + ".gone"));
+        Directory.CreateDirectory(_dir);
+        var inCache = Path.Combine(_dir, "x.png");
+        File.WriteAllBytes(inCache, bytes);
+        Assert.ThrowsException<ArgumentException>(() => store.SetOverride(media, inCache));
+        Assert.ThrowsException<ArgumentException>(() => store.SetOverride(new MediaRef(MediaKind.Local, "a.png"), local));
+        Assert.ThrowsException<ArgumentException>(() => store.SetOverride(media with { ServerFileId = "not-a-guid" }, local));
+        Assert.IsNull(store.OverridePathOf(media));
+    }
+
+    [TestMethod]
+    public async Task A_file_with_other_content_is_reported_as_a_mismatch_and_a_missing_one_as_missing()
+    {
+        var store = new ServerMediaStore(_dir, () => null);
+        var media = Ref(Bytes(20, 1));
+
+        Assert.AreEqual(MediaStatus.ChecksumMismatch, await store.CheckFileAsync(media, WriteElsewhere(Bytes(20, 2))));
+        Assert.AreEqual(MediaStatus.Missing, await store.CheckFileAsync(media, Path.Combine(_dir, "nothing.png")));
+        Assert.AreEqual(MediaStatus.Ok, await store.CheckFileAsync(media with { Md5 = null }, WriteElsewhere(Bytes(20, 2))));
+    }
+
+    [TestMethod]
+    public void Clearing_an_override_goes_back_to_the_cache_and_known_lists_every_state()
+    {
+        var store = new ServerMediaStore(_dir, () => null);
+        var a = Ref(Bytes(5), "a.png", "11111111-1111-1111-1111-111111111111");
+        var b = Ref(Bytes(6), "b.png", "22222222-2222-2222-2222-222222222222");
+        store.CreatePathMap().ToPath(a);
+        store.CreatePathMap().ToPath(b); // remembered, not downloaded
+        var local = WriteElsewhere(Bytes(6));
+        store.SetOverride(b, local);
+
+        var known = store.Known();
+        Assert.AreEqual(MediaSource.NotDownloaded, known[0].Source);
+        Assert.AreEqual(MediaSource.LocalOverride, known[1].Source);
+
+        Assert.IsTrue(store.ClearOverride(b));
+        Assert.IsFalse(store.ClearOverride(b));
+        Assert.IsNull(store.TryGetLocalPath(b));
+        Assert.AreEqual(MediaSource.NotDownloaded, store.Known()[1].Source);
     }
 }

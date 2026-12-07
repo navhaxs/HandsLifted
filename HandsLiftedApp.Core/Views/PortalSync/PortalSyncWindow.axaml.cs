@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using HandsLiftedApp.Core.Media;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.PortalSync;
 using HandsLiftedApp.Portal;
@@ -44,6 +45,10 @@ namespace HandsLiftedApp.Core.Views.PortalSync
             KeepPortalsButton.Click += (_, _) => KeepPortals();
             MergePartsButton.Click += async (_, _) => await Guard(MergeParts);
             Opened += async (_, _) => { if (await _service.TryResumeAsync()) { ShowState(); Say("Signed in again from last time."); } };
+            MediaList.SelectionChanged += (_, _) => UpdateMediaButtons();
+            UseLocalButton.Click += async (_, _) => await Guard(UseLocalFile);
+            StopLocalButton.Click += (_, _) => StopLocalFile();
+            RefreshMedia();
 
             AutoPullBox.IsChecked = service.State.AutoPull;
             AutoPullBox.IsCheckedChanged += (_, _) => _service.SetAutoPull(AutoPullBox.IsChecked == true);
@@ -133,7 +138,66 @@ namespace HandsLiftedApp.Core.Views.PortalSync
         {
             Say(full ? "Pulling everything..." : "Pulling...");
             var report = await _service.PullAsync(full); // the service updates the plan and conflict lists; this window follows
+            RefreshMedia();
             Say(report.Summary, string.Join(Environment.NewLine, report.Notes));
+        }
+
+        private IReadOnlyList<MediaEntry> _media = Array.Empty<MediaEntry>();
+
+        private static string Describe(MediaEntry e) => e.Source switch
+        {
+            MediaSource.LocalOverride => $"{e.Media.Name}  -  using {e.OverridePath}",
+            MediaSource.OverrideMissing => $"{e.Media.Name}  -  local file missing ({e.OverridePath}), " + (e.Path != null ? "using the downloaded copy" : "not downloaded"),
+            MediaSource.Cached => $"{e.Media.Name}  -  downloaded",
+            _ => $"{e.Media.Name}  -  not downloaded",
+        };
+
+        private void RefreshMedia()
+        {
+            var selected = (MediaList.SelectedIndex >= 0 && MediaList.SelectedIndex < _media.Count) ? _media[MediaList.SelectedIndex].Media.ServerFileId : null;
+            _media = _service.MediaStore.Known();
+            MediaList.ItemsSource = _media.Select(Describe).ToList();
+            MediaList.SelectedIndex = selected == null ? -1 : _media.ToList().FindIndex(e => e.Media.ServerFileId == selected);
+            MediaPanel.IsVisible = _media.Count > 0;
+            UpdateMediaButtons();
+        }
+
+        private MediaEntry? SelectedMedia => MediaList.SelectedIndex >= 0 && MediaList.SelectedIndex < _media.Count ? _media[MediaList.SelectedIndex] : null;
+
+        private void UpdateMediaButtons()
+        {
+            UseLocalButton.IsEnabled = SelectedMedia != null;
+            StopLocalButton.IsEnabled = SelectedMedia?.OverridePath != null;
+        }
+
+        private async System.Threading.Tasks.Task UseLocalFile()
+        {
+            if (SelectedMedia is not { } entry) return;
+            var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = $"Choose the local copy of {entry.Media.Name}",
+                AllowMultiple = false,
+            });
+            var path = files.Count == 1 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+            if (path == null) return;
+            var status = await _service.SetMediaOverrideAsync(entry.Media, path, AllowMismatchBox.IsChecked == true);
+            RefreshMedia();
+            Say(status switch
+            {
+                MediaStatus.Missing => "That file could not be found.",
+                MediaStatus.ChecksumMismatch when AllowMismatchBox.IsChecked != true =>
+                    "That file is not identical to the portal's copy, so it was not used. Tick \"Allow a file that is not identical\" to use it anyway.",
+                MediaStatus.ChecksumMismatch => $"Using {path}. It differs from the portal's copy.",
+                _ => $"Using {path} for {entry.Media.Name}.",
+            });
+        }
+
+        private void StopLocalFile()
+        {
+            if (SelectedMedia is not { } entry) return;
+            _service.ClearMediaOverride(entry.Media);
+            RefreshMedia();
+            Say($"{entry.Media.Name} uses the downloaded copy again.");
         }
 
         private PortalConflict? SelectedConflict =>
