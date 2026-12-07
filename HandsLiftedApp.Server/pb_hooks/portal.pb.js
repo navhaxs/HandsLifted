@@ -9,3 +9,21 @@ routerAdd("GET", "/api/portal/pull", (e) => {
 routerAdd("POST", "/api/portal/push", (e) => {
   return require(`${__hooks}/portal_lib.js`).push(e);
 }, $apis.requireAuth());
+
+// Media files (portal_media.js). The body limit is the ceiling for the multipart upload; the real, configurable limit
+// (PORTAL_MEDIA_MAX_MB) is checked in the handler.
+routerAdd("POST", "/api/portal/media", (e) => {
+  return require(`${__hooks}/portal_media.js`).upload(e);
+}, $apis.requireAuth(), $apis.bodyLimit(2147483648 + 1048576));
+
+routerAdd("GET", "/api/portal/media", (e) => {
+  return require(`${__hooks}/portal_media.js`).list(e);
+}, $apis.requireAuth());
+
+routerAdd("GET", "/api/portal/media/{id}", (e) => {
+  return require(`${__hooks}/portal_media.js`).download(e);
+}, $apis.requireAuth());
+
+routerAdd("DELETE", "/api/portal/media/{id}", (e) => {
+  return require(`${__hooks}/portal_media.js`).remove(e);
+}, $apis.requireAuth());

@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -45,7 +46,7 @@ before(async () => {
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   let log = '';
-  proc = spawn(exe, ['serve', ...common, `--http=127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  proc = spawn(exe, ['serve', ...common, `--http=127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORTAL_MEDIA_MAX_MB: '1' } });
   proc.stdout.on('data', d => { log += d; });
   proc.stderr.on('data', d => { log += d; });
   for (let i = 0; i < 100; i++) {
@@ -147,4 +148,118 @@ test('bad records are rejected individually and do not stop the rest', async () 
   assert.match(result.json.results[0].message, /Unknown collection/);
   assert.match(result.json.results[1].message, /UUID/);
   assert.match(result.json.results[2].message, /version 0/);
+});
+
+// ---- media files ----------------------------------------------------------------------------------------------------------
+
+const md5 = bytes => createHash('md5').update(bytes).digest('hex');
+const png = n => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(n, 7)]); // fake bytes: the type is decided by the extension
+
+async function upload(token, { id = randomUUID(), name = 'bg.png', bytes = png(1000), hash = md5(bytes), field = 'file' } = {}) {
+  const form = new FormData();
+  if (id !== null) form.set('id', id);
+  form.set('name', name);
+  if (hash !== null) form.set('md5', hash);
+  form.set(field, new Blob([bytes]), name);
+  const res = await fetch(base + '/api/portal/media', { method: 'POST', headers: token ? { Authorization: token } : {}, body: form });
+  const text = await res.text();
+  return { status: res.status, json: text ? JSON.parse(text) : null, id, bytes };
+}
+const raw = (pathAndQuery, token, headers = {}) => fetch(base + pathAndQuery, { headers: { ...(token ? { Authorization: token } : {}), ...headers } });
+
+test('media: upload needs an editor or admin; any signed-in role may read', async () => {
+  assert.equal((await upload(undefined)).status, 401);
+  const denied = await upload(tokens.contributor);
+  assert.equal(denied.status, 403);
+  assert.equal((await api('/api/portal/media')).status, 401);
+  assert.equal((await raw('/api/portal/media/' + randomUUID())).status, 401);
+
+  const up = await upload(tokens.editor);
+  assert.equal(up.status, 201, JSON.stringify(up.json));
+  assert.equal(up.json.id, up.id);
+  assert.equal(up.json.mime, 'image/png');
+  assert.equal(up.json.size, up.bytes.length);
+  assert.equal(up.json.md5, md5(up.bytes));
+  assert.equal(up.json.deleted, false);
+
+  const got = await raw('/api/portal/media/' + up.id, tokens.contributor);
+  assert.equal(got.status, 200);
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()), up.bytes);
+  assert.equal(got.headers.get('content-type'), 'image/png');
+  assert.equal(got.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(got.headers.get('etag'), `"${md5(up.bytes)}"`);
+  assert.match(got.headers.get('content-disposition'), /^attachment/);
+});
+
+test('media: Range requests work (video seeking)', async () => {
+  const bytes = Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 251));
+  const up = await upload(tokens.admin, { name: 'loop.mp4', bytes });
+  assert.equal(up.status, 201, JSON.stringify(up.json));
+  const part = await raw('/api/portal/media/' + up.id, tokens.admin, { Range: 'bytes=100-199' });
+  assert.equal(part.status, 206, await part.clone().text());
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()), bytes.subarray(100, 200));
+});
+
+test('media: uploading the same id and md5 again is a no-op; different content under that id is refused', async () => {
+  const first = await upload(tokens.editor);
+  assert.equal(first.status, 201);
+  const again = await upload(tokens.editor, { id: first.id, bytes: first.bytes });
+  assert.equal(again.status, 200);
+  assert.deepEqual(again.json, first.json);
+  const other = await upload(tokens.editor, { id: first.id, bytes: png(2000) });
+  assert.equal(other.status, 409);
+  const still = await raw('/api/portal/media/' + first.id, tokens.editor);
+  assert.deepEqual(Buffer.from(await still.arrayBuffer()), first.bytes);
+});
+
+test('media: bad uploads are refused', async () => {
+  assert.equal((await upload(tokens.editor, { id: 'not-a-uuid' })).status, 400);
+  assert.equal((await upload(tokens.editor, { id: null })).status, 400);
+  assert.equal((await upload(tokens.editor, { hash: 'abc' })).status, 400);
+  assert.equal((await upload(tokens.editor, { hash: null })).status, 400);
+  const exe = await upload(tokens.editor, { name: 'evil.exe' });
+  assert.equal(exe.status, 400);
+  assert.match(exe.json.message, /not accepted/);
+  assert.equal((await upload(tokens.editor, { name: 'page.html' })).status, 400);
+  assert.equal((await upload(tokens.editor, { name: 'noextension' })).status, 400);
+  assert.equal((await upload(tokens.editor, { bytes: Buffer.alloc(0), hash: md5(Buffer.alloc(0)) })).status, 400);
+  assert.equal((await upload(tokens.editor, { field: 'other' })).status, 400);
+});
+
+test('media: the size limit (PORTAL_MEDIA_MAX_MB, 1 here) is enforced', async () => {
+  const r = await upload(tokens.editor, { bytes: png(1024 * 1024 + 10) });
+  assert.equal(r.status, 400);
+  assert.match(r.json.message, /larger than 1 MB/);
+});
+
+test('media: a folder part in the name is dropped', async () => {
+  const r = await upload(tokens.editor, { name: '..\\..\\etc/pic.JPG' });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.name, 'pic.JPG');
+  assert.equal(r.json.mime, 'image/jpeg');
+});
+
+test('media: list since, and a soft delete hides the file but keeps the item', async () => {
+  const before = await api('/api/portal/media', { token: tokens.contributor });
+  assert.equal(before.status, 200);
+  const stamp = before.json.serverTime;
+  await new Promise(r => setTimeout(r, 1100)); // `updated` has second resolution
+  const up = await upload(tokens.editor, { name: 'later.webp' });
+  const after = await api('/api/portal/media?since=' + encodeURIComponent(stamp), { token: tokens.contributor });
+  assert.deepEqual(after.json.items.map(i => i.id), [up.id]);
+  assert.equal((await api('/api/portal/media?since=garbage', { token: tokens.editor })).status, 400);
+
+  assert.equal((await api('/api/portal/media/' + up.id, { method: 'DELETE', token: tokens.contributor })).status, 403);
+  const del = await api('/api/portal/media/' + up.id, { method: 'DELETE', token: tokens.editor });
+  assert.equal(del.status, 200);
+  assert.equal(del.json.deleted, true);
+  assert.equal((await raw('/api/portal/media/' + up.id, tokens.editor)).status, 404);
+  const listed = (await api('/api/portal/media', { token: tokens.editor })).json.items.find(i => i.id === up.id);
+  assert.equal(listed.deleted, true);
+  assert.equal((await api('/api/portal/media/' + randomUUID(), { method: 'DELETE', token: tokens.editor })).status, 404);
+});
+
+test('media: clients cannot reach the collection or its files directly', async () => {
+  const list = await api('/api/collections/media/records', { token: tokens.admin });
+  assert.ok(list.status === 403 || list.status === 404, `status ${list.status}`);
 });
