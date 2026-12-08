@@ -128,7 +128,15 @@ export function initPlans(lib) {
   $('newPlan').addEventListener('click', () => { current = { record: newPlan(), version: 0 }; dirty = true; show(); say('New plan: add slots, then save.'); });
   $('savePlan').addEventListener('click', guard(save));
   $('refreshPlans').addEventListener('click', guard(refresh));
-  $('addSlot').addEventListener('click', () => { addSlot(current.record, $('addSlotType').value); touch(); renderSlots(); });
+  $('addSlot').addEventListener('click', () => {
+    addSlot(current.record, $('addSlotType').value);
+    touch(); renderSlots();
+    // show where it went: scroll the new (last) slot into view and put the cursor in its title
+    const added = $('slotList').lastElementChild;
+    added?.scrollIntoView({ block: 'nearest' });
+    added?.querySelector('input')?.focus();
+    added?.classList.add('just-added');
+  });
   for (const t of SLOT_TYPES) $('addSlotType').add(new Option(t, t));
 
   // follow sign-in/out and library refreshes (the song names in the pickers)

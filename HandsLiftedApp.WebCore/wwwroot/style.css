@@ -57,3 +57,5 @@ pre { font-size: .7rem; overflow: auto; max-height: 260px; background: #8882; pa
 .media .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .media .mediaName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .media button { padding: 2px 8px; }
+.slot.just-added { animation: slotflash 1.2s ease-out; }
+@keyframes slotflash { from { background: #3b82f655; } to { background: transparent; } }
