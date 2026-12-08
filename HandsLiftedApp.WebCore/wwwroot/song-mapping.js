@@ -4,7 +4,9 @@
 // cannot edit: stanza names / colours / themes, other arrangements, transition and motion settings. When the stanzas are the same
 // ones in the same order the arrangements stay exactly as loaded; when stanzas were added, removed or moved, "Standard" becomes all
 // stanzas in order and other arrangements lose the stanzas that no longer exist.
-const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+import { uuid } from './uuid.js';
+
+const EMPTY_GUID ='00000000-0000-0000-0000-000000000000';
 const DEFAULT_COLOUR = '#ffd9ecff';
 
 export const blocksOf = lyrics => lyrics.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
@@ -18,7 +20,7 @@ export function editorFromSong(record) {
  * The SongRecord to save. `previous` is the record the editor was loaded from (or null for a new song); `themeId` is a theme that
  * exists in the library (or null). Stanza ids follow the text (unchanged blocks), then position (edited blocks).
  */
-export function songFromEditor({ title, copyright, lyrics }, previous, themeId, newId = () => crypto.randomUUID()) {
+export function songFromEditor({ title, copyright, lyrics }, previous, themeId, newId = uuid) {
   const blocks = blocksOf(lyrics);
   const old = previous?.stanzas ?? [];
 

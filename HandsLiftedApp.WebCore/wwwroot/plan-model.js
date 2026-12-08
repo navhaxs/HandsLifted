@@ -2,7 +2,8 @@
 // Enums travel as strings, property names are camelCase, `date` is 'yyyy-MM-dd'.
 export const SLOT_TYPES = ['Song', 'Talk', 'Announcement', 'Media', 'Scripture', 'Heading'];
 
-const newId = () => crypto.randomUUID();
+import { uuid } from './uuid.js';
+const newId = () => uuid();
 
 /** The next Sunday on or after `from` (local time), as 'yyyy-MM-dd'. */
 export function nextSunday(from = new Date()) {

@@ -3,6 +3,7 @@
 //
 // Returns a handle: { items (Map id -> item), bytesOf(id, md5) -> ArrayBuffer verified against the checksum, onChange(fn) }.
 import { md5OfBlob, md5OfBytes } from './md5.js';
+import { uuid } from './uuid.js';
 import { ACCEPT, kindOfItem, formatSize, problemWith } from './media-model.js';
 
 const $ = id => document.getElementById(id);
@@ -69,7 +70,7 @@ export function initMedia(lib) {
         const md5 = await md5OfBlob(file, f => say(`Reading ${file.name}... ${Math.round(f * 100)}%`));
         const same = [...items.values()].find(i => !i.deleted && i.md5 === md5);
         if (same) { skipped++; say(`${file.name} is already in the library as "${same.name}".`); continue; }
-        const item = await client.uploadMedia({ id: crypto.randomUUID(), name: file.name, md5, file }, f => say(`Uploading ${file.name}... ${Math.round(f * 100)}%`));
+        const item = await client.uploadMedia({ id: uuid(), name: file.name, md5, file }, f => say(`Uploading ${file.name}... ${Math.round(f * 100)}%`));
         items.set(item.id, item);
         added++;
       } catch (e) { say(`${file.name}: ${e.message}`, true); return refresh(); }
