@@ -1,12 +1,14 @@
 // The "Service plan" panel: pick or create a plan, edit its slots (song slots point at library songs), save it to the server.
 // Any signed-in role may edit plans; only admins/editors change the song library (see portal_lib.js).
+import { refOf, serverIdOf, visualOptions, KEEP_MEDIA } from './media-model.js';
 import { SLOT_TYPES, newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, planLabel } from './plan-model.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 
-export function initPlans(lib) {
+export function initPlans(lib, media) {
   const { client, songs } = lib;
+  const mediaItems = () => media?.items ?? new Map(); // the media library (id -> item), for the announcement picture/video picker
   const plans = new Map();   // uuid -> {record, version}
   let current = null;        // {record, version}: the plan being edited (a working copy)
   let dirty = false;
@@ -43,15 +45,27 @@ export function initPlans(lib) {
   function renderSlot(slot, index, count) {
     const type = el('select', { title: 'Type' }, ...SLOT_TYPES.map(t => new Option(t, t)));
     type.value = slot.type;
-    type.onchange = () => { slot.type = type.value; if (slot.type !== 'Song') { delete slot.songId; delete slot.themeId; } syncStatus(slot); touch(); renderSlots(); };
+    type.onchange = () => {
+      slot.type = type.value;
+      if (slot.type !== 'Song') { delete slot.songId; delete slot.themeId; }
+      if (!['Announcement', 'Media'].includes(slot.type)) delete slot.media; // a hidden file would still count as content
+      syncStatus(slot); touch(); renderSlots();
+    };
 
     const title = el('input', { value: slot.title, placeholder: 'Title', title: 'Title' });
     title.oninput = () => { slot.title = title.value; touch(); };
     const owner = el('input', { value: slot.owner ?? '', placeholder: 'Who', title: 'Owner' });
     owner.oninput = () => { owner.value ? slot.owner = owner.value : delete slot.owner; touch(); };
 
+    const announcement = slot.type === 'Announcement';
+    if (announcement) title.placeholder = 'Slide title';
+
     let what;
-    if (slot.type === 'Song') {
+    if (announcement) {
+      // an announcement: a message and/or a picture or video from the media library (either one makes the slot filled)
+      what = el('textarea', { value: slot.content ?? '', rows: 3, title: 'Message', placeholder: 'Message shown on the slide (optional if you choose a picture or video)' });
+      what.oninput = () => { slot.content = what.value; syncStatus(slot); touch(); };
+    } else if (slot.type === 'Song') {
       what = el('select', { title: 'Song' }, ...songOptions(slot));
       what.value = slot.songId ?? '';
       what.onchange = () => { setSlotSong(slot, songs.get(what.value)?.record ?? null); touch(); renderSlots(); };
@@ -65,12 +79,29 @@ export function initPlans(lib) {
     const open = slot.type === 'Song' && slot.songId && songs.has(slot.songId)
       ? button('Open', 'Open this song in the Songs tab', () => { if (lib.openSong(slot.songId)) location.hash = '#songs'; }) : '';
 
+    // announcement: choose a picture or video from the media library (kept untouched when it was set elsewhere)
+    let visual = '';
+    if (announcement) {
+      const select = el('select', { title: 'Picture or video' });
+      for (const o of visualOptions(mediaItems().values(), slot.media)) select.add(new Option(o.label, o.value));
+      select.value = slot.media ? (serverIdOf(slot.media) ?? KEEP_MEDIA) : '';
+      select.onchange = () => {
+        if (select.value === KEEP_MEDIA) return; // the file set elsewhere stays as it is
+        if (select.value === '') delete slot.media;
+        else if (mediaItems().get(select.value)) slot.media = refOf(mediaItems().get(select.value));
+        // (a file no longer in the library, chosen again, stays as it is)
+        syncStatus(slot); touch(); renderSlots();
+      };
+      visual = el('div', { className: 'slotline' }, el('label', { className: 'inline' }, 'Picture or video', select));
+    }
+
     return el('li', { className: 'slot' },
       el('div', { className: 'slotline' }, type, title, owner),
       el('div', { className: 'slotline' }, what, open,
         button('↑', 'Move up', () => { moveSlot(current.record, slot.id, -1); touch(); renderSlots(); }, index === 0),
         button('↓', 'Move down', () => { moveSlot(current.record, slot.id, 1); touch(); renderSlots(); }, index === count - 1),
-        button('×', 'Remove this slot', () => { removeSlot(current.record, slot.id); touch(); renderSlots(); })));
+        button('×', 'Remove this slot', () => { removeSlot(current.record, slot.id); touch(); renderSlots(); })),
+      visual);
   }
 
   function renderSlots() {
@@ -143,5 +174,5 @@ export function initPlans(lib) {
   // follow sign-in/out and library refreshes (the song names in the pickers); the data itself is loaded by the gate (gate.js)
   lib.onChange(show);
   show();
-  return { refresh };
+  return { refresh, refreshSlots: () => { if (current) renderSlots(); } };
 }

@@ -60,4 +60,24 @@ export const serverIdOf = ref => (ref?.kind === 'Server' && ref.serverFileId) ? 
 export const assetPathOf = ref => { const id = serverIdOf(ref); return id ? 'media://' + id : null; };
 
 /** Images first by name, for the background picker. Deleted items are left out. */
-export const pickableImages = items => [...items].filter(i => !i.deleted && kindOfItem(i) === 'image').sort((a, b) => a.name.localeCompare(b.name));
+/** Pictures and videos (what an announcement slide can show), by name. Deleted items are left out. */
+export const pickableVisuals = items => [...items].filter(i => !i.deleted && ['image', 'video'].includes(kindOfItem(i))).sort((a, b) => a.name.localeCompare(b.name));
+
+/** Select value for a reference this page cannot offer (a Drive or Local file set elsewhere): picking it again changes nothing. */
+export const KEEP_MEDIA = '__keep__';
+
+/**
+ * The choices for a slot's "picture or video" select: none, the library's pictures and videos, plus the slot's current file when it
+ * is not among them (deleted, or a Drive/Local reference set on the desktop) so that saving the plan does not silently change it.
+ * Returns [{ value, label }]; the value is a media id, '' for none, or KEEP_MEDIA.
+ */
+export function visualOptions(items, current) {
+  const list = pickableVisuals(items).map(i => ({ value: i.id, label: i.name }));
+  const out = [{ value: '', label: '(none)' }, ...list];
+  const id = serverIdOf(current);
+  if (current && !id) out.push({ value: KEEP_MEDIA, label: `${current.name} (set elsewhere)` });
+  else if (id && !list.some(o => o.value === id)) out.push({ value: id, label: `${current.name} (not in the library)` });
+  return out;
+}
+
+export const pickableImages =items => [...items].filter(i => !i.deleted && kindOfItem(i) === 'image').sort((a, b) => a.name.localeCompare(b.name));

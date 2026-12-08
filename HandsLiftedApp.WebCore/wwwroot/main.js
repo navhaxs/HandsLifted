@@ -215,7 +215,8 @@ async function main() {
   });
   media = initMedia(library);
   media.onChange(() => { fillPictures(); request(); }); // the library listing arrived or changed: refill the picker, redraw
-  const plans = initPlans(library);
+  const plans = initPlans(library, media);
+  media.onChange(() => plans.refreshSlots()); // the media library loaded or changed: refill the announcement pickers
 
   request();
   await new Promise(r => { const t = setInterval(() => { if (!busy && !dirty) { clearInterval(t); r(); } }, 20); });

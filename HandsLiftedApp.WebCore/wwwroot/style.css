@@ -75,3 +75,8 @@ body:not([data-stage=login]) #gateMsg { display: none; }
 #headerRight { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
 #headerRight .row { margin-bottom: 0; }
 #account:has(#libraryMsg:empty) { display: none; }
+
+/* announcement slot: multi-line message, and a "picture or video" line */
+.slotline > textarea { flex: 1; min-width: 0; resize: vertical; }
+.slotline > label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0; flex: 1; }
+.slotline > label.inline select { flex: 1; min-width: 0; }
