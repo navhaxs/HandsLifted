@@ -1,6 +1,6 @@
 // Pure logic for service plans (the PlanRecord / SlotRecord contract in HandsLiftedApp.Portal/Records.cs). No DOM, no network.
 // Enums travel as strings, property names are camelCase, `date` is 'yyyy-MM-dd'.
-export const SLOT_TYPES = ['Song', 'Talk', 'Announcement', 'Media', 'Scripture', 'Heading'];
+export const SLOT_TYPES = ['Song', 'Talk', 'Media', 'Scripture', 'Heading'];
 
 import { uuid } from './uuid.js';
 const newId = () => uuid();
@@ -49,8 +49,14 @@ export function moveSlot(plan, slotId, delta) {
   return true;
 }
 
-/** Announcement and Media slots are a group of pictures/videos (a desktop MediaGroupItem). */
-export const isMediaGroup = slot => slot.type === 'Announcement' || slot.type === 'Media';
+/** A Media slot is a group of pictures/videos (a desktop MediaGroupItem). Plans saved with the old 'Announcement' type are the same thing. */
+export const isMediaGroup = slot => slot.type === 'Media' || slot.type === 'Announcement';
+
+/** Rewrites the retired 'Announcement' type to 'Media' (and an older single `media` into `mediaItems`). */
+export function upgradeSlot(slot) {
+  if (slot.type === 'Announcement') slot.type = 'Media';
+  return isMediaGroup(slot) ? normalizeMedia(slot) : slot;
+}
 
 /** The group's entries: `mediaItems`, or a single entry for an older plan that kept one `media` reference. */
 export const entriesOf = slot => slot.mediaItems?.length ? slot.mediaItems : slot.media ? [{ id: slot.id, media: slot.media }] : [];

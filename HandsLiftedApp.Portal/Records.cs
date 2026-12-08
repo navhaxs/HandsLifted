@@ -47,6 +47,8 @@ public sealed record FontRecord(
     }
 }
 
+/// <remarks><c>Announcement</c> is no longer offered: it is the same MediaGroupItem as <c>Media</c>. It stays in the enum only so plans
+/// saved earlier still load; the builder treats it as Media and the web page rewrites it to Media when the plan is opened.</remarks>
 public enum SlotType { Song, Talk, Announcement, Media, Scripture, Heading }
 
 public enum SlotStatus { Empty, Draft, Ready }

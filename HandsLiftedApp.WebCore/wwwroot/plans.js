@@ -2,7 +2,7 @@
 // Any signed-in role may edit plans; only admins/editors change the song library (see portal_lib.js).
 import { refOf, serverIdOf, pickableVisuals } from './media-model.js';
 import { SLOT_TYPES, newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, planLabel,
-  isMediaGroup, normalizeMedia, clearMediaGroup, addMediaItem, removeMediaItem, moveMediaItem, setMediaCaption, setLoop, setAutoAdvance } from './plan-model.js';
+  isMediaGroup, upgradeSlot, normalizeMedia, clearMediaGroup, addMediaItem, removeMediaItem, moveMediaItem, setMediaCaption, setLoop, setAutoAdvance } from './plan-model.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -59,7 +59,7 @@ export function initPlans(lib, media) {
     owner.oninput = () => { owner.value ? slot.owner = owner.value : delete slot.owner; touch(); };
 
     const group = isMediaGroup(slot);
-    if (group) title.placeholder = slot.type === 'Announcement' ? 'Group title, e.g. Church announcements' : 'Group title';
+    if (group) title.placeholder = 'Group title, e.g. Church announcements';
 
     let what;
     if (group) {
@@ -139,7 +139,7 @@ export function initPlans(lib, media) {
 
   function open(entry) {
     current = { record: structuredClone(entry.record), version: entry.version };
-    current.record.slots.forEach(syncStatus); // statuses follow content (older plans may say Draft)
+    current.record.slots.forEach(s => syncStatus(upgradeSlot(s))); // statuses follow content (older plans may say Draft)
     dirty = false;
     show();
   }

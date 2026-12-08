@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, nextSunday, addMediaItem, removeMediaItem, moveMediaItem, setMediaCaption, setLoop, setAutoAdvance, normalizeMedia, entriesOf, clearMediaGroup } from '../wwwroot/plan-model.js';
+import { newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, nextSunday, addMediaItem, removeMediaItem, moveMediaItem, setMediaCaption, setLoop, setAutoAdvance, normalizeMedia, entriesOf, clearMediaGroup, upgradeSlot } from '../wwwroot/plan-model.js';
 
 const song = (id, title, themeId = '00000000-0000-0000-0000-000000000001') => ({ meta: { id }, title, themeId });
 
@@ -81,7 +81,7 @@ test('an empty plan is not complete', () => assert.equal(summarize(newPlan()).co
 const ref = name => ({ kind: 'Server', name, md5: 'x', serverFileId: name });
 
 test('a media group fills with entries; notes alone do not fill it', () => {
-  for (const type of ['Announcement', 'Media']) {
+  for (const type of ['Media', 'Announcement']) {
     const s = addSlot(newPlan(), type);
     s.content = 'team notes';
     assert.equal(syncStatus(s).status, 'Empty');
@@ -94,7 +94,7 @@ test('a media group fills with entries; notes alone do not fill it', () => {
 });
 
 test('entries are added, captioned and reordered', () => {
-  const s = addSlot(newPlan(), 'Announcement');
+  const s = addSlot(newPlan(), 'Media');
   const a = addMediaItem(s, ref('camp.png')), b = addMediaItem(s, ref('xmas.mp4'));
   setMediaCaption(a, 'Church camp'); setMediaCaption(b, '  ');
   assert.equal(a.caption, 'Church camp'); assert.equal('caption' in b, false);
@@ -104,7 +104,7 @@ test('entries are added, captioned and reordered', () => {
 });
 
 test('an older single media reference becomes one entry', () => {
-  const s = addSlot(newPlan(), 'Announcement');
+  const s = addSlot(newPlan(), 'Media');
   s.media = ref('old.png');
   assert.equal(entriesOf(s).length, 1);
   normalizeMedia(s);
@@ -125,4 +125,11 @@ test('clearing a media group drops every group field', () => {
   addMediaItem(s, ref('a.png')); setLoop(s, true); setAutoAdvance(s, '5');
   clearMediaGroup(s);
   assert.deepEqual(Object.keys(s).sort(), ['id', 'order', 'status', 'title', 'type']);
+});
+
+test('an old Announcement slot is opened as a Media slot', () => {
+  const s = addSlot(newPlan(), 'Announcement');
+  s.media = ref('old.png');
+  upgradeSlot(s);
+  assert.equal(s.type, 'Media'); assert.equal(s.mediaItems.length, 1); assert.equal(s.media, undefined);
 });
