@@ -34,4 +34,4 @@ http.createServer((req, res) => {
     return;
   }
   res.writeHead(404); res.end('not found');
-}).listen(Number(process.argv[2] ?? 8124), '127.0.0.1', () => console.log('web core on http://127.0.0.1:' + (process.argv[2] ?? 8124)));
+}).listen(Number(process.argv[2] ?? 8124), process.env.HOST ?? '127.0.0.1', () => console.log(`web core on ${process.env.HOST ?? '127.0.0.1'}:${process.argv[2] ?? 8124}`));

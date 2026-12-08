@@ -63,7 +63,7 @@ export function initPlans(lib) {
 
     const button = (text, label, onclick, disabled = false) => el('button', { type: 'button', textContent: text, title: label, disabled, onclick });
     const open = slot.type === 'Song' && slot.songId && songs.has(slot.songId)
-      ? button('Open', 'Open this song in the editor below', () => lib.openSong(slot.songId)) : '';
+      ? button('Open', 'Open this song in the Songs tab', () => { if (lib.openSong(slot.songId)) location.hash = '#songs'; }) : '';
 
     return el('li', { className: 'slot' },
       el('div', { className: 'slotline' }, type, title, owner),
