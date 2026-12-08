@@ -441,7 +441,7 @@ namespace HandsLiftedApp.Core.PortalSync
 
         public PlanPlaylistResult BuildPlaylist(PlanRecord plan) =>
             PlanPlaylistWriter.Write(plan, Path.Combine(Constants.APP_DATA_DIR, "Portal plans"), ScriptureTranslation,
-                id => Globals.Instance.SongLibraryIndex.Resolve(id) != null);
+                id => Globals.Instance.SongLibraryIndex.Resolve(id) != null, CreateMediaMap());
 
         private static string? SongLibraryDirectory() => LibraryDefinitions().FirstOrDefault(d => d.Type == LibraryType.Song)?.Directory;
 

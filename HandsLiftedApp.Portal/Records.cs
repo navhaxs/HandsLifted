@@ -51,8 +51,17 @@ public enum SlotType { Song, Talk, Announcement, Media, Scripture, Heading }
 
 public enum SlotStatus { Empty, Draft, Ready }
 
+/// <summary>One picture or video inside an Announcement / Media slot, with an optional caption. The slot is a group of these
+/// (on the desktop a <c>MediaGroupItem</c>, one <c>MediaItem</c> per entry). <see cref="Id"/> is stable so edits and re-orders
+/// are tracked per entry.</summary>
+public sealed record SlotMediaItem(Guid Id, MediaRef Media, string? Caption = null);
+
 /// <summary>One item of a service plan. <see cref="SongId"/>/<see cref="ThemeId"/> point at library records;
-/// <see cref="Content"/> is free text (a scripture reference, heading text, notes); <see cref="Media"/> is for media slots.</summary>
+/// <see cref="Content"/> is free text (a scripture reference, heading text, notes).
+/// An Announcement or Media slot is a titled group of pictures and videos: <see cref="MediaItems"/> in order (a group such as
+/// "Church announcements" holding "Church camp", "Christmas services", "Mission spot"), shown <see cref="Loop"/>ed and/or
+/// advancing by itself every <see cref="AutoAdvanceSeconds"/>. <see cref="Media"/> is the older single-file form: it counts as a
+/// one-entry group when <see cref="MediaItems"/> is empty.</summary>
 public sealed record SlotRecord(
     Guid Id,
     SlotType Type,
@@ -63,7 +72,18 @@ public sealed record SlotRecord(
     Guid? SongId = null,
     Guid? ThemeId = null,
     string? Content = null,
-    MediaRef? Media = null);
+    MediaRef? Media = null,
+    IReadOnlyList<SlotMediaItem>? MediaItems = null,
+    bool Loop = false,
+    double? AutoAdvanceSeconds = null)
+{
+    /// <summary>The group's entries in order: <see cref="MediaItems"/>, or the legacy single <see cref="Media"/> as one entry.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<SlotMediaItem> Entries =>
+        MediaItems is { Count: > 0 } ? MediaItems
+        : Media != null ? [new SlotMediaItem(Id, Media)]
+        : [];
+}
 
 public sealed record PlanRecord(
     RecordMeta Meta,

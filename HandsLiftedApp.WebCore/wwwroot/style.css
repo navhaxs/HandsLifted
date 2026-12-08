@@ -80,3 +80,13 @@ body:not([data-stage=login]) #gateMsg { display: none; }
 .slotline > textarea { flex: 1; min-width: 0; resize: vertical; }
 .slotline > label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0; flex: 1; }
 .slotline > label.inline select { flex: 1; min-width: 0; }
+
+/* announcement / media slot: the group's pictures and videos */
+.mediaGroup { margin-top: 4px; padding-left: 12px; }
+.mediaGroup ol.entries { list-style: decimal; margin: 0 0 4px; padding-left: 18px; }
+.mediaGroup ol.entries > li.slotline { align-items: center; }
+.mediaGroup .entryName { flex: 0 1 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mediaGroup .slotline > input[type=checkbox] { flex: none; }
+.mediaGroup .slotline > label.inline { flex: none; }
+.mediaGroup .slotline > label.inline input[type=number] { width: 5em; flex: none; }
+.mediaGroup .hint { margin: 0 0 4px; opacity: .7; }

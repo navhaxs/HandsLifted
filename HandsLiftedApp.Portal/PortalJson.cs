@@ -17,6 +17,7 @@ namespace HandsLiftedApp.Portal;
 [JsonSerializable(typeof(MediaRef))]
 [JsonSerializable(typeof(FontRecord))]
 [JsonSerializable(typeof(SlotRecord))]
+[JsonSerializable(typeof(SlotMediaItem))]
 [JsonSerializable(typeof(PlanRecord))]
 [JsonSerializable(typeof(StanzaRecord))]
 [JsonSerializable(typeof(SongRecord))]

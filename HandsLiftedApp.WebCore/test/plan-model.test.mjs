@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, nextSunday } from '../wwwroot/plan-model.js';
+import { newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, nextSunday, addMediaItem, removeMediaItem, moveMediaItem, setMediaCaption, setLoop, setAutoAdvance, normalizeMedia, entriesOf, clearMediaGroup } from '../wwwroot/plan-model.js';
 
 const song = (id, title, themeId = '00000000-0000-0000-0000-000000000001') => ({ meta: { id }, title, themeId });
 
@@ -77,3 +77,52 @@ test('summary and problems describe what is left', () => {
 });
 
 test('an empty plan is not complete', () => assert.equal(summarize(newPlan()).complete, false));
+
+const ref = name => ({ kind: 'Server', name, md5: 'x', serverFileId: name });
+
+test('a media group fills with entries; notes alone do not fill it', () => {
+  for (const type of ['Announcement', 'Media']) {
+    const s = addSlot(newPlan(), type);
+    s.content = 'team notes';
+    assert.equal(syncStatus(s).status, 'Empty');
+    addMediaItem(s, ref('a.png'));
+    assert.equal(syncStatus(s).status, 'Ready');
+    removeMediaItem(s, s.mediaItems[0].id);
+    assert.equal(s.mediaItems, undefined);
+    assert.equal(syncStatus(s).status, 'Empty');
+  }
+});
+
+test('entries are added, captioned and reordered', () => {
+  const s = addSlot(newPlan(), 'Announcement');
+  const a = addMediaItem(s, ref('camp.png')), b = addMediaItem(s, ref('xmas.mp4'));
+  setMediaCaption(a, 'Church camp'); setMediaCaption(b, '  ');
+  assert.equal(a.caption, 'Church camp'); assert.equal('caption' in b, false);
+  assert.ok(moveMediaItem(s, b.id, -1));
+  assert.deepEqual(s.mediaItems.map(e => e.media.name), ['xmas.mp4', 'camp.png']);
+  assert.equal(moveMediaItem(s, b.id, -1), false);
+});
+
+test('an older single media reference becomes one entry', () => {
+  const s = addSlot(newPlan(), 'Announcement');
+  s.media = ref('old.png');
+  assert.equal(entriesOf(s).length, 1);
+  normalizeMedia(s);
+  assert.equal(s.media, undefined); assert.equal(s.mediaItems[0].media.name, 'old.png');
+});
+
+test('loop and auto-advance are removed when off or junk', () => {
+  const s = addSlot(newPlan(), 'Media');
+  setLoop(s, true); setAutoAdvance(s, '7.5');
+  assert.equal(s.loop, true); assert.equal(s.autoAdvanceSeconds, 7.5);
+  setLoop(s, false); setAutoAdvance(s, 'abc');
+  assert.equal('loop' in s, false); assert.equal('autoAdvanceSeconds' in s, false);
+  setAutoAdvance(s, '0'); assert.equal('autoAdvanceSeconds' in s, false);
+});
+
+test('clearing a media group drops every group field', () => {
+  const s = addSlot(newPlan(), 'Media');
+  addMediaItem(s, ref('a.png')); setLoop(s, true); setAutoAdvance(s, '5');
+  clearMediaGroup(s);
+  assert.deepEqual(Object.keys(s).sort(), ['id', 'order', 'status', 'title', 'type']);
+});

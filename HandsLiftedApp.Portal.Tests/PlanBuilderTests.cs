@@ -47,12 +47,13 @@ public class PlanBuilderTests
         var badRef = new SlotRecord(Guid.NewGuid(), SlotType.Scripture, 2, "Reading", Content: "the one about the sower");
         var noRef = new SlotRecord(Guid.NewGuid(), SlotType.Scripture, 3, "Reading 2");
         var talk = new SlotRecord(Guid.NewGuid(), SlotType.Talk, 4, "Sermon");
-        var media = new SlotRecord(Guid.NewGuid(), SlotType.Media, 5, "Video", Media: new MediaRef(MediaKind.Drive, "a.mp4"));
+        var emptyGroup = new SlotRecord(Guid.NewGuid(), SlotType.Announcement, 5, "Announcements");
 
-        var result = PlanBuilder.Build(Plan(noSong, badRef, noRef, talk, media));
+        var result = PlanBuilder.Build(Plan(noSong, badRef, noRef, talk, emptyGroup));
 
         Assert.AreEqual(0, result.Items.Count);
-        CollectionAssert.AreEqual(new[] { noSong.Id, badRef.Id, noRef.Id, talk.Id, media.Id }, result.Issues.Select(i => i.SlotId).ToArray());
+        CollectionAssert.AreEqual(new[] { noSong.Id, badRef.Id, noRef.Id, talk.Id, emptyGroup.Id }, result.Issues.Select(i => i.SlotId).ToArray());
+        StringAssert.Contains(result.Issues[4].Reason, "No pictures or videos");
         StringAssert.Contains(result.Issues[1].Reason, "the one about the sower");
     }
 
@@ -88,9 +89,92 @@ public class PlanBuilderTests
     {
         var plan = PortalJson.Deserialize<PlanRecord>(File.ReadAllText(Path.Combine("Samples", "plan.json")))!;
         var result = PlanBuilder.Build(plan);
-        Assert.AreEqual(2, result.Items.Count);
+        Assert.AreEqual(3, result.Items.Count);
+        Assert.AreEqual(0, result.Issues.Count);
+        var group = (MediaGroupItem)result.Items[2]; // the older single-file "media" form is a one-entry group
+        Assert.AreEqual("Announcements video", group.Title);
+        Assert.AreEqual(1, group.Items.Count);
+    }
+
+    // ---- announcement / media slots become one MediaGroupItem with an item per picture or video
+
+    private static SlotMediaItem Entry(string name, string? caption = null, string? serverId = null) =>
+        new(Guid.NewGuid(), serverId == null ? new MediaRef(MediaKind.Drive, name, DriveRelativePath: "Media/" + name) : new MediaRef(MediaKind.Server, name, ServerFileId: serverId), caption);
+
+    [DataTestMethod]
+    [DataRow(SlotType.Announcement)]
+    [DataRow(SlotType.Media)]
+    public void An_announcement_or_media_slot_becomes_a_media_group_with_an_item_per_entry_in_order(SlotType type)
+    {
+        var slot = new SlotRecord(Guid.NewGuid(), type, 1, "Church announcements",
+            MediaItems: [Entry("camp.png", "Church camp"), Entry("christmas.mp4"), Entry("mission.png", "  ")], Loop: true, AutoAdvanceSeconds: 7.5);
+
+        var result = PlanBuilder.Build(Plan(slot));
+
+        Assert.AreEqual(0, result.Issues.Count);
+        var group = (MediaGroupItem)result.Items.Single();
+        Assert.AreEqual(slot.Id, group.UUID);
+        Assert.AreEqual("Church announcements", group.Title);
+        Assert.IsTrue(group.IsLooping);
+        Assert.IsTrue(group.AutoAdvanceTimer.IsEnabled);
+        Assert.AreEqual(7500, group.AutoAdvanceTimer.IntervalMs);
+        var items = group.Items.Cast<MediaGroupItem.MediaItem>().ToList();
+        CollectionAssert.AreEqual(new[] { "camp.png", "christmas.mp4", "mission.png" }, items.Select(i => i.SourceMediaFilePath).ToArray());
+        CollectionAssert.AreEqual(new string?[] { "Church camp", null, null }, items.Select(i => i.Meta?.Text).ToArray());
+    }
+
+    [TestMethod]
+    public void A_group_without_loop_or_interval_keeps_the_desktop_defaults_and_a_blank_title_is_named_by_type()
+    {
+        var slot = new SlotRecord(Guid.NewGuid(), SlotType.Announcement, 1, "", MediaItems: [Entry("a.png")]);
+
+        var group = (MediaGroupItem)PlanBuilder.Build(Plan(slot)).Items.Single();
+
+        Assert.IsFalse(group.IsLooping);
+        Assert.IsFalse(group.AutoAdvanceTimer.IsEnabled);
+        Assert.AreEqual("Announcement", group.Title);
+    }
+
+    [TestMethod]
+    public void Entry_files_are_found_through_the_media_path_map()
+    {
+        var map = new MediaPathMap
+        {
+            ToRef = p => new MediaRef(MediaKind.Local, p),
+            ToPath = m => m.Kind == MediaKind.Server ? $@"C:\cache\{m.ServerFileId}.png" : null, // a Drive entry has no file here
+        };
+        var slot = new SlotRecord(Guid.NewGuid(), SlotType.Announcement, 1, "Notices",
+            MediaItems: [Entry("one.png", serverId: "abc"), Entry("two.png")]);
+
+        var result = PlanBuilder.Build(Plan(slot), media: map);
+
+        var group = (MediaGroupItem)result.Items.Single();
+        Assert.AreEqual(@"C:\cache\abc.png", ((MediaGroupItem.MediaItem)group.Items.Single()).SourceMediaFilePath);
         Assert.AreEqual(1, result.Issues.Count);
-        Assert.AreEqual(SlotType.Media.ToString(), result.Issues[0].Reason.Split(' ')[0]);
+        StringAssert.Contains(result.Issues[0].Reason, "two.png");
+    }
+
+    [TestMethod]
+    public void The_web_pages_media_items_json_round_trips_and_builds()
+    {
+        const string json = """
+            { "meta": { "id": "7d1e9c34-0b7f-4c1a-8f52-3a4b5c6d7e20", "version": 2, "updatedAt": "2026-12-08T01:00:00+00:00" },
+              "date": "2026-12-13", "name": "Sunday",
+              "slots": [ { "id": "00000000-0000-0000-0000-0000000000a1", "type": "Announcement", "order": 0, "title": "Church announcements", "status": "Ready",
+                           "mediaItems": [ { "id": "00000000-0000-0000-0000-0000000000b1", "caption": "Church camp",
+                                             "media": { "kind": "Server", "name": "camp.png", "md5": "abc", "serverFileId": "11111111-1111-1111-1111-111111111111" } } ],
+                           "loop": true, "autoAdvanceSeconds": 5 } ],
+              "schemaVersion": 1 }
+            """;
+
+        var plan = PortalJson.Deserialize<PlanRecord>(json)!;
+
+        var slot = plan.Slots.Single();
+        Assert.AreEqual("Church camp", slot.MediaItems!.Single().Caption);
+        Assert.IsTrue(slot.Loop);
+        Assert.AreEqual(5.0, slot.AutoAdvanceSeconds);
+        StringAssert.DoesNotMatch(PortalJson.Serialize(plan), new System.Text.RegularExpressions.Regex("entries", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        Assert.AreEqual(1, PlanBuilder.Build(plan).Items.Count);
     }
 
     // web-plan.json was written by the web page's plan editor (plans.js) and read back from the PocketBase server.

@@ -6,7 +6,7 @@ namespace HandsLiftedApp.Portal;
 public static class MediaRefs
 {
     /// <summary>
-    /// The <see cref="MediaKind.Server"/> references in a song, theme or font envelope (Drive and Local references are not
+    /// The <see cref="MediaKind.Server"/> references in a song, theme, font or plan envelope (Drive and Local references are not
     /// fetched from the portal). Other collections, and records that cannot be read, yield nothing.
     /// </summary>
     public static IEnumerable<MediaRef> ServerRefsIn(RecordEnvelope envelope)
@@ -20,6 +20,8 @@ public static class MediaRefs
                 "themes" => PortalJson.Deserialize<ThemeRecord>(json) is { } t ? [t.BackgroundGraphic, t.DefaultMotionBackground] : [],
                 "songs" => PortalJson.Deserialize<SongRecord>(json) is { } s ? [s.MotionBackground] : [],
                 "fonts" => PortalJson.Deserialize<FontRecord>(json) is { } f ? [f.File] : [],
+                // announcement / media slots: every picture and video of the group
+                "plans" => PortalJson.Deserialize<PlanRecord>(json) is { } p ? (p.Slots ?? []).SelectMany(s => s.Entries).Select(e => (MediaRef?)e.Media).ToList() : [],
                 _ => [],
             };
             return all.Where(m => m is { Kind: MediaKind.Server, ServerFileId.Length: > 0 }).Select(m => m!).ToList();

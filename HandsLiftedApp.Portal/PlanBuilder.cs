@@ -12,13 +12,18 @@ public sealed record PlanBuildResult(IReadOnlyList<Item> Items, IReadOnlyList<Sl
 /// <summary>
 /// Turns a <see cref="PlanRecord"/> into the playlist item list the desktop already understands. There is deliberately no
 /// conversion of existing playlists into plans: a plan is the source in the portal workflow, and the playlist is built from it.
-/// Phase 2 covers song, heading and scripture slots; talk / announcement / media slots need media-group items and arrive with
-/// phase 4. The item's UUID is the slot id, so rebuilding a changed plan keeps item identity (undo, navigation) stable.
+/// Song, heading, scripture and (announcement / media) slots are built; talk slots are not yet. An Announcement or Media slot
+/// becomes one <see cref="MediaGroupItem"/> (the slot title is the group's title) holding a <see cref="MediaGroupItem.MediaItem"/>
+/// per entry, in order, with the entry's caption and the slot's loop / auto-advance settings. The item's UUID is the slot id, so
+/// rebuilding a changed plan keeps item identity (undo, navigation) stable.
 /// </summary>
 public static class PlanBuilder
 {
-    public static PlanBuildResult Build(PlanRecord plan, string defaultScriptureTranslation = "")
+    /// <param name="media">Turns each entry's <see cref="MediaRef"/> into this computer's file path (the media cache or the Drive
+    /// folder). The default map uses the ref's name as the path, which only suits tests.</param>
+    public static PlanBuildResult Build(PlanRecord plan, string defaultScriptureTranslation = "", MediaPathMap? media = null)
     {
+        media ??= MediaPathMap.Default;
         var items = new List<Item>();
         var issues = new List<SlotIssue>();
 
@@ -55,6 +60,45 @@ public static class PlanBuilder
                         EndChapter = reference.EndChapter, EndVerse = reference.EndVerse,
                         Design = slot.ThemeId ?? Guid.Empty,
                     });
+                    break;
+
+                case SlotType.Announcement:
+                case SlotType.Media:
+                    if (slot.Entries.Count == 0)
+                    {
+                        issues.Add(new SlotIssue(slot.Id, slot.Title, "No pictures or videos added."));
+                        break;
+                    }
+
+                    var group = new MediaGroupItem
+                    {
+                        UUID = slot.Id,
+                        Title = string.IsNullOrWhiteSpace(slot.Title) ? slot.Type.ToString() : slot.Title,
+                        IsLooping = slot.Loop,
+                    };
+                    if (slot.AutoAdvanceSeconds is > 0)
+                    {
+                        group.AutoAdvanceTimer.IsEnabled = true;
+                        group.AutoAdvanceTimer.IntervalSeconds = slot.AutoAdvanceSeconds.Value;
+                    }
+
+                    foreach (var entry in slot.Entries)
+                    {
+                        var path = media.Path(entry.Media);
+                        if (string.IsNullOrWhiteSpace(path))
+                        {
+                            issues.Add(new SlotIssue(slot.Id, slot.Title, $"'{entry.Media.Name}' has no file on this computer."));
+                            continue;
+                        }
+
+                        group.Items.Add(new MediaGroupItem.MediaItem
+                        {
+                            SourceMediaFilePath = path,
+                            Meta = new MediaGroupItem.MediaItem.MediaItemMeta { Text = string.IsNullOrWhiteSpace(entry.Caption) ? null : entry.Caption },
+                        });
+                    }
+
+                    if (group.Items.Count > 0) items.Add(group);
                     break;
 
                 default:

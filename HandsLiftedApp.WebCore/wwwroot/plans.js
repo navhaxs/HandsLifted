@@ -1,14 +1,15 @@
 // The "Service plan" panel: pick or create a plan, edit its slots (song slots point at library songs), save it to the server.
 // Any signed-in role may edit plans; only admins/editors change the song library (see portal_lib.js).
-import { refOf, serverIdOf, visualOptions, KEEP_MEDIA } from './media-model.js';
-import { SLOT_TYPES, newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, planLabel } from './plan-model.js';
+import { refOf, serverIdOf, pickableVisuals } from './media-model.js';
+import { SLOT_TYPES, newPlan, addSlot, removeSlot, moveSlot, orderedSlots, setSlotSong, syncStatus, summarize, problems, planLabel,
+  isMediaGroup, normalizeMedia, clearMediaGroup, addMediaItem, removeMediaItem, moveMediaItem, setMediaCaption, setLoop, setAutoAdvance } from './plan-model.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 
 export function initPlans(lib, media) {
   const { client, songs } = lib;
-  const mediaItems = () => media?.items ?? new Map(); // the media library (id -> item), for the announcement picture/video picker
+  const mediaItems = () => media?.items ?? new Map(); // the media library (id -> item), for the media-group picker
   const plans = new Map();   // uuid -> {record, version}
   let current = null;        // {record, version}: the plan being edited (a working copy)
   let dirty = false;
@@ -48,7 +49,7 @@ export function initPlans(lib, media) {
     type.onchange = () => {
       slot.type = type.value;
       if (slot.type !== 'Song') { delete slot.songId; delete slot.themeId; }
-      if (!['Announcement', 'Media'].includes(slot.type)) delete slot.media; // a hidden file would still count as content
+      if (!isMediaGroup(slot)) clearMediaGroup(slot); // hidden files would still count as content
       syncStatus(slot); touch(); renderSlots();
     };
 
@@ -57,14 +58,14 @@ export function initPlans(lib, media) {
     const owner = el('input', { value: slot.owner ?? '', placeholder: 'Who', title: 'Owner' });
     owner.oninput = () => { owner.value ? slot.owner = owner.value : delete slot.owner; touch(); };
 
-    const announcement = slot.type === 'Announcement';
-    if (announcement) title.placeholder = 'Slide title';
+    const group = isMediaGroup(slot);
+    if (group) title.placeholder = slot.type === 'Announcement' ? 'Group title, e.g. Church announcements' : 'Group title';
 
     let what;
-    if (announcement) {
-      // an announcement: a message and/or a picture or video from the media library (either one makes the slot filled)
-      what = el('textarea', { value: slot.content ?? '', rows: 3, title: 'Message', placeholder: 'Message shown on the slide (optional if you choose a picture or video)' });
-      what.oninput = () => { slot.content = what.value; syncStatus(slot); touch(); };
+    if (group) {
+      // notes for the team: never shown on the slides, the pictures and videos below are
+      what = el('input', { value: slot.content ?? '', title: 'Notes', placeholder: 'Notes for the team (not shown on the slides)' });
+      what.oninput = () => { slot.content = what.value; touch(); };
     } else if (slot.type === 'Song') {
       what = el('select', { title: 'Song' }, ...songOptions(slot));
       what.value = slot.songId ?? '';
@@ -79,20 +80,36 @@ export function initPlans(lib, media) {
     const open = slot.type === 'Song' && slot.songId && songs.has(slot.songId)
       ? button('Open', 'Open this song in the Songs tab', () => { if (lib.openSong(slot.songId)) location.hash = '#songs'; }) : '';
 
-    // announcement: choose a picture or video from the media library (kept untouched when it was set elsewhere)
+    // a group of pictures and videos (a MediaGroupItem on the desktop): one row per entry, then an "add" picker and the group options
     let visual = '';
-    if (announcement) {
-      const select = el('select', { title: 'Picture or video' });
-      for (const o of visualOptions(mediaItems().values(), slot.media)) select.add(new Option(o.label, o.value));
-      select.value = slot.media ? (serverIdOf(slot.media) ?? KEEP_MEDIA) : '';
-      select.onchange = () => {
-        if (select.value === KEEP_MEDIA) return; // the file set elsewhere stays as it is
-        if (select.value === '') delete slot.media;
-        else if (mediaItems().get(select.value)) slot.media = refOf(mediaItems().get(select.value));
-        // (a file no longer in the library, chosen again, stays as it is)
-        syncStatus(slot); touch(); renderSlots();
+    if (group) {
+      normalizeMedia(slot);
+      const rows = (slot.mediaItems ?? []).map((entry, i, all) => {
+        const id = serverIdOf(entry.media);
+        const note = !id ? ' (set elsewhere)' : mediaItems().get(id) ? '' : ' (not in the library)';
+        const caption = el('input', { value: entry.caption ?? '', placeholder: 'Caption (optional)', title: 'Caption' });
+        caption.oninput = () => { setMediaCaption(entry, caption.value); touch(); };
+        return el('li', { className: 'slotline' }, el('span', { className: 'entryName', textContent: entry.media.name + note }), caption,
+          button('↑', 'Move up', () => { moveMediaItem(slot, entry.id, -1); touch(); renderSlots(); }, i === 0),
+          button('↓', 'Move down', () => { moveMediaItem(slot, entry.id, 1); touch(); renderSlots(); }, i === all.length - 1),
+          button('×', 'Remove this picture or video', () => { removeMediaItem(slot, entry.id); syncStatus(slot); touch(); renderSlots(); }));
+      });
+      const add = el('select', { title: 'Add a picture or video' }, new Option('Add a picture or video…', ''),
+        ...pickableVisuals(mediaItems().values()).map(i => new Option(i.name, i.id)));
+      add.onchange = () => {
+        const item = mediaItems().get(add.value);
+        if (!item) return;
+        addMediaItem(slot, refOf(item)); syncStatus(slot); touch(); renderSlots();
       };
-      visual = el('div', { className: 'slotline' }, el('label', { className: 'inline' }, 'Picture or video', select));
+      const loop = el('input', { type: 'checkbox', checked: !!slot.loop, title: 'Start again after the last one' });
+      loop.onchange = () => { setLoop(slot, loop.checked); touch(); };
+      const seconds = el('input', { type: 'number', min: 0, step: 0.5, value: slot.autoAdvanceSeconds ?? '', placeholder: 'off', title: 'Seconds per slide (blank = move on by hand)' });
+      seconds.oninput = () => { setAutoAdvance(slot, seconds.value); touch(); };
+      visual = el('div', { className: 'mediaGroup' },
+        rows.length ? el('ol', { className: 'entries' }, ...rows) : el('p', { className: 'hint', textContent: 'No pictures or videos yet.' }),
+        el('div', { className: 'slotline' }, add,
+          el('label', { className: 'inline' }, loop, ' Loop'),
+          el('label', { className: 'inline' }, 'Seconds per slide ', seconds)));
     }
 
     return el('li', { className: 'slot' },

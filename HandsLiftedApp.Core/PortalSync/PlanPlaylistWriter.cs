@@ -19,9 +19,11 @@ namespace HandsLiftedApp.Core.PortalSync
     /// </summary>
     public static class PlanPlaylistWriter
     {
-        public static PlanPlaylistResult Write(PlanRecord plan, string folder, string scriptureTranslation, Func<Guid, bool> songIsKnown)
+        /// <param name="media">Maps the pictures and videos of announcement / media slots to this computer's files (the portal cache,
+        /// the Drive folder).</param>
+        public static PlanPlaylistResult Write(PlanRecord plan, string folder, string scriptureTranslation, Func<Guid, bool> songIsKnown, MediaPathMap? media = null)
         {
-            var built = PlanBuilder.Build(plan, scriptureTranslation);
+            var built = PlanBuilder.Build(plan, scriptureTranslation, media);
             var issues = built.Issues.ToList();
             var items = new List<Item>();
             foreach (var item in built.Items)
