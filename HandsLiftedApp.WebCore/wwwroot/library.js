@@ -84,7 +84,7 @@ export async function initLibrary(host) {
     show(); // the page's gate sees the signed-in user and loads the data (see gate.js)
   }));
   $('signOut').addEventListener('click', () => { client.signOut(); songs.clear(); themes.clear(); current = null; show(); say(''); });
-  $('refreshLibrary').addEventListener('click', guard(refresh));
+  for (const b of document.querySelectorAll('.refreshLibrary')) b.addEventListener('click', guard(refresh));
 
   $('loadSong').addEventListener('click', () => {
     const entry = songs.get($('songList').value);

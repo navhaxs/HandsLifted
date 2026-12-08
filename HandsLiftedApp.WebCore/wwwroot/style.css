@@ -15,7 +15,7 @@ main[data-tab=songs] .preview, main[data-tab=themes] .preview { display: block; 
 #tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid #8884; }
 #tabs button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 8px 14px; cursor: pointer; opacity: .7; }
 #tabs button[aria-current=true] { border-bottom-color: #3b82f6; opacity: 1; font-weight: 600; }
-#account { padding: 8px 16px 0; }
+#account { padding: 6px 16px 0; }
 #account label { margin-bottom: 0; }
 body.signedin .signin-hint { display: none; }
 label { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; margin-bottom: 8px; }
@@ -70,3 +70,8 @@ body:not([data-stage=login]) #gateMsg { display: none; }
 #gateProgress { list-style: none; margin: 0 0 8px; padding: 0; font-size: .9rem; }
 #gateProgress li { padding: 2px 0; }
 #gateProgress li.bad, #gateMsg.bad { color: #f87171; opacity: 1; }
+
+/* signed-in user + Sign out live in the header, on the right */
+#headerRight { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+#headerRight .row { margin-bottom: 0; }
+#account:has(#libraryMsg:empty) { display: none; }

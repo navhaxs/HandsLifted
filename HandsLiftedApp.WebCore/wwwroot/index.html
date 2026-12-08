@@ -9,7 +9,10 @@
 <body data-stage="starting">
   <header>
     <h1>VisionScreens <span>web portal</span></h1>
-    <div id="status">starting...</div>
+    <div id="headerRight">
+      <div id="libraryPanel" class="row" hidden><b id="who"></b> <button id="signOut" type="button">Sign out</button></div>
+      <div id="status">starting...</div>
+    </div>
   </header>
 
   <dialog id="mergeDialog">
@@ -45,10 +48,7 @@
     <button type="button" data-tab="media">Media</button>
   </nav>
 
-  <div id="account">
-    <div id="libraryPanel" class="row" hidden>Signed in as <b id="who"></b> <button id="signOut" type="button">Sign out</button> <button id="refreshLibrary" type="button">Refresh</button></div>
-    <div id="libraryMsg" class="muted"></div>
-  </div>
+  <div id="account"><div id="libraryMsg" class="muted"></div></div>
 
   <main data-tab="songs">
     <section class="view" id="view-plans">
@@ -74,7 +74,7 @@
       <h2>Songs</h2>
       <div id="songLibrary" hidden>
         <label>Songs on the server <select id="songList" size="5"></select></label>
-        <div class="row"><button id="loadSong" type="button">Open song</button> <button id="newSong" type="button">New</button> <button id="saveSong" type="button">Save song</button></div>
+        <div class="row"><button id="loadSong" type="button">Open song</button> <button id="newSong" type="button">New</button> <button id="saveSong" type="button">Save song</button> <button class="refreshLibrary" type="button">Refresh</button></div>
       </div>
       <p class="muted signin-hint">Sign in to open and save songs on the server. You can still edit and preview here.</p>
       <label>Title <input id="title" value="Amazing Grace"></label>
@@ -98,7 +98,7 @@ The hour I first believed</textarea>
       <h2>Themes</h2>
       <div id="themeLibrary" hidden>
         <label>Themes on the server <select id="themeList" size="5"></select></label>
-        <div class="row"><button id="loadTheme" type="button">Use theme</button> <button id="saveTheme" type="button">Save theme</button></div>
+        <div class="row"><button id="loadTheme" type="button">Use theme</button> <button id="saveTheme" type="button">Save theme</button> <button class="refreshLibrary" type="button">Refresh</button></div>
       </div>
       <p class="muted signin-hint">Sign in to open and save themes on the server. You can still edit and preview here.</p>
       <div class="grid" id="themeControls">
