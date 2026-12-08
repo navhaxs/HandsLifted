@@ -104,6 +104,7 @@ export function initPlans(lib) {
     if (current && plans.has(current.record.meta.id) && !dirty) open(plans.get(current.record.meta.id));
     else show();
     say(`${plans.size} plans on the server.`);
+    return `${plans.size} plan${plans.size === 1 ? '' : 's'}`;
   }
 
   async function save() {
@@ -139,12 +140,8 @@ export function initPlans(lib) {
   });
   for (const t of SLOT_TYPES) $('addSlotType').add(new Option(t, t));
 
-  // follow sign-in/out and library refreshes (the song names in the pickers)
-  let lastUser = null;
-  lib.onChange(() => {
-    const user = client.user?.email ?? null;
-    if (user !== lastUser) { lastUser = user; if (user) guard(refresh)(); else show(); }
-    else if (user) show();
-  });
-  if (client.user) { lastUser = client.user.email; guard(refresh)(); } else show();
+  // follow sign-in/out and library refreshes (the song names in the pickers); the data itself is loaded by the gate (gate.js)
+  lib.onChange(show);
+  show();
+  return { refresh };
 }

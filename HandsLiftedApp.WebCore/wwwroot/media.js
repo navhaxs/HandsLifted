@@ -57,6 +57,8 @@ export function initMedia(lib) {
     for (const item of await client.listMedia()) items.set(item.id, item);
     render();
     changed();
+    const n = [...items.values()].filter(i => !i.deleted).length;
+    return `${n} file${n === 1 ? '' : 's'}`;
   }
 
   /** Uploads the files one at a time; a file already in the library (same checksum) is not sent again. */
@@ -89,11 +91,10 @@ export function initMedia(lib) {
     $('mediaPanel').hidden = !user;
     if (user !== lastUser) {
       lastUser = user;
-      if (user) refresh().catch(e => say(e.message, true));
-      else { items.clear(); bytes.clear(); for (const u of thumbs.values()) URL.revokeObjectURL(u); thumbs.clear(); }
+      if (!user) { items.clear(); bytes.clear(); for (const u of thumbs.values()) URL.revokeObjectURL(u); thumbs.clear(); render(); }
     }
   });
-  if (client.user) { lastUser = client.user.email; $('mediaPanel').hidden = false; refresh().catch(e => say(e.message, true)); }
+  if (client.user) { lastUser = client.user.email; $('mediaPanel').hidden = false; } // the data is loaded by the gate (gate.js)
 
-  return { items, bytesOf, onChange: fn => listeners.push(fn) };
+  return { items, bytesOf, refresh, onChange: fn => listeners.push(fn) };
 }

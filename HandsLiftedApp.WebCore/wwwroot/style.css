@@ -59,3 +59,14 @@ pre { font-size: .7rem; overflow: auto; max-height: 260px; background: #8882; pa
 .media button { padding: 2px 8px; }
 .slot.just-added { animation: slotflash 1.2s ease-out; }
 @keyframes slotflash { from { background: #3b82f655; } to { background: transparent; } }
+
+/* gate: body[data-stage] = starting | login | loading | ready (see gate.js). Only "ready" shows the editor. */
+#gate { max-width: 420px; padding: 24px 16px; }
+#app, #loginForm, #gateLoading, #gateStarting { display: none; }
+body[data-stage=ready] #app { display: block; }
+body[data-stage=ready] #gate { display: none; }
+body[data-stage=starting] #gateStarting, body[data-stage=login] #loginForm, body[data-stage=loading] #gateLoading { display: block; }
+body:not([data-stage=login]) #gateMsg { display: none; }
+#gateProgress { list-style: none; margin: 0 0 8px; padding: 0; font-size: .9rem; }
+#gateProgress li { padding: 2px 0; }
+#gateProgress li.bad, #gateMsg.bad { color: #f87171; opacity: 1; }

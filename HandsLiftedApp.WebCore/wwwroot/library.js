@@ -16,7 +16,10 @@ export async function initLibrary(host) {
   const loadedThemes = new Map(); // uuid -> {record, version}: the theme as the editor got it (the merge base; the list may be newer)
   const listeners = [];       // called whenever the lists or the signed-in user change
 
-  const say = (text, bad = false) => { $('libraryMsg').textContent = text; $('libraryMsg').className = bad ? 'bad' : 'muted'; };
+  // the message shows in the signed-in strip, and on the sign-in screen (where the strip is not visible yet)
+  const say = (text, bad = false) => {
+    for (const id of ['libraryMsg', 'gateMsg']) { $(id).textContent = text; $(id).className = bad ? 'bad' : 'muted'; }
+  };
   const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { say(e.message === 'Failed to fetch' ? 'Server not reachable.' : e.message, true); } };
 
   function fill(select, map, label) {
@@ -47,7 +50,9 @@ export async function initLibrary(host) {
     songs.clear(); themes.clear();
     for (const e of r.records.filter(e => !e.meta.deleted)) (e.collection === 'songs' ? songs : themes).set(e.meta.id, { record: e.data, version: e.meta.version });
     show();
-    say(`${songs.size} songs, ${themes.size} themes on the server.`);
+    const summary = `${songs.size} songs, ${themes.size} themes`;
+    say(`${summary} on the server.`);
+    return summary;
   }
 
   /**
@@ -75,7 +80,8 @@ export async function initLibrary(host) {
     say('Signing in...');
     await client.signIn($('email').value, $('password').value);
     $('password').value = '';
-    await refresh();
+    say('');
+    show(); // the page's gate sees the signed-in user and loads the data (see gate.js)
   }));
   $('signOut').addEventListener('click', () => { client.signOut(); songs.clear(); themes.clear(); current = null; show(); say(''); });
   $('refreshLibrary').addEventListener('click', guard(refresh));
@@ -134,6 +140,7 @@ export async function initLibrary(host) {
     return true;
   }
 
-  if (await client.restore()) await guard(refresh)(); else show();
-  return { client, songs, themes, openSong, onChange: fn => listeners.push(fn) };
+  try { await client.restore(); } catch (e) { say(e.message === 'Failed to fetch' ? 'Server not reachable.' : e.message, true); }
+  show();
+  return { client, songs, themes, openSong, refresh, onChange: fn => listeners.push(fn) };
 }

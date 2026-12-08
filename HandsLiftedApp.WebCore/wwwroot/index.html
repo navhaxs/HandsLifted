@@ -6,7 +6,7 @@
   <title>VisionScreens portal</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-stage="starting">
   <header>
     <h1>VisionScreens <span>web portal</span></h1>
     <div id="status">starting...</div>
@@ -21,6 +21,23 @@
     </form>
   </dialog>
 
+  <section id="gate">
+    <p id="gateStarting">Starting...</p>
+    <form id="loginForm">
+      <h2>Sign in</h2>
+      <label>Email <input id="email" type="email" autocomplete="username" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+    </form>
+    <div id="gateLoading">
+      <h2>Loading</h2>
+      <ul id="gateProgress"></ul>
+      <div id="gateError" class="row" hidden><button id="gateRetry" type="button">Retry</button> <button id="gateSignOut" type="button">Sign out</button></div>
+    </div>
+    <div id="gateMsg" class="muted"></div>
+  </section>
+
+  <div id="app">
   <nav id="tabs">
     <button type="button" data-tab="plans">Plans</button>
     <button type="button" data-tab="songs">Songs</button>
@@ -29,11 +46,6 @@
   </nav>
 
   <div id="account">
-    <form id="loginForm" class="row">
-      <label>Email <input id="email" type="email" autocomplete="username" required></label>
-      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit">Sign in</button>
-    </form>
     <div id="libraryPanel" class="row" hidden>Signed in as <b id="who"></b> <button id="signOut" type="button">Sign out</button> <button id="refreshLibrary" type="button">Refresh</button></div>
     <div id="libraryMsg" class="muted"></div>
   </div>
@@ -141,6 +153,7 @@ The hour I first believed</textarea>
       <div id="thumbs"></div>
     </section>
   </main>
+  </div>
 
   <script type="module" src="main.js"></script>
 </body>

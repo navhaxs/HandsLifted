@@ -2,6 +2,7 @@ import { Core } from './core.js';
 import { FONTS } from './fonts.js';
 import { initLibrary } from './library.js';
 import { initPlans } from './plans.js';
+import { initGate } from './gate.js';
 import { initMedia } from './media.js';
 import { pickableImages, refOf, serverIdOf, assetPathOf, cleanDrivePath, driveRefOf, drivePathOf } from './media-model.js';
 
@@ -214,10 +215,17 @@ async function main() {
   });
   media = initMedia(library);
   media.onChange(() => { fillPictures(); request(); }); // the library listing arrived or changed: refill the picker, redraw
-  initPlans(library);
+  const plans = initPlans(library);
 
   request();
   await new Promise(r => { const t = setInterval(() => { if (!busy && !dirty) { clearInterval(t); r(); } }, 20); });
+
+  // nothing of the editor shows until signed in and the server's data has loaded (gate.js); the steps run in this order
+  initGate(library, [
+    { label: 'Songs and themes', run: () => library.refresh() },
+    { label: 'Service plans', run: () => plans.refresh() },
+    { label: 'Media library', run: () => media.refresh() },
+  ], request); // the canvas was hidden until now: draw it at its real size
   const total = performance.now() - t0;
   $('status').textContent = `ready in ${total.toFixed(0)} ms (runtime ${info.runtimeMs.toFixed(0)}, fonts ${info.fontsMs.toFixed(0)} for ${(info.fontBytes / 1048576).toFixed(1)} MB)`;
   window.portalReady = { totalMs: total, ...info, defaultTheme: undefined };
