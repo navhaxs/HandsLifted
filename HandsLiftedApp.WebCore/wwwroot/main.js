@@ -54,6 +54,22 @@ function themeToControls() {
   $('bold').checked = theme.fontWeight >= 600;
   $('italic').checked = theme.fontStyle === 'Italic';
   fillPictures();
+  $('songThemeName').textContent = theme.name || '(unnamed)';
+}
+
+// ---- tabs: plans / songs / themes / media each get their own view; the preview shows for songs and themes ----
+const TABS = ['plans', 'songs', 'themes', 'media'];
+function showTab(name) {
+  if (!TABS.includes(name)) name = 'songs';
+  document.querySelector('main').dataset.tab = name;
+  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-current', String(b.dataset.tab === name));
+  if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+  if (theme && (name === 'songs' || name === 'themes')) request(); // the canvas was hidden: draw it again at its new size
+}
+function initTabs() {
+  for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+  showTab(location.hash.slice(1));
 }
 
 // The background picture: the images in the media library, plus the one the theme already uses even when it is not in the list
@@ -110,6 +126,7 @@ function controlsToTheme() {
   theme.fontWeight = $('bold').checked ? 700 : 400;
   theme.fontStyle = $('italic').checked ? 'Italic' : 'Normal';
   theme.backgroundGraphic = pictureRef();
+  $('songThemeName').textContent = theme.name || '(unnamed)';
 }
 
 // ---- drawing --------------------------------------------------------------------------------------------
@@ -167,6 +184,7 @@ function request() { dirty = true; refresh(); }
 // ---- start ----------------------------------------------------------------------------------------------
 async function main() {
   const t0 = performance.now();
+  initTabs();
   const info = await core.init(FONTS);
   theme = JSON.parse(info.defaultTheme);
   // Desktop defaults are tuned for 1920x1080 church screens; keep them. Pick the first loaded font.

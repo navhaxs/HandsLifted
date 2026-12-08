@@ -31,6 +31,9 @@ export async function initLibrary(host) {
     const user = client.user;
     $('loginForm').hidden = !!user;
     $('libraryPanel').hidden = !user;
+    $('songLibrary').hidden = !user;
+    $('themeLibrary').hidden = !user;
+    document.body.classList.toggle('signedin', !!user);
     if (!user) { for (const fn of listeners) fn(); return; }
     $('who').textContent = `${user.email} (${user.role})`;
     for (const id of ['saveSong', 'saveTheme']) $(id).disabled = !client.canEditLibrary;

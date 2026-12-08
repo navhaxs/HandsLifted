@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VisionScreens portal - slide preview</title>
+  <title>VisionScreens portal</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <h1>VisionScreens <span>portal preview</span></h1>
+    <h1>VisionScreens <span>web portal</span></h1>
     <div id="status">starting...</div>
   </header>
 
@@ -21,27 +21,28 @@
     </form>
   </dialog>
 
-  <main>
-    <section class="editor">
-      <h2>Library <small>(server)</small></h2>
-      <form id="loginForm" class="grid">
-        <label>Email <input id="email" type="email" autocomplete="username" required></label>
-        <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
-        <button type="submit">Sign in</button>
-      </form>
-      <div id="libraryPanel" hidden>
-        <div class="row">Signed in as <b id="who"></b> <button id="signOut" type="button">Sign out</button> <button id="refreshLibrary" type="button">Refresh</button></div>
-        <div class="grid">
-          <label>Songs <select id="songList" size="5"></select></label>
-          <label>Themes <select id="themeList" size="5"></select></label>
-          <div class="row"><button id="loadSong" type="button">Open song</button> <button id="newSong" type="button">New</button> <button id="saveSong" type="button">Save song</button></div>
-          <div class="row"><button id="loadTheme" type="button">Use theme</button> <button id="saveTheme" type="button">Save theme</button></div>
-        </div>
-      </div>
-      <div id="libraryMsg" class="muted"></div>
+  <nav id="tabs">
+    <button type="button" data-tab="plans">Plans</button>
+    <button type="button" data-tab="songs">Songs</button>
+    <button type="button" data-tab="themes">Themes</button>
+    <button type="button" data-tab="media">Media</button>
+  </nav>
 
+  <div id="account">
+    <form id="loginForm" class="row">
+      <label>Email <input id="email" type="email" autocomplete="username" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+    </form>
+    <div id="libraryPanel" class="row" hidden>Signed in as <b id="who"></b> <button id="signOut" type="button">Sign out</button> <button id="refreshLibrary" type="button">Refresh</button></div>
+    <div id="libraryMsg" class="muted"></div>
+  </div>
+
+  <main data-tab="songs">
+    <section class="view" id="view-plans">
+      <h2>Service plans</h2>
+      <p class="muted signin-hint">Sign in to plan services.</p>
       <div id="plansPanel" hidden>
-        <h2>Service plan <small>(server)</small></h2>
         <div class="row"><select id="planList"></select> <button id="openPlan" type="button">Open</button> <button id="newPlan" type="button">New plan</button> <button id="refreshPlans" type="button">Refresh</button></div>
         <div id="planEditor" hidden>
           <div class="grid">
@@ -55,18 +56,15 @@
         </div>
         <div id="planMsg" class="muted"></div>
       </div>
+    </section>
 
-      <div id="mediaPanel" hidden>
-        <h2>Media <small>(server)</small></h2>
-        <div class="row">
-          <label id="mediaUpload" class="filebutton">Upload files <input id="mediaFile" type="file" multiple hidden></label>
-          <button id="refreshMedia" type="button">Refresh</button>
-        </div>
-        <ul id="mediaList" class="medialist"></ul>
-        <div id="mediaMsg" class="muted"></div>
+    <section class="view" id="view-songs">
+      <h2>Songs</h2>
+      <div id="songLibrary" hidden>
+        <label>Songs on the server <select id="songList" size="5"></select></label>
+        <div class="row"><button id="loadSong" type="button">Open song</button> <button id="newSong" type="button">New</button> <button id="saveSong" type="button">Save song</button></div>
       </div>
-
-      <h2>Song</h2>
+      <p class="muted signin-hint">Sign in to open and save songs on the server. You can still edit and preview here.</p>
       <label>Title <input id="title" value="Amazing Grace"></label>
       <label>Copyright <input id="copyright" value="Public Domain"></label>
       <label class="check"><input id="titleSlide" type="checkbox" checked> Show a title slide first</label>
@@ -81,8 +79,16 @@ And grace my fears relieved
 How precious did that grace appear
 The hour I first believed</textarea>
       </label>
+      <p class="muted">Previewed with the theme <b id="songThemeName"></b>. Change it in the Themes tab.</p>
+    </section>
 
-      <h2>Theme</h2>
+    <section class="view" id="view-themes">
+      <h2>Themes</h2>
+      <div id="themeLibrary" hidden>
+        <label>Themes on the server <select id="themeList" size="5"></select></label>
+        <div class="row"><button id="loadTheme" type="button">Use theme</button> <button id="saveTheme" type="button">Save theme</button></div>
+      </div>
+      <p class="muted signin-hint">Sign in to open and save themes on the server. You can still edit and preview here.</p>
       <div class="grid" id="themeControls">
         <label>Theme name <input id="themeName"></label>
         <span></span>
@@ -108,6 +114,20 @@ The hour I first believed</textarea>
         <summary>Theme record (the JSON the portal would sync)</summary>
         <pre id="themeJson"></pre>
       </details>
+      <p class="muted">The preview shows the song from the Songs tab.</p>
+    </section>
+
+    <section class="view" id="view-media">
+      <h2>Media</h2>
+      <p class="muted signin-hint">Sign in to see the media library.</p>
+      <div id="mediaPanel" hidden>
+        <div class="row">
+          <label id="mediaUpload" class="filebutton">Upload files <input id="mediaFile" type="file" multiple hidden></label>
+          <button id="refreshMedia" type="button">Refresh</button>
+        </div>
+        <ul id="mediaList" class="medialist"></ul>
+        <div id="mediaMsg" class="muted"></div>
+      </div>
     </section>
 
     <section class="preview">

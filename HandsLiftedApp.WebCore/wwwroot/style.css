@@ -5,8 +5,19 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 h1 { font-size: 1.1rem; margin: 0; } h1 span { font-weight: 400; opacity: .6; }
 h2 { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: 18px 0 8px; }
 #status, .muted { font-size: .8rem; opacity: .65; }
-main { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 20px; padding: 0 16px 24px; }
-@media (max-width: 800px) { main { grid-template-columns: 1fr; } .preview { order: -1; position: sticky; top: 0; background: Canvas; z-index: 1; padding-top: 8px; } }
+main { display: grid; grid-template-columns: 1fr; gap: 20px; padding: 0 16px 24px; max-width: 900px; }
+main[data-tab=songs], main[data-tab=themes] { grid-template-columns: minmax(300px, 420px) 1fr; max-width: none; }
+.view, .preview { display: none; }
+main[data-tab=plans] #view-plans, main[data-tab=songs] #view-songs, main[data-tab=themes] #view-themes, main[data-tab=media] #view-media { display: block; }
+main[data-tab=songs] .preview, main[data-tab=themes] .preview { display: block; }
+.view > h2:first-child { margin-top: 14px; }
+@media (max-width: 800px) { main[data-tab=songs], main[data-tab=themes] { grid-template-columns: 1fr; } .preview { order: -1; position: sticky; top: 0; background: Canvas; z-index: 1; padding-top: 8px; } }
+#tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid #8884; }
+#tabs button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 8px 14px; cursor: pointer; opacity: .7; }
+#tabs button[aria-current=true] { border-bottom-color: #3b82f6; opacity: 1; font-weight: 600; }
+#account { padding: 8px 16px 0; }
+#account label { margin-bottom: 0; }
+body.signedin .signin-hint { display: none; }
 label { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; margin-bottom: 8px; }
 label.check { flex-direction: row; align-items: center; gap: 6px; }
 input:not([type=checkbox]), select, textarea, button { font: inherit; padding: 5px 7px; }
