@@ -361,6 +361,44 @@ namespace HandsLiftedApp.Tests.Models.Library
         }
 
         [TestMethod]
+        [DataRow("Who am I, that the Lord of all the earth would care to know my name?")]
+        [DataRow("Who am I, that the bright and morning star would choose to light the way")]
+        [DataRow("Who am I, that the eyes that see my sin would look on me with love")]
+        [DataRow("Who am I, that the voice that calmed the sea would call out through the rain")]
+        public void SplitLongLine_WhoAmI_NoPieceLeftLong(string line)
+        {
+            // an early comma must not win when it leaves the other half still shrunk
+            var parts = LyricReflow.SplitLongLine(line, ReflowMetrics.Default);
+            Assert.IsTrue(parts.Count >= 2);
+            foreach (var p in parts)
+                Assert.IsTrue(LyricReflow.PredictedScale(new[] { p }, ReflowMetrics.Default) >= 0.9, $"too long: {p}");
+        }
+
+        [TestMethod]
+        [DataRow("Who am I, that the Lord of all the earth would care to know my name?")]
+        [DataRow("Who am I, that the bright and morning star would choose to light the way")]
+        [DataRow("Who am I, that the eyes that see my sin would look on me with love")]
+        [DataRow("Who am I, that the voice that calmed the sea would call out through the rain")]
+        public void SplitLongLine_WhoAmI_HalvesAreBalanced(string line)
+        {
+            var parts = LyricReflow.SplitLongLine(line, ReflowMetrics.Default);
+            Assert.AreEqual(2, parts.Count);
+            var shorter = Math.Min(parts[0].Length, parts[1].Length);
+            var longer = Math.Max(parts[0].Length, parts[1].Length);
+            Assert.IsTrue(shorter >= longer * 0.6, $"lopsided: '{parts[0]}' / '{parts[1]}'");
+        }
+
+        [TestMethod]
+        public void SplitLongLine_VeryLongLine_SplitsIntoThree()
+        {
+            var parts = LyricReflow.SplitLongLine(
+                "And I will sing of all your goodness every morning and every evening until the day that I see your face", ReflowMetrics.Default);
+            Assert.IsTrue(parts.Count >= 3);
+            foreach (var p in parts)
+                Assert.IsTrue(LyricReflow.PredictedScale(new[] { p }, ReflowMetrics.Default) >= 0.8, $"too long: {p}");
+        }
+
+        [TestMethod]
         public void SplitLongLine_AllLowerNoPunctuation_StillSplits() =>
             AssertSplit("we will sing your praise forever and ever more amen", "we will sing your praise forever", "And ever more amen");
 

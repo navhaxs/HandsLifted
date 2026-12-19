@@ -194,7 +194,10 @@ namespace HandsLiftedApp.Core.Models.Library
         private const double MinSplitGain = 0.1;     // ...and a split must lift the narrower-fitting half's scale by at least this much
         private const double SplitPunctuationBonus = 3.0;
         private const double SplitConnectorBonus = 2.0;
-        private const double SplitBalanceWeight = 2.0; // penalty for lopsided halves (0 = equal widths, 1 = all on one side)
+        private const double SplitFitScale = 0.9;      // a half at or above this scale counts as fitting
+        private const double SplitFitBonus = 4.0;
+        private const double SplitShrinkWeight = 3.0;  // per 100% of worse-half scale
+        private const double SplitBalanceWeight = 8.0; // penalty for lopsided halves (0 = equal widths, 1 = all on one side)
 
         private static readonly HashSet<string> SplitConnectors = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -231,12 +234,20 @@ namespace HandsLiftedApp.Core.Models.Library
                 var rw = m.MeasureWidth(right);
                 var score = (EndsClause(left) ? SplitPunctuationBonus : 0)
                             + (SplitConnectors.Contains(LeadingLetters(right)) ? SplitConnectorBonus : 0)
+                            + (worseHalf >= SplitFitScale ? SplitFitBonus : 0)       // both halves fit: beats a natural break that leaves one half long
+                            + SplitShrinkWeight * worseHalf                          // otherwise the less-shrunk worse half wins
                             - (lw + rw > 0 ? Math.Abs(lw - rw) / (lw + rw) * SplitBalanceWeight : 0);
 
                 if (score > bestScore + 1e-9) { best = (left, right); bestScore = score; } // ties keep the earlier split
             }
 
-            return best == null ? whole : new[] { best.Value.Left, CapitaliseFirstLetter(best.Value.Right) };
+            if (best == null) return whole;
+
+            // a half that is still too wide (no split could fit both) is split again, so no line is left long
+            var result = new List<string>();
+            result.AddRange(SplitLongLine(best.Value.Left, m));
+            result.AddRange(SplitLongLine(CapitaliseFirstLetter(best.Value.Right), m));
+            return result;
         }
 
         private static bool EndsClause(string s) => s.Length > 0 && ",;:.!?–—-".Contains(s[^1]);
