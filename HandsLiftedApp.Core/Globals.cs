@@ -126,6 +126,7 @@ namespace HandsLiftedApp.Core
             ReloadSlideThemes();
 
             ThumbnailEngineSettings.UseMpvEngine = true;
+            StallDiagnostics.Start();
 
             AsyncImageLoader.ImageLoader.AsyncImageLoader = new ThumbnailImageLoader(
                 ThumbnailEngineSettings.UseMpvEngine
