@@ -207,6 +207,24 @@ namespace HandsLiftedApp.Core.Views.Editors
                 return;
             }
 
+            // ZoomBorder's own keyboard navigation is off (EnableKeyboardNavigation="False" in the axaml): it listens
+            // to KeyDown bubbling up from the inline text box, so '-', '+', f, u, r, t and the arrows zoomed, panned
+            // and filled the view while typing. The canvas shortcuts live here, where the editing guard applies.
+            if (e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
+            {
+                switch (e.Key)
+                {
+                    case Key.OemPlus or Key.Add:
+                        _zoomBorder?.ZoomIn();
+                        e.Handled = true;
+                        return;
+                    case Key.OemMinus or Key.Subtract:
+                        _zoomBorder?.ZoomOut();
+                        e.Handled = true;
+                        return;
+                }
+            }
+
             switch (e.Key)
             {
                 case Key.F:

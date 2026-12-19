@@ -69,6 +69,7 @@
                      the double-click that starts inline text editing. Zoom with the wheel or the status bar instead. -->
                 <ZoomBorder Name="ZoomBorder" Stretch="None" ZoomSpeed="1.2"
                             EnableDoubleClickZoom="False"
+                            EnableKeyboardNavigation="False"
                             EnableZoom="True"
                             EnablePan="True"
                             Background="Transparent" ClipToBounds="True" Focusable="True"
