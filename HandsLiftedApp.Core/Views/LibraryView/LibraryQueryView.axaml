@@ -65,6 +65,14 @@
                         </ListBox>
                     </DockPanel>
 
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        IsHitTestVisible="False"
+                        IsVisible="{Binding HasNoResults}"
+                        Opacity="0.6"
+                        Text="No results"
+                        VerticalAlignment="Center" />
+
                     <Button
                         Click="AddItem_OnClick"
                         HorizontalAlignment="Right"

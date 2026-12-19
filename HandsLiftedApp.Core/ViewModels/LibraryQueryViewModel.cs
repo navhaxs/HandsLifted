@@ -47,6 +47,9 @@ namespace HandsLiftedApp.Core.ViewModels
 
         public IEnumerable<LibraryItem> SearchResults => _searchResults.Value;
 
+        /// <summary>True once a search has completed and found nothing (drives the "No results" message).</summary>
+        public bool HasNoResults => SearchResults != null && !SearchResults.Any();
+
         private string _searchTerm;
 
         public string SearchTerm
@@ -92,6 +95,9 @@ namespace HandsLiftedApp.Core.ViewModels
             _searchResults = LibrarySearch.Observe(this.WhenAnyValue(x => x.SearchTerm), _libraries)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .ToProperty(this, x => x.SearchResults);
+
+            this.WhenAnyValue(x => x.SearchResults)
+                .Subscribe(_ => this.RaisePropertyChanged(nameof(HasNoResults)));
 
             _selectedItemPreview = this
                 .WhenAnyValue(x => x.SelectedLibraryItem)
