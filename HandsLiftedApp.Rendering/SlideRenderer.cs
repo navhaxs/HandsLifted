@@ -38,6 +38,11 @@ public static class SlideRenderer
     {
         lock (CacheLock)
         {
+            if (PinnedImage.TryGetLive(filePath) is { } pinned)
+            {
+                return pinned;
+            }
+
             if (BitmapCache.TryGetValue(filePath, out var cached))
             {
                 TouchCacheEntry(filePath);
@@ -45,7 +50,15 @@ public static class SlideRenderer
             }
         }
 
-        // Decode outside lock — expensive operation
+        var decoded = DecodeScaled(filePath, maxWidth, maxHeight);
+        if (decoded == null) return null;
+
+        return AddToCache(filePath, decoded);
+    }
+
+    // Decode outside any lock — expensive operation
+    internal static SKBitmap? DecodeScaled(string filePath, int maxWidth, int maxHeight)
+    {
         SKBitmap? decoded = null;
         try
         {
@@ -90,6 +103,11 @@ public static class SlideRenderer
             return null;
         }
 
+        return decoded;
+    }
+
+    private static SKBitmap AddToCache(string filePath, SKBitmap decoded)
+    {
         lock (CacheLock)
         {
             // Another thread may have populated it while we decoded outside the lock

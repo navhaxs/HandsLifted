@@ -145,6 +145,8 @@ namespace HandsLiftedApp.Core
             MainViewModel = new();
             MainViewModel.Playlist.Designs = SlideThemeLibrary.Themes;
             SlidePreloadService.Initialize(MainViewModel.Playlist);
+            // Resolve + decode the logo now (background thread) so the first slide change never waits on it.
+            _ = HandsLiftedApp.Core.Render.Skia.Builders.SlideSpecResolver.ResolveLogoPathAsync(MainViewModel.Playlist);
 
             // tools\devtools.ps1 sets HANDSLIFTED_NO_REMOTE_CONTROL: the WebSocket listener on 127.0.0.1 raises a Windows
             // Firewall prompt on a fresh build, which blocks clicking through the app during a live check.

@@ -105,12 +105,6 @@ namespace HandsLiftedApp.Core.Views
             }, TaskScheduler.Default);
         }
 
-        private SlideRenderSpec? BuildSlideSpec(Slide? slide)
-        {
-            var logoPath = SlideSpecResolver.ResolveLogoPath(_vm?.Playlist);
-            return SlideSpecResolver.Resolve(slide, logoPath);
-        }
-
         private async void OnActiveSlideChanged(Slide? slide)
         {
             // Generation token: if another slide change fires while we are preloading,
@@ -118,13 +112,15 @@ namespace HandsLiftedApp.Core.Views
             // override the newer slide with an out-of-order result.
             int myGeneration = System.Threading.Interlocked.Increment(ref _transitionGeneration);
 
-            var logoPath = SlideSpecResolver.ResolveLogoPath(_vm?.Playlist);
+            // Cached and bounded: never a File.Exists/decode on the UI thread, never a wait on a stalled share.
+            var logoPath = await SlideSpecResolver.ResolveLogoForSlideAsync(slide, _vm?.Playlist);
+            if (myGeneration != _transitionGeneration) return;
             Log.Verbose("[LivePane] OnActiveSlideChanged: {SlideType}, ImagePath={Path}, LogoPath={Logo}",
                 slide?.GetType().Name ?? "null",
                 (slide as ImageSlideInstance)?.SourceMediaFilePath ?? "-",
                 logoPath ?? "-");
 
-            SlideRenderSpec? spec = BuildSlideSpec(slide);
+            SlideRenderSpec? spec = SlideSpecResolver.Resolve(slide, logoPath);
 
             // Pre-warm bitmap cache on a background thread so the render thread never
             // has to decode a large image during the first transition frame.

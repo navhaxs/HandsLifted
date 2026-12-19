@@ -120,7 +120,9 @@ namespace HandsLiftedApp.Core.Views
         {
             int myGeneration = System.Threading.Interlocked.Increment(ref _transitionGeneration);
 
-            var logoPath = SlideSpecResolver.ResolveLogoPath(_vm?.Playlist);
+            // Cached and bounded: never a File.Exists/decode on the UI thread, never a wait on a stalled share.
+            var logoPath = await SlideSpecResolver.ResolveLogoForSlideAsync(slide, _vm?.Playlist);
+            if (myGeneration != _transitionGeneration) return;
             Log.Verbose("[ProjectorWindow] OnActiveSlideChanged: {SlideType}, ImagePath={Path}, LogoPath={Logo}",
                 slide?.GetType().Name ?? "null",
                 (slide as ImageSlideInstance)?.SourceMediaFilePath ?? "-",
