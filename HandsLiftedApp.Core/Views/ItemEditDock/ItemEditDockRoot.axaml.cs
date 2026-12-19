@@ -66,7 +66,7 @@ namespace HandsLiftedApp.Core.Views.ItemEditDock
                         await Globals.Instance.MainViewModel.ShowOpenFileDialog.Handle(new FilePickerOpenOptions() { SuggestedStartLocation = TopLevel.GetTopLevel(this).StorageProvider.TryGetFolderFromPathAsync(instance.SourcePresentationFile).Result });
                     if (filePaths == null || filePaths.Count == 0) return;
 
-                    instance.SourcePresentationFile = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                    instance.SourcePresentationFile = PortableAssetCopier.ImportIntoMediaLibrary(
                         filePaths[0].Path.LocalPath,
                         Globals.Instance.AppPreferences?.MediaLibraryPath);
 

@@ -86,7 +86,7 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             {
                 try
                 {
-                    mediaItem.SourceMediaFilePath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                    mediaItem.SourceMediaFilePath = PortableAssetCopier.ImportIntoMediaLibrary(
                         filePath, Globals.Instance.AppPreferences?.MediaLibraryPath);
                 }
                 catch (MediaLibraryNotConfiguredException ex)

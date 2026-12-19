@@ -43,6 +43,39 @@ namespace HandsLiftedApp.Core.Utils
         }
 
         /// <summary>
+        /// <see cref="ResolveOrCopyIntoMediaLibrary"/> for a file the user is importing: when the file had to be
+        /// copied into the library, also shows a toast saying so. Load-time migrations keep calling the silent one.
+        /// </summary>
+        public static string ImportIntoMediaLibrary(string filePath, string? mediaLibraryPath) =>
+            ResolveNotifyingOfCopy(filePath, mediaLibraryPath, ResolveOrCopyIntoMediaLibrary);
+
+        /// <summary><see cref="ResolveOrCopyIntoPastedFolder"/> that shows a toast when it copied the file.</summary>
+        public static string ImportIntoPastedFolder(string filePath, string? mediaLibraryPath) =>
+            ResolveNotifyingOfCopy(filePath, mediaLibraryPath, ResolveOrCopyIntoPastedFolder);
+
+        private static string ResolveNotifyingOfCopy(string filePath, string? mediaLibraryPath,
+            Func<string, string?, string> resolve)
+        {
+            var result = resolve(filePath, mediaLibraryPath);
+
+            // Only a file whose path changed was copied (a non-media file or one already in the library comes back as is).
+            if (!string.Equals(result, filePath, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(mediaLibraryPath)
+                && Path.IsPathFullyQualified(filePath)
+                && !RelativeFilePathResolver.IsUnderDirectory(Path.GetFullPath(mediaLibraryPath), Path.GetFullPath(filePath)))
+            {
+                var relativeDir = Path.GetRelativePath(Path.GetFullPath(mediaLibraryPath), Path.GetDirectoryName(result) ?? "");
+                ReactiveUI.MessageBus.Current.SendMessage(new Models.UI.ToastMessage
+                {
+                    Text = $"Copied \"{Path.GetFileName(filePath)}\" into the Media Library ({relativeDir})",
+                    DurationMs = 4000
+                });
+            }
+
+            return result;
+        }
+
+        /// <summary>
         /// Where pictures dropped or pasted into the custom slide editor are copied, relative to the Media Library.
         /// Kept apart from <c>Media/Images</c> so that clutter is easy to find and clean up.
         /// </summary>

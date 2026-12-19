@@ -132,7 +132,7 @@ namespace HandsLiftedApp.Core.Views.Editors
                     string localizedMediaPath;
                     try
                     {
-                        localizedMediaPath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                        localizedMediaPath = PortableAssetCopier.ImportIntoMediaLibrary(
                             fileName.Path.LocalPath, mediaLibraryPath);
                     }
                     catch (MediaLibraryNotConfiguredException ex)

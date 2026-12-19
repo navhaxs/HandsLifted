@@ -234,7 +234,7 @@ namespace HandsLiftedApp.Core.Models
                         string localizedFilePath;
                         try
                         {
-                            localizedFilePath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                            localizedFilePath = PortableAssetCopier.ImportIntoMediaLibrary(
                                 filePath, Globals.Instance.AppPreferences?.MediaLibraryPath);
                         }
                         catch (MediaLibraryNotConfiguredException ex)

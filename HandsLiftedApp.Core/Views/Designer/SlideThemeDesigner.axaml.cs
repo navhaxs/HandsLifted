@@ -613,7 +613,7 @@ namespace HandsLiftedApp.Core.Views.Designer
                         {
                             try
                             {
-                                localPath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                                localPath = PortableAssetCopier.ImportIntoMediaLibrary(
                                     localPath, Globals.Instance.AppPreferences?.MediaLibraryPath);
                             }
                             catch (MediaLibraryNotConfiguredException)

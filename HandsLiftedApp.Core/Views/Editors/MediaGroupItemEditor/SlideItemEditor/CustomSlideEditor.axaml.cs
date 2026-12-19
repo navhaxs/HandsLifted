@@ -379,7 +379,7 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             var ready = new List<(string Path, PixelSize Pixels)>();
             foreach (var path in images)
             {
-                var (outcome, storedPath) = await TryLocalizeImageAsync(path, PortableAssetCopier.ResolveOrCopyIntoPastedFolder);
+                var (outcome, storedPath) = await TryLocalizeImageAsync(path, PortableAssetCopier.ImportIntoPastedFolder);
                 // the user has been told once; every other file would fail the same way
                 if (outcome == LocalizeOutcome.LibraryNotConfigured) return;
                 if (storedPath == null) continue;
@@ -428,7 +428,7 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         /// when the picture must not be used (no library configured - the user is told - or the copy failed).
         /// </summary>
         private async Task<string?> LocalizeImageAsync(string pickedPath) =>
-            (await TryLocalizeImageAsync(pickedPath, PortableAssetCopier.ResolveOrCopyIntoMediaLibrary)).StoredPath;
+            (await TryLocalizeImageAsync(pickedPath, PortableAssetCopier.ImportIntoMediaLibrary)).StoredPath;
 
         /// <summary>
         /// Runs <paramref name="copier"/> (which Media Library folder the picture goes to) off the UI thread. A missing

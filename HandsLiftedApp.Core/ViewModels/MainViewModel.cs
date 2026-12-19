@@ -259,7 +259,7 @@ public class MainViewModel : ViewModelBase
                         string localizedMediaPath;
                         try
                         {
-                            localizedMediaPath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                            localizedMediaPath = PortableAssetCopier.ImportIntoMediaLibrary(
                                 localPath, Globals.Instance.AppPreferences?.MediaLibraryPath);
                         }
                         catch (MediaLibraryNotConfiguredException ex)
@@ -627,7 +627,7 @@ public class MainViewModel : ViewModelBase
                             string localizedPresentationPath;
                             try
                             {
-                                localizedPresentationPath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                                localizedPresentationPath = PortableAssetCopier.ImportIntoMediaLibrary(
                                     filePaths[0].TryGetLocalPath(), Globals.Instance.AppPreferences?.MediaLibraryPath);
                             }
                             catch (MediaLibraryNotConfiguredException ex)
@@ -710,7 +710,7 @@ public class MainViewModel : ViewModelBase
                                 continue;
                             }
 
-                            var localizedMediaPath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                            var localizedMediaPath = PortableAssetCopier.ImportIntoMediaLibrary(
                                 localPath, mediaGroupLibraryPath);
                             mediaGroupItem.Items.Add(new MediaGroupItem.MediaItem()
                                 { SourceMediaFilePath = localizedMediaPath });
@@ -872,7 +872,7 @@ public class MainViewModel : ViewModelBase
                         {
                             if (item is IStorageFile file)
                             {
-                                var localizedMediaPath = PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(
+                                var localizedMediaPath = PortableAssetCopier.ImportIntoMediaLibrary(
                                     file.Path.LocalPath, addFilesLibraryPath);
                                 GroupSlideEdits.Insert(destItemInstance, command.DestSlideIndex,
                                     new MediaGroupItem.MediaItem { SourceMediaFilePath = localizedMediaPath },
