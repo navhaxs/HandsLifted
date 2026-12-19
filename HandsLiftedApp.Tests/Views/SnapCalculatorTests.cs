@@ -79,6 +79,33 @@ public class SnapCalculatorTests
         Assert.AreEqual(1920, result.GuideX);
         Assert.IsNull(result.GuideY);
     }
+
+    [TestMethod]
+    public void SnapEdgeX_SnapsResizedRightEdgeToSlideRight()
+    {
+        var shift = SnapCalculator.SnapEdgeX(1914, None, 1920, out var guide);
+
+        Assert.AreEqual(6, shift, 0.001);
+        Assert.AreEqual(1920, guide);
+    }
+
+    [TestMethod]
+    public void SnapEdgeX_SnapsToAnotherElementsEdge()
+    {
+        var shift = SnapCalculator.SnapEdgeX(404, new[] { new Rect(400, 0, 100, 100) }, 1920, out var guide);
+
+        Assert.AreEqual(-4, shift, 0.001);
+        Assert.AreEqual(400, guide);
+    }
+
+    [TestMethod]
+    public void SnapEdgeY_OutsideThresholdDoesNothing()
+    {
+        var shift = SnapCalculator.SnapEdgeY(200, None, 1080, out var guide);
+
+        Assert.AreEqual(0, shift, 0.001);
+        Assert.IsNull(guide);
+    }
 }
 
 [TestClass]

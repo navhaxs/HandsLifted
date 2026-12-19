@@ -588,12 +588,8 @@ namespace PerspectiveDemo
 
             if (lastPosition is not null && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             {
-                if (_resizeSession == null) BeginCornerResize(signX, signY);
-                var session = _resizeSession!;
-                session.RawDeltaX += newPosition.X - lastPosition.Value.X;
-                session.RawDeltaY += newPosition.Y - lastPosition.Value.Y;
-                session.Modifiers = e.KeyModifiers;
-                ApplyCornerResize(session);
+                ResizeBy(signX, signY, newPosition.X - lastPosition.Value.X, newPosition.Y - lastPosition.Value.Y,
+                    e.KeyModifiers);
             }
             else
             {
@@ -601,6 +597,21 @@ namespace PerspectiveDemo
             }
 
             lastPosition = newPosition;
+        }
+
+        /// <summary>
+        /// Moves the handle at (<paramref name="signX"/>, <paramref name="signY"/>) by a raw pointer delta (slide
+        /// pixels), snapping the moving edge(s). Call <see cref="EndCornerResize"/> to end the gesture.
+        /// </summary>
+        internal void ResizeBy(int signX, int signY, double deltaX, double deltaY,
+            KeyModifiers modifiers = KeyModifiers.None)
+        {
+            if (_resizeSession == null) BeginCornerResize(signX, signY);
+            var session = _resizeSession!;
+            session.RawDeltaX += deltaX;
+            session.RawDeltaY += deltaY;
+            session.Modifiers = modifiers;
+            ApplyCornerResize(session);
         }
 
         private void BeginCornerResize(int signX, int signY)
@@ -614,11 +625,12 @@ namespace PerspectiveDemo
             topLevel.AddHandler(InputElement.KeyUpEvent, OnResizeKeyChanged, RoutingStrategies.Tunnel);
         }
 
-        private void EndCornerResize()
+        internal void EndCornerResize()
         {
             var session = _resizeSession;
             if (session == null) return;
             _resizeSession = null;
+            UpdateSnapLines(null, null); // the guides come down with the gesture
             session.TopLevel?.RemoveHandler(InputElement.KeyDownEvent, OnResizeKeyChanged);
             session.TopLevel?.RemoveHandler(InputElement.KeyUpEvent, OnResizeKeyChanged);
         }
@@ -636,6 +648,11 @@ namespace PerspectiveDemo
             var width = s.Start.Width + s.SignX * s.RawDeltaX;
             var height = s.Start.Height + s.SignY * s.RawDeltaY;
 
+            // Snap the moving edge(s) to the slide / other elements, from the raw pointer position (never from an
+            // already snapped rect, so the edge can always leave a snap point), like moving does.
+            var targets = SnapTargets;
+            double? guideX = null, guideY = null;
+
             if ((LockAspect || KeepsAspect(s.Modifiers)) && s.Start.Width >= 1 && s.Start.Height >= 1)
             {
                 var factorX = width / s.Start.Width;
@@ -647,7 +664,53 @@ namespace PerspectiveDemo
                 if (factor < 0.01) factor = 0.01; // never collapse or flip the element while locked
                 width = s.Start.Width * factor;
                 height = s.Start.Height * factor;
+
+                // Locked ratio: one edge snaps and the other follows, so take whichever axis is closer to a guide.
+                var bestDistance = double.MaxValue;
+                var snappedFactor = factor;
+                if (s.SignX != 0)
+                {
+                    var edge = s.SignX > 0 ? s.Start.Left + width : s.Start.Right - width;
+                    var d = SnapCalculator.SnapEdgeX(edge, targets, SlideSize.Width, out var gx);
+                    if (gx != null)
+                    {
+                        bestDistance = Math.Abs(d);
+                        snappedFactor = (width + s.SignX * d) / s.Start.Width;
+                        guideX = gx;
+                    }
+                }
+                if (s.SignY != 0)
+                {
+                    var edge = s.SignY > 0 ? s.Start.Top + height : s.Start.Bottom - height;
+                    var d = SnapCalculator.SnapEdgeY(edge, targets, SlideSize.Height, out var gy);
+                    if (gy != null && Math.Abs(d) < bestDistance)
+                    {
+                        snappedFactor = (height + s.SignY * d) / s.Start.Height;
+                        guideX = null;
+                        guideY = gy;
+                    }
+                }
+                if (guideX != null || guideY != null)
+                {
+                    snappedFactor = Math.Max(snappedFactor, 0.01);
+                    width = s.Start.Width * snappedFactor;
+                    height = s.Start.Height * snappedFactor;
+                }
             }
+            else
+            {
+                if (s.SignX != 0)
+                {
+                    var edge = s.SignX > 0 ? s.Start.Left + width : s.Start.Right - width;
+                    width += s.SignX * SnapCalculator.SnapEdgeX(edge, targets, SlideSize.Width, out guideX);
+                }
+                if (s.SignY != 0)
+                {
+                    var edge = s.SignY > 0 ? s.Start.Top + height : s.Start.Bottom - height;
+                    height += s.SignY * SnapCalculator.SnapEdgeY(edge, targets, SlideSize.Height, out guideY);
+                }
+            }
+            UpdateSnapLines(guideX, guideY);
 
             // the opposite corner/edge stays put (an edge drag keeps the other axis centred); the dragged side may
             // cross it (GetRect normalises)

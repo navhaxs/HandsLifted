@@ -111,6 +111,45 @@ public class SelectedAdornerTests
     });
 
     [TestMethod]
+    public Task ResizingRightEdgeNearSlideEdge_SnapsToIt() => DispatcherTestThread.Run(() =>
+    {
+        var (adorner, element) = Create(1700, 300, 200, 100); // right edge at 1900
+        adorner.ResizeBy(1, 0, 14, 0); // raw right edge 1914: within 10 px of the slide's right edge (1920)
+        Assert.AreEqual(1700, element.X);
+        Assert.AreEqual(220, element.Width, "right edge snapped to 1920");
+
+        adorner.ResizeBy(1, 0, -4, 0); // raw 1910: still within range, still snapped to 1920
+        Assert.AreEqual(220, element.Width);
+
+        adorner.ResizeBy(1, 0, -10, 0); // raw 1900: out of range, the edge leaves the snap point
+        Assert.AreEqual(200, element.Width);
+        adorner.EndCornerResize();
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task ResizingLeftEdgeNearSlideEdge_SnapsAndKeepsRightEdgeFixed() => DispatcherTestThread.Run(() =>
+    {
+        var (adorner, element) = Create(100, 300, 200, 100); // right edge at 300
+        adorner.ResizeBy(-1, 0, -94, 0); // raw left edge 6: snaps to 0
+        Assert.AreEqual(0, element.X);
+        Assert.AreEqual(300, element.Width, "the right edge did not move");
+        adorner.EndCornerResize();
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task ResizingCornerNearSlideCorner_SnapsBothAxes() => DispatcherTestThread.Run(() =>
+    {
+        var (adorner, element) = Create(1700, 880, 100, 100); // bottom-right at (1800, 980)
+        adorner.ResizeBy(1, 1, 115, 96); // raw (1915, 1076)
+        Assert.AreEqual(220, element.Width);
+        Assert.AreEqual(200, element.Height);
+        adorner.EndCornerResize();
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task ExternalMoveOfElement_RebasesTheHandles() => DispatcherTestThread.Run(() =>
     {
         var (adorner, element) = Create(40, 40);

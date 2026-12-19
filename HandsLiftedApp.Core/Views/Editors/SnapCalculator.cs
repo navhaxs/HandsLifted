@@ -25,6 +25,19 @@ namespace HandsLiftedApp.Core.Views.Editors
             return new SnapResult(rect, guideX, guideY);
         }
 
+        /// <summary>
+        /// Snaps one moving edge (a resize handle's edge) to the slide's / other elements' left, centre and right
+        /// lines. Returns the shift to apply to the edge (0 when nothing is within the threshold) and the guide x.
+        /// </summary>
+        public static double SnapEdgeX(double edge, IReadOnlyList<Rect> others, double slideWidth, out double? guide,
+            double threshold = 10) =>
+            BestOffset(new[] { edge }, CandidatesX(others, slideWidth), threshold, out guide);
+
+        /// <summary>Vertical counterpart of <see cref="SnapEdgeX"/> (top, centre and bottom lines).</summary>
+        public static double SnapEdgeY(double edge, IReadOnlyList<Rect> others, double slideHeight, out double? guide,
+            double threshold = 10) =>
+            BestOffset(new[] { edge }, CandidatesY(others, slideHeight), threshold, out guide);
+
         private static IEnumerable<double> CandidatesX(IReadOnlyList<Rect> others, double slideWidth)
         {
             yield return 0;
