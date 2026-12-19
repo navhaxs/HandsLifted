@@ -294,6 +294,29 @@
                             <TextBlock
                                 FontWeight="SemiBold"
                                 Margin="0,24,0,4"
+                                Text="Custom Fonts" />
+                            <TextBlock
+                                Foreground="{DynamicResource SystemColorGrayTextBrush}"
+                                Margin="0,0,0,4"
+                                Text="Put font files (.ttf, .otf, .ttc) in the Fonts folder inside the Media Library, e.g. Media Library\Fonts. Static font files work best (not variable fonts). New files are picked up automatically; use Refresh if they do not appear."
+                                TextWrapping="Wrap" />
+                            <DockPanel>
+                                <Button
+                                    Click="RefreshFontsButton_OnClick"
+                                    DockPanel.Dock="Right"
+                                    Margin="8,0,0,0">
+                                    Refresh fonts
+                                </Button>
+                                <TextBlock
+                                    x:Name="FontsStatusText"
+                                    Foreground="{DynamicResource SystemColorGrayTextBrush}"
+                                    TextWrapping="Wrap"
+                                    VerticalAlignment="Center" />
+                            </DockPanel>
+
+                            <TextBlock
+                                FontWeight="SemiBold"
+                                Margin="0,24,0,4"
                                 Text="Libraries" />
                             <TextBlock
                                 Foreground="{DynamicResource SystemColorGrayTextBrush}"

@@ -53,6 +53,7 @@ namespace HandsLiftedApp.Core.Views.Setup
             if (!Design.IsDesignMode)
             {
                 RefreshGoogleSignInStatus();
+                RefreshFontsStatus();
             }
 
             var themeVariants = this.Get<ComboBox>("ThemeVariants");
@@ -80,6 +81,18 @@ namespace HandsLiftedApp.Core.Views.Setup
             {
                 _setupWindowViewModel.HideDisplayItentification();
             }
+        }
+
+        private void RefreshFontsButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            FontsStatusText.Text = HandsLiftedApp.Core.Services.CustomFontService.Refresh();
+        }
+
+        private void RefreshFontsStatus()
+        {
+            FontsStatusText.Text = HandsLiftedApp.Core.Services.CustomFontService.Describe(
+                HandsLiftedApp.Core.Services.CustomFontService.FolderFor(
+                    Globals.Instance.AppPreferences?.MediaLibraryPath));
         }
 
         private void AddMediaLibraryRowButton_OnClick(object? sender, RoutedEventArgs e)
@@ -150,6 +163,7 @@ namespace HandsLiftedApp.Core.Views.Setup
             {
                 Globals.Instance.AppPreferences.MediaLibraryPath = folders[0].TryGetLocalPath();
                 Globals.Instance.MainViewModel.LibraryViewModel.ReloadLibraries();
+                RefreshFontsStatus(); // the fonts folder follows the media library
             }
         }
 

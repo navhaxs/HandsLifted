@@ -120,6 +120,9 @@ namespace HandsLiftedApp.Core
                 }
             }
 
+            // custom fonts live in <media library>\Fonts; load before themes/slides render
+            if (AppPreferences != null) CustomFontService.Start(AppPreferences);
+
             ReloadSlideThemes();
 
             ThumbnailEngineSettings.UseMpvEngine = true;

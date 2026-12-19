@@ -30,9 +30,28 @@ public interface IAssetSource
 /// <summary>The process-wide font and asset providers used by the spec builders, drawer and renderer.</summary>
 public static class RenderServices
 {
-    public static IFontProvider Fonts { get; set; } = new SystemFontProvider();
+    /// <summary>Fonts from a user folder; the default <see cref="Fonts"/> consults these before the OS fonts.</summary>
+    public static CustomFontRegistry CustomFonts { get; } = new();
+
+    public static IFontProvider Fonts { get; set; } = new CompositeFontProvider(CustomFonts, new SystemFontProvider());
 
     public static IAssetSource Assets { get; set; } = new FileAssetSource();
+}
+
+/// <summary>A custom (folder) font wins over an installed font of the same family name; anything else is the fallback's.</summary>
+public sealed class CompositeFontProvider : IFontProvider
+{
+    private readonly CustomFontRegistry _custom;
+    private readonly IFontProvider _fallback;
+
+    public CompositeFontProvider(CustomFontRegistry custom, IFontProvider fallback)
+    {
+        _custom = custom;
+        _fallback = fallback;
+    }
+
+    public SKTypeface Get(string family, int weight, bool italic) =>
+        _custom.Open(family, weight, italic) ?? _fallback.Get(family, weight, italic);
 }
 
 public sealed class SystemFontProvider : IFontProvider

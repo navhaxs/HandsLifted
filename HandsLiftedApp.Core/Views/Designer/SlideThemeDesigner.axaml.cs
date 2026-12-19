@@ -125,9 +125,8 @@ namespace HandsLiftedApp.Core.Views.Designer
             InitializeComponent();
 
             var fontComboBox = this.Find<ComboBox>("fontComboBox");
-            var fontFamilies = FontManager.Current.SystemFonts.Select(x => x.Name).ToList();
-            fontFamilies.Sort();
-            fontComboBox.ItemsSource = fontFamilies;
+            // installed fonts plus the custom ones from the media library's Fonts folder
+            fontComboBox.ItemsSource = HandsLiftedApp.Core.Services.FontCatalog.Families();
 
             FontWeightComboBox.ItemsSource = FontWeightOptions;
 
@@ -349,14 +348,11 @@ namespace HandsLiftedApp.Core.Views.Designer
             if (_fontWeightCache.TryGetValue(fontFamilyName, out var cached))
                 return cached;
 
-            var weights = new HashSet<int>();
-            using (var styleSet = SKFontManager.Default.GetFontStyles(fontFamilyName))
-            {
-                for (var i = 0; i < (styleSet?.Count ?? 0); i++)
-                    weights.Add(styleSet![i].Weight);
-            }
+            var weights = HandsLiftedApp.Core.Services.FontCatalog.Weights(fontFamilyName);
 
-            _fontWeightCache[fontFamilyName] = weights;
+            // a custom font can be added or replaced while the designer is open: don't cache its weights
+            if (!HandsLiftedApp.Core.Services.FontCatalog.IsCustom(fontFamilyName))
+                _fontWeightCache[fontFamilyName] = weights;
             return weights;
         }
 

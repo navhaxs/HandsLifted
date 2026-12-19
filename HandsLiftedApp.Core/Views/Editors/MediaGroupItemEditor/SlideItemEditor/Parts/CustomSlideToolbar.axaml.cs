@@ -175,10 +175,8 @@ namespace HandsLiftedApp.Core.Views.Editors
             if (!_systemFontsLoaded)
             {
                 _systemFontsLoaded = true;
-                _systemFontFamilies ??= FontManager.Current.SystemFonts
-                    .Select(x => x.Name)
-                    .OrderBy(x => x)
-                    .ToList();
+                // installed fonts plus the custom ones from the media library's Fonts folder
+                _systemFontFamilies = HandsLiftedApp.Core.Services.FontCatalog.Families();
 
                 _syncingFont = true;
                 try
