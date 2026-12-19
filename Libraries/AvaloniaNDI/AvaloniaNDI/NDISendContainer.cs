@@ -326,6 +326,7 @@ Description("Function to determine whether the content requires high resolution 
                     // Cannot run NDI. Most likely because the CPU is not sufficient (see SDK documentation).
                     // you can check this directly with a call to NDIlib.is_supported_CPU()
                     //MessageBox.Show("Cannot run NDI");
+                    Log.Warning("[NDI] NDIlib.initialize() returned false - NDI output unavailable (unsupported CPU?)");
                 }
 
                 NdiNameProperty.Changed.Subscribe(OnNdiSenderPropertyChanged);
@@ -336,13 +337,15 @@ Description("Function to determine whether the content requires high resolution 
             }
             catch (DllNotFoundException ex)
             {
+                Log.Error(ex, "[NDI] Processing.NDI.Lib native DLL not found - NDI output disabled");
                 return;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // Cannot run NDI. Most likely because the CPU is not sufficient (see SDK documentation).
                 // you can check this directly with a call to NDIlib.is_supported_CPU()
                 //MessageBox.Show("Cannot run NDI");
+                Log.Error(ex, "[NDI] Initialization failed");
                 throw;
             }
 
@@ -744,6 +747,11 @@ Description("Function to determine whether the content requires high resolution 
 
                 // We create the NDI finder instance
                 sendInstancePtr = NDIlib.send_create(ref createDesc);
+
+                if (sendInstancePtr == IntPtr.Zero)
+                    Log.Error("[NDI] send_create returned null for source '{Name}' - frames will be dropped", NdiName);
+                else
+                    Log.Information("[NDI] Created sender '{Name}'", NdiName);
 
                 // free the strings we allocated
                 Marshal.FreeHGlobal(sourceNamePtr);
