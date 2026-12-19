@@ -245,11 +245,52 @@
             <!-- </Grid.Effect> -->
         </Grid>
 
-        <Border
-            Background="{DynamicResource BackgroundBrush}"
-            CornerRadius="6"
-            Margin="0">
-            <song:SongEditorControl Name="SongEditorControl" />
-        </Border>
+        <Grid>
+            <Border
+                Background="{DynamicResource BackgroundBrush}"
+                CornerRadius="6"
+                Margin="0">
+                <song:SongEditorControl Name="SongEditorControl" />
+            </Border>
+
+            <!--  Toast with an action (smart reflow ran: Undo). Hidden until shown; only the button takes input.  -->
+            <Border
+                Background="#E6303036"
+                BorderBrush="#9a93cd"
+                BorderThickness="1"
+                CornerRadius="8"
+                HorizontalAlignment="Center"
+                IsHitTestVisible="False"
+                Margin="0,0,0,24"
+                Opacity="0"
+                Padding="16,8"
+                VerticalAlignment="Bottom"
+                x:Name="ReflowToast">
+                <Border.Transitions>
+                    <Transitions>
+                        <DoubleTransition Duration="0:0:0.2" Property="Opacity" />
+                    </Transitions>
+                </Border.Transitions>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <material:MaterialIcon
+                        Foreground="#8BE28B"
+                        Height="18"
+                        Kind="CheckCircle"
+                        VerticalAlignment="Center"
+                        Width="18" />
+                    <TextBlock
+                        FontSize="14"
+                        Foreground="White"
+                        Text="Smart reflow applied to the lyrics"
+                        VerticalAlignment="Center" />
+                    <Button
+                        Click="ReflowToastUndo_OnClick"
+                        Content="Undo"
+                        Focusable="False"
+                        MinWidth="0"
+                        Padding="10,4" />
+                </StackPanel>
+            </Border>
+        </Grid>
     </DockPanel>
 </Window>

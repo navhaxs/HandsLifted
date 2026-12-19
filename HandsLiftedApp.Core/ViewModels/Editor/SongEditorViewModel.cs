@@ -134,19 +134,35 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
         }
 
         /// <summary>Re-splits every stanza's lyrics into slides (replacing existing breaks), as one undo step.</summary>
-        public void ReflowLyrics(ReflowMode mode)
+        public void ReflowLyrics(ReflowMode mode) => ReflowStanzas(Song.Stanzas.ToList(), mode);
+
+        /// <summary>
+        /// Raised after the automatic smart reflow that follows "Generate slides" / an online import changed some
+        /// lyrics. The window offers an Undo (which reverts just that reflow, not the import).
+        /// </summary>
+        public event Action? SmartReflowApplied;
+
+        private static string LfEndings(string? s) => (s ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
+
+        /// <summary>Reflows the given stanzas as one undo step; no step is recorded when nothing changes. Returns whether anything changed.</summary>
+        private bool ReflowStanzas(IReadOnlyCollection<SongStanza> stanzas, ReflowMode mode)
         {
-            using var undoStep = BeginUndoStep("Reflow lyrics");
             // Smart mode predicts autofit shrink from the song's real theme font (falls back to default-theme estimates)
             var metrics = SelectedSlideTheme != null ? ReflowMetrics.FromTheme(SelectedSlideTheme) : ReflowMetrics.Default;
-            foreach (var stanza in Song.Stanzas)
+            var changes = stanzas
+                .Select(s => (Stanza: s, Reflowed: LyricReflow.Reflow(s.Lyrics, mode, metrics)))
+                .Where(c => c.Reflowed != LfEndings(c.Stanza.Lyrics)) // pasted text carries CRLF; reflow writes LF: not a change by itself
+                .ToList();
+            if (changes.Count == 0) return false;
+
+            using (BeginUndoStep("Reflow lyrics"))
             {
-                var reflowed = LyricReflow.Reflow(stanza.Lyrics, mode, metrics);
-                if (reflowed != (stanza.Lyrics ?? "")) stanza.Lyrics = reflowed;
+                foreach (var c in changes) c.Stanza.Lyrics = c.Reflowed;
             }
 
             // a stanza edit raises no Song.PropertyChanged, so refresh the free-text tab's copy explicitly
             FreeTextEntryField = SongImporter.songItemToFreeText(Song);
+            return true;
         }
 
         public ReactiveCommand<Unit, Unit> OnClickCommand { get; }
@@ -174,9 +190,24 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
 
         public PlaylistInstance Playlist { get; init; }
 
+        /// <summary>
+        /// Applies the free-text box to the song ("Generate slides", online import), then smart-reflows the stanzas
+        /// whose lyrics this changed, as its own undo step so the toast's Undo reverts only the reflow.
+        /// </summary>
         public void ParseAndLoadFromFreeText()
         {
-            using var undoStep = BeginUndoStep("Apply Lyrics Text");
+            List<SongStanza> touched;
+            using (BeginUndoStep("Apply Lyrics Text"))
+                touched = ApplyFreeText();
+
+            if (touched.Count > 0 && ReflowStanzas(touched, ReflowMode.Smart))
+                SmartReflowApplied?.Invoke();
+        }
+
+        /// <returns>The stanzas that are new or whose lyrics changed.</returns>
+        private List<SongStanza> ApplyFreeText()
+        {
+            var touched = new List<SongStanza>();
             var songItemFromStringData = SongImporter.CreateSongItemFromStringData(FreeTextEntryField);
             List<string> matchingStanzas = new();
             foreach (var newStanza in songItemFromStringData.Stanzas)
@@ -188,11 +219,13 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
 
                 if (firstOrDefault != null)
                 {
+                    if (LfEndings(firstOrDefault.Lyrics) != LfEndings(newStanza.Lyrics)) touched.Add(firstOrDefault);
                     firstOrDefault.Lyrics = newStanza.Lyrics;
                 }
                 else
                 {
                     Song.Stanzas.Add(newStanza);
+                    touched.Add(newStanza);
                 }
             }
 
@@ -235,6 +268,8 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
             {
                 Song.ResetArrangement();
             }
+
+            return touched;
         }
     }
 }

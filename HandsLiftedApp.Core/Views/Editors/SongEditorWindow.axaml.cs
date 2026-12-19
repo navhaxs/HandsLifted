@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reactive;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Serialization;
@@ -24,12 +25,57 @@ namespace HandsLiftedApp.Core.Views.Editors
 {
     public partial class SongEditorWindow : Window
     {
+        private const int ReflowToastMs = 8000;
+        private CancellationTokenSource? _reflowToastCts;
+        private SongEditorViewModel? _toastSource;
+
+        /// <summary>Shows the "smart reflow applied" toast with its Undo button; a newer one restarts the timer.</summary>
+        private async void ShowReflowToast()
+        {
+            _reflowToastCts?.Cancel();
+            var cts = _reflowToastCts = new CancellationTokenSource();
+
+            ReflowToast.IsHitTestVisible = true;
+            ReflowToast.Opacity = 1;
+            try
+            {
+                await Task.Delay(ReflowToastMs, cts.Token);
+                HideReflowToast();
+            }
+            catch (TaskCanceledException)
+            {
+                // replaced by a newer toast, or dismissed by Undo
+            }
+        }
+
+        private void HideReflowToast()
+        {
+            ReflowToast.Opacity = 0;
+            ReflowToast.IsHitTestVisible = false;
+        }
+
+        private void ReflowToastUndo_OnClick(object? sender, RoutedEventArgs e)
+        {
+            _reflowToastCts?.Cancel();
+            HideReflowToast();
+            if (DataContext is SongEditorViewModel vm)
+            {
+                vm.UndoStack.Undo();
+                // undoing a stanza edit raises no Song.PropertyChanged: refresh the free-text tab's copy
+                vm.FreeTextEntryField = SongImporter.songItemToFreeText(vm.Song);
+            }
+        }
+
         public SongEditorWindow()
         {
             InitializeComponent();
             Closed += (_, _) => (DataContext as SongEditorViewModel)?.ReleaseUndo();
             DataContextChanged += (sender, args) =>
             {
+                if (_toastSource != null) _toastSource.SmartReflowApplied -= ShowReflowToast;
+                _toastSource = DataContext as SongEditorViewModel;
+                if (_toastSource != null) _toastSource.SmartReflowApplied += ShowReflowToast;
+
                 if (DataContext is SongEditorViewModel songEditorViewModel)
                 {
                     songEditorViewModel.FreeTextEntryField = SongImporter.songItemToFreeText(songEditorViewModel.Song);

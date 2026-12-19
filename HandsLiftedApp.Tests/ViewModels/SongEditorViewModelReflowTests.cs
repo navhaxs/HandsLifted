@@ -83,6 +83,41 @@ public class SongEditorViewModelReflowTests
     });
 
     [TestMethod]
+    public Task GenerateSlides_FromText_SmartReflowsChangedStanzas_AndUndoRevertsOnlyTheReflow() => WithEditor((vm, song) =>
+    {
+        var raised = 0;
+        vm.SmartReflowApplied += () => raised++;
+
+        vm.FreeTextEntryField = "T Song\n\n[Verse 1]\nline one a\nline two b\nline three c\nline four d\nline five e\nline six f\n";
+        vm.ParseAndLoadFromFreeText();
+
+        Assert.AreEqual(1, raised);
+        var verse = song.Stanzas.First(s => s.Name == "Verse 1");
+        StringAssert.Contains(verse.Lyrics, "\n\n", "six lines should be broken into slides");
+
+        vm.UndoStack.Undo(); // just the reflow
+
+        verse = song.Stanzas.First(s => s.Name == "Verse 1");
+        Assert.AreEqual("line one a\nline two b\nline three c\nline four d\nline five e\nline six f",
+            verse.Lyrics.Replace("\r\n", "\n").Trim());
+    });
+
+    [TestMethod]
+    public Task GenerateSlides_FromText_UnchangedStanzas_NoToastNoReflow() => WithEditor((vm, song) =>
+    {
+        vm.ReflowLyrics(ReflowMode.Smart);
+        vm.UndoStack.Clear();
+        var raised = 0;
+        vm.SmartReflowApplied += () => raised++;
+
+        vm.FreeTextEntryField = SongImporter.songItemToFreeText(song); // re-apply identical text
+        vm.ParseAndLoadFromFreeText();
+
+        Assert.AreEqual(0, raised);
+        Assert.AreEqual("a\nb\nc\n\nd\ne\nf", song.Stanzas[0].Lyrics.Replace("\r\n", "\n"), "hand/reflowed breaks must survive");
+    });
+
+    [TestMethod]
     public Task ReflowLyrics_NoChange_RecordsNoUndoStep() => WithEditor((vm, song) =>
     {
         vm.ReflowLyrics(ReflowMode.Smart);
