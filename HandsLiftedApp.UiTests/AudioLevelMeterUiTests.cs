@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
@@ -121,6 +122,34 @@ public class AudioLevelMeterUiTests
             slide.SetLevelsForTest(-6, -6);
             UiTestHelpers.Settle();
             Assert.AreEqual(-6, meter.LevelL, "meter follows later level changes");
+        });
+    }
+
+    [TestMethod]
+    public async Task VideoSlideControlView_LabelsChannelsAndShowsVolumeValue()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var slide = new VideoSlideInstance("C:\\does-not-exist.mp4");
+            var (view, window) = HostVideoControls(slide);
+            window.Screenshot("audio-meter-labels");
+
+            var meter = view.Find<AudioLevelMeter>()!;
+            var left = view.FindByText<TextBlock>("L");
+            var right = view.FindByText<TextBlock>("R");
+            Assert.IsNotNull(left, "missing L channel label");
+            Assert.IsNotNull(right, "missing R channel label");
+
+            // L sits above R, and both labels line up with the meter rows.
+            var meterTop = meter.TranslatePoint(new Avalonia.Point(0, 0), view)!.Value.Y;
+            var leftTop = left.TranslatePoint(new Avalonia.Point(0, 0), view)!.Value.Y;
+            var rightTop = right.TranslatePoint(new Avalonia.Point(0, 0), view)!.Value.Y;
+            Assert.IsTrue(leftTop < rightTop, "L label must be above the R label");
+            Assert.AreEqual(meterTop, leftTop, 3, "L label should start at the top bar");
+            Assert.AreEqual(meterTop + 9, rightTop, 3, "R label should start at the bottom bar");
+
+            // No mpv in headless: the slider value is unknown, so the label shows mpv's default volume.
+            Assert.IsNotNull(view.FindByText<TextBlock>("100%"), "missing volume value label");
         });
     }
 

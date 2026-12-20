@@ -15,7 +15,7 @@ namespace HandsLiftedApp.Core.Audio
         public const string FilterLabel = "meter";
 
         public const string FilterSpec =
-            "@" + FilterLabel + ":lavfi=[astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none]";
+            "@" + FilterLabel + ":lavfi=[astats=metadata=1:reset=1:measure_perchannel=RMS_level+Peak_level:measure_overall=none]";
 
         // Asked on every read (not captured once): shutdown nulls Globals.MpvContextInstance before it disposes the
         // context, and a context that is being destroyed must not be touched by a poll that lands in that window.
@@ -37,13 +37,17 @@ namespace HandsLiftedApp.Core.Audio
         // mpv publishes the filter's metadata as one JSON map: {"lavfi.astats.1.RMS_level":"-32.1", ...}. The map is
         // read whole: asking mpv for a dotted sub-key ("af-metadata/meter/lavfi.astats.1.RMS_level") hangs the
         // process (found in the spike), so the key is looked up here instead.
-        public string? ChannelMetadata(int channel) =>
+        public string? ChannelMetadata(int channel) => Stat(channel, "RMS_level");
+
+        public string? ChannelPeakMetadata(int channel) => Stat(channel, "Peak_level");
+
+        private string? Stat(int channel, string stat) =>
             TryGet<string?>(c =>
             {
                 var json = c.GetPropertyString($"af-metadata/{FilterLabel}");
                 if (string.IsNullOrEmpty(json)) return null;
                 using var doc = JsonDocument.Parse(json);
-                return doc.RootElement.TryGetProperty($"lavfi.astats.{channel}.RMS_level", out var value)
+                return doc.RootElement.TryGetProperty($"lavfi.astats.{channel}.{stat}", out var value)
                        && value.ValueKind == JsonValueKind.String
                     ? value.GetString()
                     : null;

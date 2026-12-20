@@ -22,6 +22,14 @@ namespace HandsLiftedApp.Tests
         }
 
         [TestMethod]
+        public void FilterSpec_MeasuresRmsAndSamplePeak()
+        {
+            StringAssert.Contains(MpvAudioLevelSource.FilterSpec, "RMS_level");
+            StringAssert.Contains(MpvAudioLevelSource.FilterSpec, "Peak_level");
+            Assert.IsNull(new MpvAudioLevelSource(() => null).ChannelPeakMetadata(1));
+        }
+
+        [TestMethod]
         public void ContextProvider_IsAskedOnEveryRead()
         {
             var calls = 0;

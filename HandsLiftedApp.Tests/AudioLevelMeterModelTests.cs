@@ -13,7 +13,10 @@ namespace HandsLiftedApp.Tests
             public double? AudioPts { get; set; } = 0;
             public string? Ch1 { get; set; } = "-20";
             public string? Ch2 { get; set; } = "-30";
+            public string? Peak1 { get; set; }
+            public string? Peak2 { get; set; }
             public string? ChannelMetadata(int channel) => channel == 1 ? Ch1 : Ch2;
+            public string? ChannelPeakMetadata(int channel) => channel == 1 ? Peak1 : Peak2;
         }
 
         private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(50);
@@ -168,6 +171,56 @@ namespace HandsLiftedApp.Tests
 
             Run(m, s, 1.1);
             Assert.IsTrue(m.Peaks.L < held - 5, $"peak {m.Peaks.L} should have fallen from {held}");
+        }
+
+        [TestMethod]
+        public void Peak_UsesSamplePeakAboveRms()
+        {
+            var s = new FakeSource { Peak1 = "-6", Peak2 = "-12" };
+            var m = new AudioLevelMeterModel(s);
+            var (l, r) = Run(m, s, 1);
+            Assert.AreEqual(-20, l, 1.5);
+            Assert.AreEqual(-6, m.Peaks.L, 0.5, "tick follows the sample peak, not the smoothed RMS");
+            Assert.AreEqual(-12, m.Peaks.R, 0.5);
+        }
+
+        [TestMethod]
+        public void Peak_MonoMirrorsChannelOne()
+        {
+            var s = new FakeSource { Ch2 = null, Peak1 = "-9", Peak2 = null };
+            var m = new AudioLevelMeterModel(s);
+            Run(m, s, 1);
+            Assert.AreEqual(-9, m.Peaks.L, 0.5);
+            Assert.AreEqual(-9, m.Peaks.R, 0.5);
+        }
+
+        [TestMethod]
+        public void Peak_AppliesVolume()
+        {
+            var s = new FakeSource { Peak1 = "-6", Peak2 = "-6", Volume = 50 }; // cubic: -18 dB
+            var m = new AudioLevelMeterModel(s);
+            Run(m, s, 1);
+            Assert.AreEqual(-24, m.Peaks.L, 0.5);
+        }
+
+        [TestMethod]
+        public void Peak_AbsentMetadata_FallsBackToLevel()
+        {
+            var s = new FakeSource(); // Peak1/Peak2 null
+            var m = new AudioLevelMeterModel(s);
+            var (l, _) = Run(m, s, 1);
+            Assert.AreEqual(l, m.Peaks.L, 0.01);
+        }
+
+        [TestMethod]
+        public void Peak_SilenceAndPause_ReadFloorAfterFall()
+        {
+            var s = new FakeSource { Peak1 = "-3", Peak2 = "-3" };
+            var m = new AudioLevelMeterModel(s);
+            Run(m, s, 1);
+            s.Paused = true;
+            Run(m, s, 4);
+            Assert.AreEqual(-60, m.Peaks.L, 0.5);
         }
 
         [TestMethod]
