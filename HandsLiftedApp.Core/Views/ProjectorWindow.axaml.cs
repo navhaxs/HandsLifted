@@ -49,9 +49,21 @@ namespace HandsLiftedApp.Core.Views
                 || MainSlideCanvas.IsTransitioning
                 || _vm?.Playlist?.ActiveSlide is VideoSlideInstance;
 
-            // Lyrics NDI output (AltSlideRenderer only): high-res during slide transitions.
+            // Lyrics NDI output (AltSlideRenderer only): high-res during slide transitions and for a short
+            // settle window after every slide change. The lyrics content swaps the moment ActiveSlide
+            // changes (before the canvas transition starts, and the container's Child never changes so it
+            // has no change detection of its own), so without the window the new lower third is only
+            // sampled by the 2 fps static throttle and half-laid-out frames can get sent.
             NdiLyricsContainer.IsContentHighResCheckFunc = _ =>
-                MainSlideCanvas.IsTransitioning;
+                MainSlideCanvas.IsTransitioning || DateTime.UtcNow < _lyricsHighResUntil;
+
+            // Fades of the whole lower third (to/from "no lyrics") are applied to the NDI frame's alpha
+            // channel, not by changing a visual's opacity (see AltSlideRenderer.OutputAlpha).
+            LyricsRenderer.OutputAlphaChanged += a => NdiLyricsContainer.AlphaMultiplier = a;
+
+            // Same fade length as the main slides (the playlist's per-item transition setting).
+            LyricsRenderer.FadeDurationProvider = () =>
+                TimeSpan.FromMilliseconds(_vm?.Playlist?.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120);
 
             Log.Information("Created ProjectorWindow");
 
@@ -99,6 +111,10 @@ namespace HandsLiftedApp.Core.Views
         private MainViewModel? _vm;
         private int _transitionGeneration;
 
+        // Lyrics NDI output stays at full frame rate until this instant (see IsContentHighResCheckFunc).
+        private DateTime _lyricsHighResUntil = DateTime.MinValue;
+        private static readonly TimeSpan LyricsHighResSettle = TimeSpan.FromMilliseconds(600);
+
         protected override void OnDataContextChanged(EventArgs e)
         {
             base.OnDataContextChanged(e);
@@ -122,6 +138,7 @@ namespace HandsLiftedApp.Core.Views
         private async void OnActiveSlideChanged(Slide? slide)
         {
             int myGeneration = System.Threading.Interlocked.Increment(ref _transitionGeneration);
+            _lyricsHighResUntil = DateTime.UtcNow + LyricsHighResSettle;
 
             // Cached and bounded: never a File.Exists/decode on the UI thread, never a wait on a stalled share.
             var logoPath = await SlideSpecResolver.ResolveLogoForSlideAsync(slide, _vm?.Playlist);

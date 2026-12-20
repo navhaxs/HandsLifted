@@ -88,6 +88,13 @@ Description("Function to determine whether the content requires high resolution 
         public static readonly DirectProperty<NDISendContainer, Func<NDISendContainer, bool>> IsContentHighResCheckFuncProperty =
             AvaloniaProperty.RegisterDirect<NDISendContainer, Func<NDISendContainer, bool>>(nameof(IsContentHighResCheckFunc), o => o.IsContentHighResCheckFunc, (o, v) => { o.IsContentHighResCheckFunc = v; });
 
+        /// <summary>
+        /// 0..1 factor applied to the alpha channel of every sent pixel (only with <see cref="PreserveAlpha"/>).
+        /// Lets a fade-in/out of the whole output be done on exact straight-alpha data instead of by
+        /// changing a visual's Opacity. Set on the UI thread, read when a frame is captured.
+        /// </summary>
+        public double AlphaMultiplier { get; set; } = 1d;
+
         [Category("NewTek NDI"),
         Description("When true, alpha channel is preserved in the NDI output (e.g. for lower-third key outputs). When false (default), all pixels are forced to fully opaque.")]
         public bool PreserveAlpha
@@ -654,6 +661,34 @@ Description("Function to determine whether the content requires high resolution 
                         byte* p = (byte*)bufferPtr;
                         for (int i = 3; i < bufferSize; i += 4)
                             p[i] = 0xFF;
+                    }
+                }
+                else
+                {
+                    // Avalonia renders premultiplied BGRA, but NDI's BGRA/RGBA carry straight
+                    // (un-premultiplied) alpha. Sent as-is, any pixel with 0 < alpha < 255 gets its colour
+                    // multiplied by alpha a second time by the receiver: dark fringes around text edges and
+                    // a darkened look while a layer fades in from transparent. Opaque (255) and fully
+                    // transparent (0) pixels are already identical in both forms, so skip them.
+                    // AlphaMultiplier then scales alpha only (colour untouched): a whole-output fade done
+                    // here stays exact, whereas a fade done by the visual tree is quantised in 8-bit
+                    // premultiplied colour, which shows as coloured outlines around text edges.
+                    double multiplier = AlphaMultiplier;
+                    bool scale = multiplier < 1d;
+                    byte* p = (byte*)bufferPtr;
+                    for (int i = 0; i < bufferSize; i += 4)
+                    {
+                        int a = p[i + 3];
+                        if (a == 0)
+                            continue;
+                        if (a != 0xFF)
+                        {
+                            p[i] = (byte)Math.Min(255, (p[i] * 255 + (a >> 1)) / a);
+                            p[i + 1] = (byte)Math.Min(255, (p[i + 1] * 255 + (a >> 1)) / a);
+                            p[i + 2] = (byte)Math.Min(255, (p[i + 2] * 255 + (a >> 1)) / a);
+                        }
+                        if (scale)
+                            p[i + 3] = (byte)(a * Math.Max(0d, multiplier) + 0.5d);
                     }
                 }
 

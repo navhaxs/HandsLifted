@@ -3,7 +3,8 @@
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 			 xmlns:ext="using:HandsLiftedApp.Extensions"
-			 xmlns:songslide="using:HandsLiftedApp.Views.Render.SongSlide"
+			 xmlns:local="using:HandsLiftedApp.Views.Render"
+				 xmlns:songslide="using:HandsLiftedApp.Views.Render.SongSlide"
 			 xmlns:common="clr-namespace:HandsLiftedApp.Common;assembly=HandsLiftedApp.Common"
 			 xmlns:slides="clr-namespace:HandsLiftedApp.Data.Slides"
 			 xmlns:slides1="clr-namespace:HandsLiftedApp.Data.Slides;assembly=HandsLiftedApp.Data"
@@ -26,6 +27,11 @@
 		</common:MyTemplateSelector>
 	</UserControl.DataTemplates>
 
-	<ContentControl Content="{Binding}" />
+	<!-- Two layers that swap roles on every slide change (the code-behind sets Opacity/ZIndex):
+	     the one showing the previous slide goes under, untouched, the other gets the new slide. -->
+	<Grid>
+		<ContentControl x:Name="LayerA" IsVisible="False" IsHitTestVisible="False" />
+		<ContentControl x:Name="LayerB" IsHitTestVisible="False" />
+	</Grid>
 
 </UserControl>

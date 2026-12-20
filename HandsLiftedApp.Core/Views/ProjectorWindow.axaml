@@ -64,7 +64,7 @@
             PreserveAlpha="True"
             Width="1920"
             x:Name="NdiLyricsContainer">
-            <render1:AltSlideRenderer DataContext="{Binding Playlist.ActiveSlide}" />
+            <render1:AltSlideRenderer DataContext="{Binding Playlist.ActiveSlide}" x:Name="LyricsRenderer" />
         </avaloniaNdi:NDISendContainer>
 
         <Grid Background="Black" />
