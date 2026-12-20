@@ -62,7 +62,7 @@
                     <Grid Background="Black" />
                 </DataTemplate>
                 <DataTemplate x:Key="CustomSlide">
-                    <customSlide:CustomSlideRender />
+                    <customSlide:CustomSlideThumbnail RenderWidth="1280" />
                 </DataTemplate>
                 <DataTemplate x:DataType="slides1:Slide" x:Key="Fallback">
                     <Grid Background="Black" />

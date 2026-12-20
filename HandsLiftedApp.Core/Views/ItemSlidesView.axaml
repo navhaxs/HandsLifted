@@ -454,9 +454,7 @@
                                                 </Viewbox>
                                             </DataTemplate>
                                             <DataTemplate x:Key="CustomSlide">
-                                                <Viewbox>
-                                                    <customSlide:CustomSlideRender />
-                                                </Viewbox>
+                                                <customSlide:CustomSlideThumbnail />
                                             </DataTemplate>
                                             <DataTemplate x:Key="MyKey">
                                                 <TextBlock Background="Red" Text="{Binding Text}" />

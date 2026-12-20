@@ -114,9 +114,7 @@
                             <DataTemplate x:Key="SlideItem" x:DataType="items1:MediaGroupItem+SlideItem">
                                 <Grid>
                                     <DockPanel>
-                                        <Viewbox Height="48">
-                                            <customSlide:CustomSlideRender DataContext="{Binding SlideData}" />
-                                        </Viewbox>
+                                        <customSlide:CustomSlideThumbnail Height="48" RenderWidth="256" DataContext="{Binding SlideData}" />
                                         <!-- <TextBlock -->
                                         <!--     Margin="8" -->
                                         <!--     TextWrapping="WrapWithOverflow" -->
