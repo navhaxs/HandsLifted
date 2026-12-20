@@ -4,7 +4,9 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Platform;
 using HandsLiftedApp.Core.Controls;
+using HandsLiftedApp.Core.Models.RuntimeData.Slides;
 using HandsLiftedApp.UiTests.Support;
+using HandsLiftedApp.Views.ControlModules;
 
 namespace HandsLiftedApp.UiTests;
 
@@ -88,6 +90,51 @@ public class AudioLevelMeterUiTests
             Assert.IsTrue(low.G > low.R + 40, $"low part should be green, was {low}");
             Assert.IsTrue(mid.R > 150 && mid.G > 120 && mid.B < 80, $"-12 dB should be yellow, was {mid}");
             Assert.IsTrue(top.R > 150 && top.G < 100, $"near 0 dB should be red, was {top}");
+        });
+    }
+
+    private static (VideoSlideControlView View, Window Window) HostVideoControls(VideoSlideInstance slide)
+    {
+        var view = new VideoSlideControlView { DataContext = slide };
+        var window = new Window { Width = 420, Height = 300, Content = view };
+        window.Show();
+        UiTestHelpers.Settle();
+        return (view, window);
+    }
+
+    [TestMethod]
+    public async Task VideoSlideControlView_ContainsMeterBoundToSlide()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var slide = new VideoSlideInstance("C:\\does-not-exist.mp4");
+            slide.SetLevelsForTest(-30, -12);
+            var (view, window) = HostVideoControls(slide);
+
+            var meter = view.Find<AudioLevelMeter>();
+            Assert.IsNotNull(meter, "the video controls must host an AudioLevelMeter");
+            Assert.AreEqual(-30, meter.LevelL);
+            Assert.AreEqual(-12, meter.LevelR);
+            window.Screenshot("audio-meter-in-video-controls");
+
+            slide.SetLevelsForTest(-6, -6);
+            UiTestHelpers.Settle();
+            Assert.AreEqual(-6, meter.LevelL, "meter follows later level changes");
+        });
+    }
+
+    [TestMethod]
+    public async Task VideoSlide_OnLeaveSlide_ResetsLevelsToFloor()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var slide = new VideoSlideInstance("C:\\does-not-exist.mp4");
+            slide.SetLevelsForTest(-10, -10);
+            slide.OnLeaveSlide();
+            Assert.AreEqual(-60, slide.LevelL);
+            Assert.AreEqual(-60, slide.LevelR);
+            Assert.AreEqual(-60, slide.PeakL);
+            Assert.AreEqual(-60, slide.PeakR);
         });
     }
 

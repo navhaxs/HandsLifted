@@ -6,6 +6,7 @@
              xmlns:material="using:Material.Icons.Avalonia"
              xmlns:slides="clr-namespace:HandsLiftedApp.Core.Models.RuntimeData.Slides"
              xmlns:controlModules="clr-namespace:HandsLiftedApp.Views.ControlModules"
+             xmlns:coreControls="clr-namespace:HandsLiftedApp.Core.Controls"
              x:DataType="slides:VideoSlideInstance"
              x:Class="HandsLiftedApp.Views.ControlModules.VideoSlideControlView">
 
@@ -32,6 +33,9 @@
                 </TextBlock>
             </DockPanel>
             <Slider Minimum="0" Maximum="{Binding Duration}" Value="{Binding TimePos}" />
+            <coreControls:AudioLevelMeter Margin="0,0,0,6"
+                                          LevelL="{Binding LevelL}" LevelR="{Binding LevelR}"
+                                          PeakL="{Binding PeakL}" PeakR="{Binding PeakR}" />
             <DockPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" DockPanel.Dock="Left">
                     <Button VerticalAlignment="Bottom" HorizontalAlignment="Left" Click="PlayButton_Click"

@@ -1,6 +1,9 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Threading;
+using HandsLiftedApp.Core.Audio;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.XTransitioningContentControl;
 using LibMpv.Client;
@@ -54,11 +57,91 @@ Read MPV documentation:
                 Context.EndFile += OnEndFile;
 
                 _subscribedContext = Context;
+                _levelModel = new AudioLevelMeterModel(new MpvAudioLevelSource(Context));
             }
+        }
+
+        // ---- Audio level meter (LivePane video controls) ----
+        // Polled on the UI thread while the slide is live; see AudioLevelMeterModel for what the numbers mean.
+        private static readonly TimeSpan LevelPollInterval = TimeSpan.FromMilliseconds(50);
+        private readonly AudioLevelMeterModel? _levelModel;
+        private DispatcherTimer? _levelTimer;
+        private readonly Stopwatch _levelClock = new();
+        private bool _disposed;
+        private double _levelL = AudioLevelMeterModel.FloorDb;
+        private double _levelR = AudioLevelMeterModel.FloorDb;
+        private double _peakL = AudioLevelMeterModel.FloorDb;
+        private double _peakR = AudioLevelMeterModel.FloorDb;
+
+        /// <summary>Left channel level in dB (-60..0), gain-adjusted and smoothed.</summary>
+        public double LevelL { get => _levelL; private set => this.RaiseAndSetIfChanged(ref _levelL, value); }
+
+        public double LevelR { get => _levelR; private set => this.RaiseAndSetIfChanged(ref _levelR, value); }
+
+        public double PeakL { get => _peakL; private set => this.RaiseAndSetIfChanged(ref _peakL, value); }
+
+        public double PeakR { get => _peakR; private set => this.RaiseAndSetIfChanged(ref _peakR, value); }
+
+        internal void SetLevelsForTest(double l, double r)
+        {
+            LevelL = l;
+            LevelR = r;
+        }
+
+        private static void OnUiThread(Action action)
+        {
+            if (Dispatcher.UIThread.CheckAccess()) action();
+            else Dispatcher.UIThread.Post(action);
+        }
+
+        private void StartLevelPolling()
+        {
+            if (_levelModel == null) return;
+            OnUiThread(() =>
+            {
+                if (_disposed || _levelTimer != null) return;
+                _levelModel.Reset();
+                _levelClock.Restart();
+                _levelTimer = new DispatcherTimer { Interval = LevelPollInterval };
+                _levelTimer.Tick += LevelTimerTick;
+                _levelTimer.Start();
+            });
+        }
+
+        private void StopLevelPolling()
+        {
+            OnUiThread(() =>
+            {
+                if (_levelTimer != null)
+                {
+                    _levelTimer.Stop();
+                    _levelTimer.Tick -= LevelTimerTick;
+                    _levelTimer = null;
+                }
+
+                _levelModel?.Reset();
+                LevelL = LevelR = PeakL = PeakR = AudioLevelMeterModel.FloorDb;
+            });
+        }
+
+        private void LevelTimerTick(object? sender, EventArgs e)
+        {
+            if (_disposed || _levelModel == null) return;
+            var dt = _levelClock.Elapsed;
+            _levelClock.Restart();
+            var (l, r) = _levelModel.Update(dt);
+            LevelL = l;
+            LevelR = r;
+            var (pl, pr) = _levelModel.Peaks;
+            PeakL = pl;
+            PeakR = pr;
         }
 
         public void Dispose()
         {
+            _disposed = true;
+            StopLevelPolling();
+
             _enterSlideCts?.Cancel();
             _enterSlideCts?.Dispose();
             _enterSlideCts = null;
@@ -249,6 +332,7 @@ Read MPV documentation:
         public override void OnEnterSlide()
         {
             base.OnEnterSlide();
+            StartLevelPolling();
 
             _enterSlideCts?.Cancel(); // Cancel any previous token
             _enterSlideCts = new CancellationTokenSource();
@@ -293,6 +377,7 @@ Read MPV documentation:
 
         public override void OnLeaveSlide()
         {
+            StopLevelPolling();
             _enterSlideCts?.Cancel();
             _enterSlideCts?.Dispose();
             _enterSlideCts = null;
