@@ -17,28 +17,30 @@ namespace HandsLiftedApp.Core.Audio
         public const string FilterSpec =
             "@" + FilterLabel + ":lavfi=[astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none]";
 
-        private readonly MpvContext _ctx;
+        // Asked on every read (not captured once): shutdown nulls Globals.MpvContextInstance before it disposes the
+        // context, and a context that is being destroyed must not be touched by a poll that lands in that window.
+        private readonly Func<MpvContext?> _context;
 
-        public MpvAudioLevelSource(MpvContext ctx)
+        public MpvAudioLevelSource(Func<MpvContext?> context)
         {
-            _ctx = ctx;
+            _context = context;
         }
 
-        public bool Paused => TryGet(() => _ctx.GetPropertyFlag("pause"), true);
+        public bool Paused => TryGet(c => c.GetPropertyFlag("pause"), true);
 
-        public double Volume => TryGet(() => _ctx.GetPropertyDouble("volume"), 100);
+        public double Volume => TryGet(c => c.GetPropertyDouble("volume"), 100);
 
-        public bool Mute => TryGet(() => _ctx.GetPropertyFlag("mute"), false);
+        public bool Mute => TryGet(c => c.GetPropertyFlag("mute"), false);
 
-        public double? AudioPts => TryGet<double?>(() => _ctx.GetPropertyDouble("audio-pts"), null);
+        public double? AudioPts => TryGet<double?>(c => c.GetPropertyDouble("audio-pts"), null);
 
         // mpv publishes the filter's metadata as one JSON map: {"lavfi.astats.1.RMS_level":"-32.1", ...}. The map is
         // read whole: asking mpv for a dotted sub-key ("af-metadata/meter/lavfi.astats.1.RMS_level") hangs the
         // process (found in the spike), so the key is looked up here instead.
         public string? ChannelMetadata(int channel) =>
-            TryGet<string?>(() =>
+            TryGet<string?>(c =>
             {
-                var json = _ctx.GetPropertyString($"af-metadata/{FilterLabel}");
+                var json = c.GetPropertyString($"af-metadata/{FilterLabel}");
                 if (string.IsNullOrEmpty(json)) return null;
                 using var doc = JsonDocument.Parse(json);
                 return doc.RootElement.TryGetProperty($"lavfi.astats.{channel}.RMS_level", out var value)
@@ -47,11 +49,12 @@ namespace HandsLiftedApp.Core.Audio
                     : null;
             }, null);
 
-        private static T TryGet<T>(Func<T> read, T fallback)
+        private T TryGet<T>(Func<MpvContext, T> read, T fallback)
         {
             try
             {
-                return read();
+                var ctx = _context();
+                return ctx == null ? fallback : read(ctx);
             }
             catch (MpvException)
             {

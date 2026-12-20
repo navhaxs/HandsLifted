@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Platform;
+using HandsLiftedApp.Core.Audio;
 using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
 using HandsLiftedApp.UiTests.Support;
@@ -135,6 +136,140 @@ public class AudioLevelMeterUiTests
             Assert.AreEqual(-60, slide.LevelR);
             Assert.AreEqual(-60, slide.PeakL);
             Assert.AreEqual(-60, slide.PeakR);
+        });
+    }
+
+    // ---- VideoSlideInstance polling lifecycle (Review Focus 5) ----
+
+    /// <summary>Steady stereo audio with an advancing clock; <see cref="Reads"/> counts model updates.</summary>
+    private sealed class CountingSource : IAudioLevelSource
+    {
+        private double _pts;
+        public int Reads;
+        public bool Paused => false;
+        public double Volume => 100;
+        public bool Mute => false;
+
+        public double? AudioPts
+        {
+            get
+            {
+                Interlocked.Increment(ref Reads);
+                _pts += 0.05;
+                return _pts;
+            }
+        }
+
+        public string? ChannelMetadata(int channel) => channel == 1 ? "-20" : "-30";
+    }
+
+    private static async Task<bool> WaitFor(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(3);
+        while (DateTime.UtcNow < deadline)
+        {
+            UiTestHelpers.Settle();
+            if (condition()) return true;
+            await Task.Delay(20);
+        }
+        UiTestHelpers.Settle();
+        return condition();
+    }
+
+    /// <summary>Lets the dispatcher run for <paramref name="ms"/> so any stray timer would get to tick.</summary>
+    private static async Task Pump(int ms)
+    {
+        for (var i = 0; i < ms / 20; i++)
+        {
+            UiTestHelpers.Settle();
+            await Task.Delay(20);
+        }
+    }
+
+    [TestMethod]
+    public async Task VideoSlide_EnterSlide_PollsAndLevelsFollowSource()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var source = new CountingSource();
+            var slide = new VideoSlideInstance("C:\\does-not-exist.mp4", source);
+            Assert.IsFalse(slide.IsLevelPolling, "no polling before the slide is entered");
+
+            slide.OnEnterSlide();
+            try
+            {
+                Assert.IsTrue(slide.IsLevelPolling);
+                // The levels are smoothed, so wait for them to converge on the source's -20 / -30 dB.
+                Assert.IsTrue(await WaitFor(() => Math.Abs(slide.LevelL - -20) < 1.5), $"LevelL never reached -20, was {slide.LevelL}");
+                Assert.IsTrue(await WaitFor(() => Math.Abs(slide.LevelR - -30) < 1.5), $"LevelR never reached -30, was {slide.LevelR}");
+                Assert.IsTrue(slide.PeakL >= slide.LevelL - 0.01, "peak is never below the level");
+            }
+            finally
+            {
+                slide.OnLeaveSlide();
+            }
+        });
+    }
+
+    [TestMethod]
+    public async Task VideoSlide_DoubleEnter_ThenLeave_StopsAllPolling()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var source = new CountingSource();
+            var slide = new VideoSlideInstance("C:\\does-not-exist.mp4", source);
+
+            // LivePane, the projector and the stage display each attach a renderer that enters the slide.
+            slide.OnEnterSlide();
+            slide.OnEnterSlide();
+            Assert.IsTrue(await WaitFor(() => source.Reads > 3), "polling never started");
+
+            slide.OnLeaveSlide();
+            Assert.IsFalse(slide.IsLevelPolling);
+            Assert.AreEqual(-60, slide.LevelL);
+            Assert.AreEqual(-60, slide.LevelR);
+
+            var readsAtLeave = source.Reads;
+            await Pump(300);
+            Assert.AreEqual(readsAtLeave, source.Reads, "a second timer from the double enter kept polling");
+        });
+    }
+
+    [TestMethod]
+    public async Task VideoSlide_Dispose_StopsPollingAndResetsLevels()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var source = new CountingSource();
+            var slide = new VideoSlideInstance("C:\\does-not-exist.mp4", source);
+            slide.OnEnterSlide();
+            Assert.IsTrue(await WaitFor(() => source.Reads > 3 && slide.LevelL > -30), "polling never started");
+
+            slide.Dispose();
+            Assert.IsFalse(slide.IsLevelPolling);
+            Assert.AreEqual(-60, slide.LevelL);
+
+            var readsAtDispose = source.Reads;
+            await Pump(300);
+            Assert.AreEqual(readsAtDispose, source.Reads, "the source was read after Dispose");
+        });
+    }
+
+    [TestMethod]
+    public async Task VideoSlide_EnterAfterDispose_DoesNotStartPolling()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var source = new CountingSource();
+            var slide = new VideoSlideInstance("C:\\does-not-exist.mp4", source);
+            slide.Dispose();
+
+            slide.OnEnterSlide();
+            await Pump(300);
+
+            Assert.IsFalse(slide.IsLevelPolling);
+            Assert.AreEqual(0, source.Reads, "a disposed slide must not read the source");
+            slide.OnLeaveSlide();
         });
     }
 

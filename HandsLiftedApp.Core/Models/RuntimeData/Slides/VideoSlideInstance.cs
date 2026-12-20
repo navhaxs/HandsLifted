@@ -57,8 +57,15 @@ Read MPV documentation:
                 Context.EndFile += OnEndFile;
 
                 _subscribedContext = Context;
-                _levelModel = new AudioLevelMeterModel(new MpvAudioLevelSource(Context));
+                _levelModel = new AudioLevelMeterModel(
+                    new MpvAudioLevelSource(() => Globals.Instance.MpvContextInstance));
             }
+        }
+
+        // Test seam: a slide whose meter reads a fake source and which never touches the shared mpv context.
+        internal VideoSlideInstance(string videoPath, IAudioLevelSource levelSource) : base(videoPath)
+        {
+            _levelModel = new AudioLevelMeterModel(levelSource);
         }
 
         // ---- Audio level meter (LivePane video controls) ----
@@ -81,6 +88,8 @@ Read MPV documentation:
         public double PeakL { get => _peakL; private set => this.RaiseAndSetIfChanged(ref _peakL, value); }
 
         public double PeakR { get => _peakR; private set => this.RaiseAndSetIfChanged(ref _peakR, value); }
+
+        internal bool IsLevelPolling => _levelTimer != null;
 
         internal void SetLevelsForTest(double l, double r)
         {

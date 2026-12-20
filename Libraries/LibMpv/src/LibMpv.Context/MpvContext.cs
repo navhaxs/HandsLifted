@@ -60,7 +60,15 @@ public unsafe partial class MpvContext : IDisposable
     {
         CheckDisposed();
         var value = mpv_get_property_string(ctx, name);
-        return UTF8Marshaler.FromNative(Encoding.UTF8, value);
+        try
+        {
+            return UTF8Marshaler.FromNative(Encoding.UTF8, value);
+        }
+        finally
+        {
+            // The string belongs to the caller and must be released with mpv_free (see client.h).
+            if (value != null) mpv_free(value);
+        }
     }
 
     public void SetPropertyString(string name, string newValue)
