@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
+using System.Reactive.Threading.Tasks;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -160,6 +161,23 @@ namespace HandsLiftedApp.Core.ViewModels
                 LibraryType.Song => new SongLibrary(libDef, new FileSystemSongLibrarySource(libDef.Directory)),
                 _ => new Library(libDef)
             };
+
+        /// <summary>
+        /// Completes once every song library has finished scanning its songs, or after <paramref name="timeout"/>
+        /// (a huge or unreachable library must not hang startup). Call on the UI thread. A playlist loaded
+        /// before the scan finishes resolves its songs against a half-built index and shows "(Missing Song)".
+        /// </summary>
+        public async Task WaitForSongIndexesAsync(TimeSpan timeout)
+        {
+            var pending = Libraries.OfType<SongLibrary>()
+                .Select(l => l.WhenAnyValue(x => x.IsIndexReady).Where(ready => ready).Take(1).ToTask())
+                .ToList();
+            if (pending.Count == 0) return;
+
+            var all = Task.WhenAll(pending);
+            if (await Task.WhenAny(all, Task.Delay(timeout)) != all)
+                Log.Warning("Song library scan still running after {Seconds}s - continuing startup", timeout.TotalSeconds);
+        }
 
         public LibraryViewModel()
         {

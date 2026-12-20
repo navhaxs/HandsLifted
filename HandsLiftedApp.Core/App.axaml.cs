@@ -115,7 +115,9 @@ public partial class App : Application
                 // startup (OnStartup below already takes noticeably longer than this on its own).
                 await Task.Delay(300);
                 Globals.Instance.OnStartup(ApplicationLifetime);
-                
+                // Keep the splash up until the song index is built, so the first playlist load can resolve every song.
+                await Globals.Instance.MainViewModel.LibraryViewModel.WaitForSongIndexesAsync(TimeSpan.FromSeconds(60));
+
                 var welcome = new WelcomeWindow
                 {
                     DataContext = new WelcomeWindowViewModel(Globals.Instance.MainViewModel)
