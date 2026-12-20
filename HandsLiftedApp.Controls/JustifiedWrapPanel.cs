@@ -75,6 +75,23 @@ namespace HandsLiftedApp.Controls
             set => SetValue(SpacingProperty, value);
         }
 
+        /// <summary>
+        /// Raised (arrange pass, UI thread) when this panel's stretched item slot width changed:
+        /// (slot width in DIPs, render scaling). Lets thumbnail code render at the size actually shown.
+        /// </summary>
+        public static event Action<double, double>? SlotWidthChanged;
+
+        private double _lastReportedSlotWidth = double.NaN;
+
+        // Floors a width to a whole number of device pixels so items (and the 1:1 thumbnails in them)
+        // land on pixel boundaries instead of being resampled at a fractional scale.
+        private double SnapToDevicePixels(double width)
+        {
+            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+            if (scale <= 0 || double.IsNaN(width) || double.IsInfinity(width)) return width;
+            return Math.Floor(width * scale + 1e-6) / scale;
+        }
+
         private int ColumnsFor(double width)
         {
             if (ItemWidth <= 0 || double.IsNaN(width) || double.IsInfinity(width))
@@ -91,7 +108,7 @@ namespace HandsLiftedApp.Controls
             if (double.IsNaN(availableWidth) || double.IsInfinity(availableWidth))
                 return ItemWidth;
             if (columns > 1 || AspectMode)
-                return Math.Max(ItemWidth, (availableWidth - (columns - 1) * Spacing) / columns);
+                return Math.Max(ItemWidth, SnapToDevicePixels((availableWidth - (columns - 1) * Spacing) / columns));
             return ItemWidth;
         }
 
@@ -131,9 +148,15 @@ namespace HandsLiftedApp.Controls
             // (columns * ItemWidth + gaps) fits within finalSize.Width, so itemWidth only ever grows.
             double itemWidth = AspectMode ? SlotWidthFor(finalSize.Width)
                 : columns > 1
-                    ? (finalSize.Width - (columns - 1) * Spacing) / columns
+                    ? SnapToDevicePixels((finalSize.Width - (columns - 1) * Spacing) / columns)
                     : ItemWidth;
             double itemHeight = SlotHeightFor(itemWidth);
+
+            if (AspectMode && itemWidth > 0 && itemWidth != _lastReportedSlotWidth)
+            {
+                _lastReportedSlotWidth = itemWidth;
+                SlotWidthChanged?.Invoke(itemWidth, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0);
+            }
 
             double x = 0, y = 0;
             int col = 0;

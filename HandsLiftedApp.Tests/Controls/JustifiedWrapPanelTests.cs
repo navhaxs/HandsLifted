@@ -39,6 +39,22 @@ public class JustifiedWrapPanelTests
     }
 
     [TestMethod]
+    public void AspectMode_ReportsSlotWidth_AndSnapsToWholePixels()
+    {
+        double reported = 0;
+        void Handler(double w, double s) => reported = w;
+        JustifiedWrapPanel.SlotWidthChanged += Handler;
+        try
+        {
+            var panel = Make(7);
+            Layout(panel, 351); // (351 - 20) / 3 = 110.33 -> floored to 110 at scale 1
+            Assert.AreEqual(110, panel.Children[0].Bounds.Width, 1e-9);
+            Assert.AreEqual(110, reported, 1e-9);
+        }
+        finally { JustifiedWrapPanel.SlotWidthChanged -= Handler; }
+    }
+
+    [TestMethod]
     public void AspectMode_HeightIncludesExtras()
     {
         var panel = Make(7, extraW: 10, extraH: 20);

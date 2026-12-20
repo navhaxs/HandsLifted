@@ -7,6 +7,43 @@ namespace HandsLiftedApp.Tests.Services;
 public class ThumbnailRenderSizeTests
 {
     [TestMethod]
+    public void ComputeWidth_MeasuredSlot_IsExactNotBucketed()
+    {
+        // slot 272 DIP - 4 margin = 268 px at 100% scaling; not rounded up to 272.
+        Assert.AreEqual(268, ThumbnailRenderSize.ComputeWidth(80, 290, 80, 1, measuredGridSlotWidth: 272));
+        // 150% scaling: 268 * 1.5 = 402
+        Assert.AreEqual(402, ThumbnailRenderSize.ComputeWidth(80, 290, 80, 1.5, measuredGridSlotWidth: 272));
+    }
+
+    [TestMethod]
+    public void ComputeWidth_MeasuredSlot_IsClamped()
+    {
+        Assert.AreEqual(ThumbnailRenderSize.MaxWidth, ThumbnailRenderSize.ComputeWidth(80, 290, 80, 1, 5000));
+        Assert.AreEqual(ThumbnailRenderSize.MinWidth, ThumbnailRenderSize.ComputeWidth(80, 290, 10, 1, 20));
+    }
+
+    [TestMethod]
+    public void ImageThumbnailCache_ReusesSameKey_AndEvictsOverCap()
+    {
+        var cache = new ImageThumbnailCache(maxBytes: 2 * 4 * 10 * 10); // room for two 10x10 bitmaps
+        var made = 0;
+        Avalonia.Media.Imaging.Bitmap? Make() { made++; return new Avalonia.Media.Imaging.WriteableBitmap(
+            new Avalonia.PixelSize(10, 10), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888,
+            Avalonia.Platform.AlphaFormat.Opaque); }
+
+        var a1 = cache.GetOrCreate("missing-a.png", 10, Make);
+        var a2 = cache.GetOrCreate("missing-a.png", 10, Make);
+        Assert.AreSame(a1, a2);
+        Assert.AreEqual(1, made);
+
+        cache.GetOrCreate("missing-a.png", 20, Make);
+        cache.GetOrCreate("missing-a.png", 30, Make); // third entry: oldest (width 10) is evicted
+        Assert.AreEqual(2, cache.Count);
+        cache.GetOrCreate("missing-a.png", 10, Make);
+        Assert.AreEqual(4, made);
+    }
+
+    [TestMethod]
     public void ComputeWidth_RoundsUpToStepBucket()
     {
         // grid: 290 * 80% - 4 margin = 228 px at 100% scaling -> next multiple of 16 is 240.

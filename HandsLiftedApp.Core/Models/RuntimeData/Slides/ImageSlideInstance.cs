@@ -41,8 +41,19 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Slides
             var lease = await BitmapLoader.AcquireBitmapAsync(SourceMediaFilePath);
             _cachedLease = lease;
             Cached = lease?.Bitmap;
-            Thumbnail = BitmapUtils.CreateThumbnail(Cached);
+            Thumbnail = MakeThumbnail(Cached);
             ThumbnailRenderSize.Track(this);
+        }
+
+        // Thumbnails are shared through ImageThumbnailCache (same file + size = same bitmap), so they must
+        // never be disposed here: another slide, or the cache itself, may still be using one.
+        private Bitmap? MakeThumbnail(Bitmap? source)
+        {
+            if (source is null)
+                return null;
+            var width = ThumbnailRenderSize.CurrentWidth;
+            return ImageThumbnailCache.Shared.GetOrCreate(SourceMediaFilePath, width,
+                () => BitmapUtils.CreateThumbnail(source, width));
         }
 
         // Called by the render queue when the thumbnail size bucket changed (see ThumbnailRenderSize):
@@ -56,7 +67,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Slides
             Bitmap? thumb;
             try
             {
-                thumb = BitmapUtils.CreateThumbnail(source);
+                thumb = MakeThumbnail(source);
             }
             catch (ObjectDisposedException)
             {
@@ -65,9 +76,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Slides
 
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                var oldThumbnail = Thumbnail;
                 Thumbnail = thumb;
-                oldThumbnail?.Dispose();
             }, Avalonia.Threading.DispatcherPriority.Background);
         }
 

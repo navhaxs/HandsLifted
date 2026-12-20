@@ -29,6 +29,7 @@ public static class ThumbnailRenderSize
 
     private static int _currentWidth = ComputeWidth(80, DefaultGridItemWidth, 80, 1);
     private static double _renderScaling = 1;
+    private static double _measuredSlotWidth; // 0 = grid has not reported yet
     private static bool _started;
     private static CancellationTokenSource? _refreshCts;
 
@@ -48,13 +49,39 @@ public static class ThumbnailRenderSize
         double gridSizeMultiplierPercent,
         double gridItemWidth,
         double songEditorSizeMultiplierPercent,
-        double renderScaling)
+        double renderScaling,
+        double measuredGridSlotWidth = 0)
     {
-        var gridDip = Math.Max(1, gridItemWidth * gridSizeMultiplierPercent * 0.01 - SlideGridMetrics.ExtraWidth);
         var editorDip = Math.Max(1, SongEditorItemWidth * songEditorSizeMultiplierPercent * 0.01);
-        var pixels = Math.Max(gridDip, editorDip) * Math.Max(1, renderScaling);
+        var scale = Math.Max(1, renderScaling);
+
+        if (measuredGridSlotWidth > 0)
+        {
+            // The grid told us the width its (stretched, pixel-snapped) slots really have: render at exactly
+            // that many pixels so the thumbnail is drawn 1:1 and never resampled again.
+            var measuredDip = Math.Max(1, measuredGridSlotWidth - SlideGridMetrics.ExtraWidth);
+            var exact = (int)Math.Ceiling(Math.Max(measuredDip, editorDip) * scale - 1e-6);
+            return Math.Clamp(exact, MinWidth, MaxWidth);
+        }
+
+        var gridDip = Math.Max(1, gridItemWidth * gridSizeMultiplierPercent * 0.01 - SlideGridMetrics.ExtraWidth);
+        var pixels = Math.Max(gridDip, editorDip) * scale;
         var bucket = (int)Math.Ceiling(pixels / Step) * Step;
         return Math.Clamp(bucket, MinWidth, MaxWidth);
+    }
+
+    /// <summary>
+    /// Called with the real slot width (DIPs) the slide grid arranges its items at. Thumbnails then render at
+    /// that exact size (debounced re-render when it changes, e.g. window resize or the size slider).
+    /// </summary>
+    public static void ReportGridSlotWidth(double slotWidthDip, double renderScaling)
+    {
+        if (slotWidthDip <= 0 || double.IsNaN(slotWidthDip)) return;
+        if (Math.Abs(_measuredSlotWidth - slotWidthDip) < 1e-6 && Math.Abs(_renderScaling - renderScaling) < 1e-6)
+            return;
+        _measuredSlotWidth = slotWidthDip;
+        _renderScaling = renderScaling;
+        Recompute();
     }
 
     /// <summary>Call once the main window is open. Starts following the size sliders.</summary>
@@ -63,6 +90,7 @@ public static class ThumbnailRenderSize
         _renderScaling = renderScaling;
         if (_started) { Recompute(); return; }
         _started = true;
+        HandsLiftedApp.Controls.JustifiedWrapPanel.SlotWidthChanged += ReportGridSlotWidth;
 
         var prefs = Globals.Instance.AppPreferences;
         if (prefs != null)
@@ -93,7 +121,8 @@ public static class ThumbnailRenderSize
 
         var itemWidth = Globals.Instance.MainViewModel?.ItemWidth ?? DefaultGridItemWidth;
         var width = ComputeWidth(
-            prefs.SlideThumbnailSizeMultiplier, itemWidth, prefs.SongEditorThumbnailSizeMultiplier, _renderScaling);
+            prefs.SlideThumbnailSizeMultiplier, itemWidth, prefs.SongEditorThumbnailSizeMultiplier, _renderScaling,
+            _measuredSlotWidth);
 
         if (Interlocked.Exchange(ref _currentWidth, width) == width)
             return;
