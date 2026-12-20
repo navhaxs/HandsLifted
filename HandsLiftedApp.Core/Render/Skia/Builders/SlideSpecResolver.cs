@@ -23,15 +23,19 @@ public static class SlideSpecResolver
         SongTitleSlideInstance t => SongTitleSlideSpecBuilder.Build(t),
         ScriptureSlideInstance sc => ScriptureParagraphSpecBuilder.Build(sc),
         ImageSlideInstance img   => IsValidMediaPath(img.SourceMediaFilePath)
-            ? new SlideRenderSpec(new ImageBackground(img.SourceMediaFilePath), Array.Empty<RenderElement>())
+            ? new SlideRenderSpec(FittedImage(img.SourceMediaFilePath), Array.Empty<RenderElement>())
             : null,
         // logoPath comes from ResolveLogoPath, which has already validated it (once, cached): no File.Exists here.
         LogoSlide                => !string.IsNullOrWhiteSpace(logoPath)
-            ? new SlideRenderSpec(new ImageBackground(logoPath), Array.Empty<RenderElement>())
+            ? new SlideRenderSpec(FittedImage(logoPath), Array.Empty<RenderElement>())
             : null,
         HandsLiftedApp.Data.Data.Models.Slides.CustomSlide cs => CustomSlideSpecBuilder.Build(cs),
         _                        => null,
     };
+
+    // Image and logo slides keep the picture's aspect ratio (scaled to fit, never stretched), on opaque black.
+    private static ImageBackground FittedImage(string path) =>
+        new(path, SkiaSharp.SKColors.Black, 1f, Fit: true);
 
     /// <summary>
     /// Resolves the logo path to display: the playlist's own logo slide if set and valid,

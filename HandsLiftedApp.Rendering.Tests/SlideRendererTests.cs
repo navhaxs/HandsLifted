@@ -384,6 +384,61 @@ public class SlideRendererTests
     }
 
     [TestMethod]
+    public void ImageBackground_Fit_KeepsAspectRatio_AndLeavesBarsInBackColor()
+    {
+        // A square red picture on a 200x100 canvas: 100x100 centred, bars of the back colour either side.
+        using var red = SolidBitmap(SKColors.Red);
+        var spec = new SlideRenderSpec(new SkiaBitmapBackground(red, SKColors.Black, 1f, Fit: true), Array.Empty<RenderElement>());
+
+        using var bitmap = SlideRenderer.RenderToSKBitmap(spec, 200, 100);
+
+        Assert.AreEqual(255, bitmap.GetPixel(100, 50).Red); // centre: picture
+        Assert.AreEqual(255, bitmap.GetPixel(60, 50).Red);  // inside the picture's 50..150 span
+        Assert.AreEqual(0, bitmap.GetPixel(20, 50).Red);    // left bar
+        Assert.AreEqual(0, bitmap.GetPixel(180, 50).Red);   // right bar
+    }
+
+    [TestMethod]
+    public void ImageBackground_NoFit_StretchesToFillCanvas()
+    {
+        using var red = SolidBitmap(SKColors.Red);
+        var spec = new SlideRenderSpec(new SkiaBitmapBackground(red, SKColors.Black), Array.Empty<RenderElement>());
+
+        using var bitmap = SlideRenderer.RenderToSKBitmap(spec, 200, 100);
+
+        Assert.AreEqual(255, bitmap.GetPixel(20, 50).Red);
+        Assert.AreEqual(255, bitmap.GetPixel(180, 50).Red);
+    }
+
+    [TestMethod]
+    public void RenderThumbnail_FitImage_KeepsAspectRatio()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".png");
+        try
+        {
+            // 400x400 red square -> thumbnail 160x90: the picture is 90x90 centred, bars either side.
+            using (var red = new SKBitmap(400, 400))
+            {
+                red.Erase(SKColors.Red);
+                using var image = SKImage.FromBitmap(red);
+                using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(path, data.ToArray());
+            }
+
+            var spec = new SlideRenderSpec(new ImageBackground(path, SKColors.Black, 1f, Fit: true), Array.Empty<RenderElement>());
+            using var thumb = SlideRenderer.RenderThumbnail(spec, 160);
+
+            Assert.AreEqual(255, thumb.GetPixel(80, 45).Red);
+            Assert.AreEqual(0, thumb.GetPixel(10, 45).Red);
+            Assert.AreEqual(0, thumb.GetPixel(150, 45).Red);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void ImageBackground_MissingFile_WithBackColor_DrawsBackColorAndDoesNotThrow()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".png"); // never created

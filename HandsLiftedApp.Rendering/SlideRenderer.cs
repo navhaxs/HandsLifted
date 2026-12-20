@@ -86,7 +86,12 @@ public static class SlideRenderer
             {
                 Log.Verbose("[SlideRenderer] Pre-scaling {W}x{H} → {MaxW}x{MaxH}: {Path}",
                     decoded.Width, decoded.Height, maxWidth, maxHeight, filePath);
-                var info = new SKImageInfo(maxWidth, maxHeight, decoded.ColorType, decoded.AlphaType);
+                // Keep the aspect ratio: shrink to fit inside the target, never squash to it.
+                var ratio = Math.Min(maxWidth / (double)decoded.Width, maxHeight / (double)decoded.Height);
+                var info = new SKImageInfo(
+                    Math.Max(1, (int)Math.Round(decoded.Width * ratio)),
+                    Math.Max(1, (int)Math.Round(decoded.Height * ratio)),
+                    decoded.ColorType, decoded.AlphaType);
                 var scaled = decoded.Resize(info, SKFilterQuality.High);
                 decoded.Dispose();
                 decoded = scaled;
@@ -308,19 +313,27 @@ public static class SlideRenderer
             case ImageBackground img when !string.IsNullOrWhiteSpace(img.FilePath):
             {
                 var source = LoadCachedBitmap(img.FilePath, logicalWidth, logicalHeight); // owned by the cache: never dispose
-                if (source != null && source.Width > pixelWidth)
+                if (source != null)
                 {
-                    scaledBackground = BitmapScaling.Downscale(source, pixelWidth, pixelHeight);
-                    if (scaledBackground != null)
-                        drawSpec = spec with { Background = new SkiaBitmapBackground(scaledBackground, img.BackColor, img.Opacity) };
+                    var (w, h) = img.Fit ? FitSize(source, pixelWidth, pixelHeight) : (pixelWidth, pixelHeight);
+                    if (source.Width > w)
+                    {
+                        scaledBackground = BitmapScaling.Downscale(source, w, h);
+                        if (scaledBackground != null)
+                            drawSpec = spec with { Background = new SkiaBitmapBackground(scaledBackground, img.BackColor, img.Opacity, img.Fit) };
+                    }
                 }
                 break;
             }
-            case SkiaBitmapBackground bmp when bmp.Bitmap.Width > pixelWidth:
+            case SkiaBitmapBackground bmp:
             {
-                scaledBackground = BitmapScaling.Downscale(bmp.Bitmap, pixelWidth, pixelHeight);
-                if (scaledBackground != null)
-                    drawSpec = spec with { Background = new SkiaBitmapBackground(scaledBackground, bmp.BackColor, bmp.Opacity) };
+                var (w, h) = bmp.Fit ? FitSize(bmp.Bitmap, pixelWidth, pixelHeight) : (pixelWidth, pixelHeight);
+                if (bmp.Bitmap.Width > w)
+                {
+                    scaledBackground = BitmapScaling.Downscale(bmp.Bitmap, w, h);
+                    if (scaledBackground != null)
+                        drawSpec = spec with { Background = new SkiaBitmapBackground(scaledBackground, bmp.BackColor, bmp.Opacity, bmp.Fit) };
+                }
                 break;
             }
         }
@@ -364,11 +377,11 @@ public static class SlideRenderer
 
                 // A missing/undecodable file (null bitmap) still draws the back colour.
                 DrawBitmapLayer(canvas, LoadCachedBitmap(img.FilePath, width, height), img.BackColor, img.Opacity,
-                    alpha, width, height);
+                    alpha, width, height, img.Fit);
                 break;
 
             case SkiaBitmapBackground bmpBg:
-                DrawBitmapLayer(canvas, bmpBg.Bitmap, bmpBg.BackColor, bmpBg.Opacity, alpha, width, height);
+                DrawBitmapLayer(canvas, bmpBg.Bitmap, bmpBg.BackColor, bmpBg.Opacity, alpha, width, height, bmpBg.Fit);
                 break;
 
             case TransparentBackground:
@@ -390,7 +403,8 @@ public static class SlideRenderer
 
     // Back colour first (scaled by the transition alpha), then the bitmap on top at alpha * opacity.
     private static void DrawBitmapLayer(
-        SKCanvas canvas, SKBitmap? bitmap, SKColor? backColor, float opacity, float alpha, int width, int height)
+        SKCanvas canvas, SKBitmap? bitmap, SKColor? backColor, float opacity, float alpha, int width, int height,
+        bool fit = false)
     {
         // With a back colour the background is ONE composite (colour, then image at opacity). While it is being
         // faded by a transition (alpha < 1) it must fade as a group: fading the colour and the image as two
@@ -412,13 +426,13 @@ public static class SlideRenderer
         if (bitmap != null)
         {
             float bitmapAlpha = alpha * Math.Clamp(opacity, 0f, 1f);
-            var dest = new SKRect(0, 0, width, height);
-            var drawn = ShrinkForDeviceScale(canvas, bitmap, width, height);
+            var dest = fit ? FitRect(bitmap, width, height) : new SKRect(0, 0, width, height);
+            var drawn = ShrinkForDeviceScale(canvas, bitmap, dest.Width, dest.Height);
             using var paint = new SKPaint
             {
                 // At 1:1 there is nothing to resample, and the cubic costs tens of milliseconds per 1080p frame
                 // on a CPU canvas (and softens the image slightly).
-                FilterQuality = IsPixelForPixel(canvas, drawn, width, height) ? SKFilterQuality.None : SKFilterQuality.High
+                FilterQuality = IsPixelForPixel(canvas, drawn, dest.Width, dest.Height) ? SKFilterQuality.None : SKFilterQuality.High
             };
             if (bitmapAlpha < 1f)
                 paint.Color = SKColors.White.WithAlpha((byte)(255 * bitmapAlpha));
@@ -429,13 +443,31 @@ public static class SlideRenderer
             canvas.Restore();
     }
 
-    // True when a bitmap stretched over width x height layout units covers exactly one device pixel per source pixel.
-    private static bool IsPixelForPixel(SKCanvas canvas, SKBitmap bitmap, int width, int height)
+    // True when a bitmap drawn into width x height layout units covers exactly one device pixel per source pixel.
+    private static bool IsPixelForPixel(SKCanvas canvas, SKBitmap bitmap, float width, float height)
     {
         var m = canvas.TotalMatrix;
         return m.SkewX == 0 && m.SkewY == 0 &&
                Math.Abs(width * Math.Abs(m.ScaleX) - bitmap.Width) < 0.01f &&
                Math.Abs(height * Math.Abs(m.ScaleY) - bitmap.Height) < 0.01f;
+    }
+
+    // Size of the bitmap scaled to fit inside width x height with its aspect ratio kept (never stretched).
+    private static (int Width, int Height) FitSize(SKBitmap bitmap, int width, int height)
+    {
+        var scale = Math.Min(width / (double)bitmap.Width, height / (double)bitmap.Height);
+        return (Math.Max(1, (int)Math.Round(bitmap.Width * scale)), Math.Max(1, (int)Math.Round(bitmap.Height * scale)));
+    }
+
+    // The rect that scales the bitmap to fit inside width x height, centred, aspect ratio kept.
+    private static SKRect FitRect(SKBitmap bitmap, int width, int height)
+    {
+        var scale = Math.Min(width / (float)bitmap.Width, height / (float)bitmap.Height);
+        var w = bitmap.Width * scale;
+        var h = bitmap.Height * scale;
+        var x = (width - w) / 2f;
+        var y = (height - h) / 2f;
+        return new SKRect(x, y, x + w, y + h);
     }
 
     // Below this device-pixels-per-layout-pixel the canvas is showing the slide much smaller than its 1920x1080 layout
@@ -449,7 +481,7 @@ public static class SlideRenderer
     /// its pixels, which shimmers on fine text and thin lines (image slides, custom slides baked into a bitmap).
     /// Returns <paramref name="bitmap"/> itself whenever shrinking is not needed or not possible.
     /// </summary>
-    private static SKBitmap ShrinkForDeviceScale(SKCanvas canvas, SKBitmap bitmap, int width, int height)
+    private static SKBitmap ShrinkForDeviceScale(SKCanvas canvas, SKBitmap bitmap, float width, float height)
     {
         var m = canvas.TotalMatrix;
         if (m.SkewX != 0 || m.SkewY != 0)

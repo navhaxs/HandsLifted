@@ -14,9 +14,11 @@ public record TransparentBackground() : BackgroundSpec;
 public record SolidBackground(SKColor Color) : BackgroundSpec;
 /// <param name="BackColor">Drawn first, behind the image. Null = nothing behind it (the canvas below shows through).</param>
 /// <param name="Opacity">0..1 strength of the image over <paramref name="BackColor"/>.</param>
-public record ImageBackground(string FilePath, SKColor? BackColor = null, float Opacity = 1f) : BackgroundSpec;
+/// <param name="Fit">True = scale the image to fit inside the canvas keeping its aspect ratio (centred, the rest left to
+/// <paramref name="BackColor"/>). False = stretch to fill the canvas (theme backgrounds).</param>
+public record ImageBackground(string FilePath, SKColor? BackColor = null, float Opacity = 1f, bool Fit = false) : BackgroundSpec;
 /// <inheritdoc cref="ImageBackground"/>
-public record SkiaBitmapBackground(SKBitmap Bitmap, SKColor? BackColor = null, float Opacity = 1f) : BackgroundSpec;
+public record SkiaBitmapBackground(SKBitmap Bitmap, SKColor? BackColor = null, float Opacity = 1f, bool Fit = false) : BackgroundSpec;
 
 public abstract record RenderElement(SKRect Bounds);
 
