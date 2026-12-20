@@ -92,37 +92,20 @@ namespace HandsLiftedApp.Core.Audio
             var active = IsAudioFlowing(seconds);
 
             double targetL = FloorDb, targetR = FloorDb;
-            double peakInL = FloorDb, peakInR = FloorDb;
-            var hasPeakL = false;
-            var hasPeakR = false;
             if (active)
             {
                 var gain = GainDb(_source.Volume, _source.Mute);
-                var meta1 = _source.ChannelMetadata(1);
-                var meta2 = _source.ChannelMetadata(2) ?? meta1; // mono: mirror channel 1
+                // The bar follows the sample peak (so the hold tick touches it as it rises); RMS is the fallback.
+                var meta1 = _source.ChannelPeakMetadata(1) ?? _source.ChannelMetadata(1);
+                var meta2 = _source.ChannelPeakMetadata(2) ?? _source.ChannelMetadata(2) ?? meta1; // mono: mirror ch 1
                 targetL = Target(ParseDb(meta1), gain);
                 targetR = Target(ParseDb(meta2), gain);
-
-                var peak1 = _source.ChannelPeakMetadata(1);
-                var peak2 = _source.ChannelPeakMetadata(2) ?? peak1;
-                if (peak1 != null)
-                {
-                    hasPeakL = true;
-                    peakInL = Target(ParseDb(peak1), gain);
-                }
-
-                if (peak2 != null)
-                {
-                    hasPeakR = true;
-                    peakInR = Target(ParseDb(peak2), gain);
-                }
             }
 
             _levelL = Smooth(_levelL, targetL, seconds);
             _levelR = Smooth(_levelR, targetR, seconds);
-            // The tick shows the sample peak (it jumps up at once, holds, then falls) and never sits below the bar.
-            UpdatePeak(ref _peakL, ref _holdL, hasPeakL ? Math.Max(_levelL, peakInL) : _levelL, seconds);
-            UpdatePeak(ref _peakR, ref _holdR, hasPeakR ? Math.Max(_levelR, peakInR) : _levelR, seconds);
+            UpdatePeak(ref _peakL, ref _holdL, _levelL, seconds);
+            UpdatePeak(ref _peakR, ref _holdR, _levelR, seconds);
             return (_levelL, _levelR);
         }
 

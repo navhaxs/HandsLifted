@@ -174,14 +174,26 @@ namespace HandsLiftedApp.Tests
         }
 
         [TestMethod]
-        public void Peak_UsesSamplePeakAboveRms()
+        public void Bar_FollowsSamplePeak_AndTickTouchesIt()
         {
             var s = new FakeSource { Peak1 = "-6", Peak2 = "-12" };
             var m = new AudioLevelMeterModel(s);
             var (l, r) = Run(m, s, 1);
-            Assert.AreEqual(-20, l, 1.5);
-            Assert.AreEqual(-6, m.Peaks.L, 0.5, "tick follows the sample peak, not the smoothed RMS");
-            Assert.AreEqual(-12, m.Peaks.R, 0.5);
+            Assert.AreEqual(-6, l, 0.5, "bar uses the sample peak, not the lower RMS");
+            Assert.AreEqual(-12, r, 0.5);
+            Assert.AreEqual(l, m.Peaks.L, 0.01, "tick sits on the bar while the level is rising or steady");
+            Assert.AreEqual(r, m.Peaks.R, 0.01);
+        }
+
+        [TestMethod]
+        public void Tick_StaysAboveBarAfterALoudMoment()
+        {
+            var s = new FakeSource { Peak1 = "-6", Peak2 = "-6" };
+            var m = new AudioLevelMeterModel(s);
+            Run(m, s, 1);
+            s.Peak1 = s.Peak2 = "-40";
+            var (l, _) = Run(m, s, 0.3);
+            Assert.IsTrue(m.Peaks.L > l + 3, $"tick {m.Peaks.L} should hold above the falling bar {l}");
         }
 
         [TestMethod]
@@ -189,9 +201,9 @@ namespace HandsLiftedApp.Tests
         {
             var s = new FakeSource { Ch2 = null, Peak1 = "-9", Peak2 = null };
             var m = new AudioLevelMeterModel(s);
-            Run(m, s, 1);
-            Assert.AreEqual(-9, m.Peaks.L, 0.5);
-            Assert.AreEqual(-9, m.Peaks.R, 0.5);
+            var (l, r) = Run(m, s, 1);
+            Assert.AreEqual(-9, l, 0.5);
+            Assert.AreEqual(-9, r, 0.5);
         }
 
         [TestMethod]
@@ -199,17 +211,19 @@ namespace HandsLiftedApp.Tests
         {
             var s = new FakeSource { Peak1 = "-6", Peak2 = "-6", Volume = 50 }; // cubic: -18 dB
             var m = new AudioLevelMeterModel(s);
-            Run(m, s, 1);
+            var (l, _) = Run(m, s, 1);
+            Assert.AreEqual(-24, l, 0.5);
             Assert.AreEqual(-24, m.Peaks.L, 0.5);
         }
 
         [TestMethod]
-        public void Peak_AbsentMetadata_FallsBackToLevel()
+        public void AbsentPeakMetadata_FallsBackToRms()
         {
-            var s = new FakeSource(); // Peak1/Peak2 null
+            var s = new FakeSource(); // Peak1/Peak2 null, RMS -20 / -30
             var m = new AudioLevelMeterModel(s);
-            var (l, _) = Run(m, s, 1);
-            Assert.AreEqual(l, m.Peaks.L, 0.01);
+            var (l, r) = Run(m, s, 1);
+            Assert.AreEqual(-20, l, 1.5);
+            Assert.AreEqual(-30, r, 1.5);
         }
 
         [TestMethod]
