@@ -6,6 +6,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Core.ViewModels;
 using Newtonsoft.Json;
@@ -92,6 +94,20 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Shows one dialog for every init failure not yet shown. Not awaited: it must not hold up startup.</summary>
+    private static void ShowStartupIssues(Window owner)
+    {
+        if (StartupIssues.BuildWarning(StartupIssues.TakeUnshown()) is not { } warning) return;
+        _ = new HandsLiftedApp.Views.App.MessageWindow
+        {
+            DataContext = new HandsLiftedApp.Core.Models.UI.MessageWindowViewModel
+            {
+                Title = warning.Title,
+                Content = warning.Message
+            }
+        }.ShowDialog(owner);
+    }
+
     public override async void OnFrameworkInitializationCompleted()
     {
         if (Design.IsDesignMode)
@@ -125,18 +141,10 @@ public partial class App : Application
                 desktop.MainWindow = welcome;
                 welcome.Show();
 
-                if (Globals.Instance.StartupWarning is { } warning)
-                {
-                    // Not awaited: the dialog must not hold up the rest of startup.
-                    _ = new HandsLiftedApp.Views.App.MessageWindow
-                    {
-                        DataContext = new HandsLiftedApp.Core.Models.UI.MessageWindowViewModel
-                        {
-                            Title = warning.Title,
-                            Content = warning.Message
-                        }
-                    }.ShowDialog(welcome);
-                }
+                ShowStartupIssues(welcome);
+                // Issues that surface after startup (e.g. NDI, created when the projector opens).
+                StartupIssues.Reported += _ => Dispatcher.UIThread.Post(() =>
+                    ShowStartupIssues(desktop.Windows.FirstOrDefault(w => w.IsActive) ?? welcome));
 
                 _ = WarnIfMediaLibraryUnavailableAsync(welcome);
             }

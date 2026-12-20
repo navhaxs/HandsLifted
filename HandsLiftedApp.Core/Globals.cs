@@ -32,11 +32,6 @@ namespace HandsLiftedApp.Core
         public MainViewModel MainViewModel { get; set; }
         public MpvContext? MpvContextInstance { get; set; }
 
-        /// <summary>
-        /// Non-null when startup found a broken install (native DLLs missing from a publish, or libmpv
-        /// failing to initialise). App.OnFrameworkInitializationCompleted shows it to the user once.
-        /// </summary>
-        public StartupWarning? StartupWarning { get; private set; }
         public AppPreferencesViewModel AppPreferences { get; set; }
 
         /// <summary>
@@ -71,7 +66,11 @@ namespace HandsLiftedApp.Core
 
             Directory.CreateDirectory(Constants.APP_DATA_DIR);
 
-            StartupWarning = NativeDependencyCheck.CheckCurrentInstall();
+            // Init failures are collected in StartupIssues; App shows them to the user (see App.axaml.cs).
+            NativeDependencyCheck.CheckCurrentInstall();
+
+            // NDI starts lazily when the projector opens, so its failures arrive after startup.
+            AvaloniaNDI.NDISendContainer.InitializationFailed += ReportNdiFailure;
 
             // initialize LibMPV before MainViewModel
             try
@@ -91,10 +90,10 @@ namespace HandsLiftedApp.Core
                 Log.Fatal(ex, "LibMPV failed to initialize");
                 // A missing file is already reported by the native-dependency check above; this covers
                 // libmpv being present but failing to load (e.g. one of its own dependencies is missing).
-                StartupWarning ??= new StartupWarning(
-                    "Video playback unavailable",
-                    $"The video library (libmpv) failed to start: {ex.Message}\n\n" +
-                    "Videos and motion backgrounds will not play.");
+                if (!StartupIssues.Has(StartupIssues.MissingFilesKey))
+                    StartupIssues.Report("libmpv", "Video playback unavailable",
+                        $"The video library (libmpv) failed to start: {ex.Message}\n" +
+                        "Videos and motion backgrounds will not play.");
             }
 
             try
@@ -107,6 +106,9 @@ namespace HandsLiftedApp.Core
             catch (Exception ex)
             {
                 Log.Fatal(ex, "SyncfusionLicenseProvider failed to initialize");
+                StartupIssues.Report("syncfusion", "Document import licence problem",
+                    $"The component licence failed to register: {ex.Message}\n" +
+                    "PDF and Office document features may show a licence banner or not work.");
             }
 
             // Initialize app preferences state here
@@ -139,7 +141,17 @@ namespace HandsLiftedApp.Core
             if (OperatingSystem.IsWindows())
             {
                 PowerPointImportSettings.UseNativeInterop = AppPreferences.UseNativePowerPointImport;
-                NativePowerPointImportService.Initialize(BuildConstants.HelperExeHash);
+                try
+                {
+                    NativePowerPointImportService.Initialize(BuildConstants.HelperExeHash);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "NativePowerPointImportService failed to initialize");
+                    StartupIssues.Report("powerpoint-helper", "PowerPoint import unavailable",
+                        $"The PowerPoint import helper failed to start: {ex.Message}\n" +
+                        "Importing PowerPoint files will not work.");
+                }
                 AppPreferences.WhenAnyValue(p => p.UseNativePowerPointImport)
                     .Subscribe(val => PowerPointImportSettings.UseNativeInterop = val);
             }
@@ -167,6 +179,13 @@ namespace HandsLiftedApp.Core
                 .Merge(AppPreferences.WhenAnyValue(x => x.LogoBitmap))
                 .Select(_ => MainViewModel.Playlist.LogoBitmap ?? AppPreferences.LogoBitmap)
                 .ToProperty(this, x => x.LogoBitmap);
+        }
+
+        private static void ReportNdiFailure(string reason)
+        {
+            // A missing Processing.NDI.Lib is already covered by the native-dependency check.
+            if (StartupIssues.Has(StartupIssues.MissingFilesKey)) return;
+            StartupIssues.Report("ndi", "NDI output unavailable", reason + "\nNDI output will not work.");
         }
 
         public void OnShutdown()

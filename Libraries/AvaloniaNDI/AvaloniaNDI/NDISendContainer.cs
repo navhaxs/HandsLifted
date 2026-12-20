@@ -314,6 +314,12 @@ Description("Function to determine whether the content requires high resolution 
             }
         }
 
+        /// <summary>
+        /// Raised (with a user-readable reason) when NDI cannot start, so the host app can tell the user.
+        /// This library cannot reference the app, hence the event. May be raised on any thread.
+        /// </summary>
+        public static event Action<string>? InitializationFailed;
+
         public NDISendContainer()
         {
             if (Design.IsDesignMode)
@@ -334,6 +340,7 @@ Description("Function to determine whether the content requires high resolution 
                     // you can check this directly with a call to NDIlib.is_supported_CPU()
                     //MessageBox.Show("Cannot run NDI");
                     Log.Warning("[NDI] NDIlib.initialize() returned false - NDI output unavailable (unsupported CPU?)");
+                    InitializationFailed?.Invoke("The NDI library could not start (the CPU may not be supported).");
                 }
 
                 NdiNameProperty.Changed.Subscribe(OnNdiSenderPropertyChanged);
@@ -345,6 +352,7 @@ Description("Function to determine whether the content requires high resolution 
             catch (DllNotFoundException ex)
             {
                 Log.Error(ex, "[NDI] Processing.NDI.Lib native DLL not found - NDI output disabled");
+                InitializationFailed?.Invoke("The NDI library (Processing.NDI.Lib) was not found.");
                 return;
             }
             catch (Exception ex)
@@ -353,6 +361,7 @@ Description("Function to determine whether the content requires high resolution 
                 // you can check this directly with a call to NDIlib.is_supported_CPU()
                 //MessageBox.Show("Cannot run NDI");
                 Log.Error(ex, "[NDI] Initialization failed");
+                InitializationFailed?.Invoke($"NDI failed to start: {ex.Message}");
                 throw;
             }
 

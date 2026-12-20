@@ -9,9 +9,6 @@ namespace HandsLiftedApp.Core.Services
     /// <summary>A native library the app needs, and what stops working without it.</summary>
     public sealed record NativeDependency(string FileName, string Feature);
 
-    /// <summary>A dialog to show the user once at startup.</summary>
-    public sealed record StartupWarning(string Title, string Message);
-
     /// <summary>
     /// Startup check that the native DLLs the app ships beside its exe are really there.
     /// They are copied by project-reference <c>None</c> items, which a publish can silently drop
@@ -46,16 +43,17 @@ namespace HandsLiftedApp.Core.Services
             return new StartupWarning("Some app files are missing", sb.ToString());
         }
 
-        /// <summary>Runs the check for the current platform and logs what it found.</summary>
-        public static StartupWarning? CheckCurrentInstall()
+        /// <summary>Runs the check for the current platform, logs what it found and reports it to <see cref="StartupIssues"/>.</summary>
+        public static void CheckCurrentInstall()
         {
-            if (!OperatingSystem.IsWindows()) return null;
+            if (!OperatingSystem.IsWindows()) return;
 
             var dir = AppContext.BaseDirectory;
             var missing = FindMissing(dir, RequiredOnWindows);
             foreach (var d in missing)
                 Serilog.Log.Warning("Native dependency missing: {File} ({Feature}) not found in {Dir}", d.FileName, d.Feature, dir);
-            return BuildWarning(dir, missing);
+            if (BuildWarning(dir, missing) is { } w)
+                StartupIssues.Report(StartupIssues.MissingFilesKey, w.Title, w.Message);
         }
     }
 }
