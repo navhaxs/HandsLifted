@@ -168,6 +168,13 @@ Read MPV documentation:
             {
                 var errorMessage = libmpv.mpv_error_string(e.Error);
                 Log.Error("[VideoSlide] Decode failure for {FilePath}: {Reason}", SourceMediaFilePath, errorMessage);
+
+                // mpv raises EndFile on its own thread; MainWindow marshals toasts to the UI thread.
+                MessageBus.Current.SendMessage(new HandsLiftedApp.Core.Models.UI.ToastMessage
+                {
+                    Text = $"Couldn't play \"{System.IO.Path.GetFileName(SourceMediaFilePath)}\": {errorMessage}",
+                    DurationMs = 5000
+                });
             }
         }
 
