@@ -320,13 +320,16 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                 .Subscribe(_ =>
                 {
                     RaiseForwardedPropertiesChanged();
-                    // Content changed on the shared song — force the Cached == null re-render sweep
-                    // (existing gotcha: reassigning a watched property alone doesn't guarantee a
-                    // re-render if the subscription chain doesn't happen to fire for it).
-                    foreach (var slide in Slides.OfType<SongSlideInstance>())
-                        slide.Cached = null;
+                    // Content changed on the shared song — force a re-render of every slide (existing
+                    // gotcha: reassigning a watched property alone doesn't guarantee a re-render if the
+                    // subscription chain doesn't happen to fire for it). Queue them rather than nulling
+                    // Cached: each Render swaps the bitmap in when ready, so the image of the live slide
+                    // is never blanked in between (e.g. when verses are only reordered).
+                    var toRerender = Slides.OfType<SongSlideInstance>().Cast<IRenderable>().ToList();
                     if (TitleSlide is SongTitleSlideInstance titleInst)
-                        titleInst.Cached = null;
+                        toRerender.Add(titleInst);
+                    if (toRerender.Count > 0)
+                        Globals.Instance.SlideRenderQueue.EnqueueBatch(toRerender);
                     debounceDispatcher.Debounce(() => UpdateStanzaSlides());
                 });
 
@@ -536,6 +539,9 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                         return;
                     }
 
+                    var oldLiveIndex = SelectedSlideIndex;
+                    var liveSlide = oldLiveIndex >= 0 ? Slides.ElementAtOrDefault(oldLiveIndex) : null;
+
                     var newSlides = new TrulyObservableCollection<Slide>();
                     foreach (var existingSlide in Slides)
                     {
@@ -656,9 +662,17 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                     // StanzaSlides.RemoveAt(0);
                     Log.Debug("Generated Stanza Slides. Count={Count} SongId={SongId} PlaylistItemUuid={ItemUuid} in {GenerateMs} ms",
                         newSlides.Count, SongId, UUID, generateTimer.ElapsedMilliseconds);
-                    StanzaSlides = newSlides;
-                    // this.RaisePropertyChanged("StanzaSlides");
+                    // Keep the live slide live across a reorder: slide objects are reused by id, so find where
+                    // the live one moved to and update the index together with the collection (backing fields
+                    // first, then raise) so ActiveSlide never resolves to a different slide in between.
+                    var newLiveIndex = liveSlide != null ? newSlides.IndexOf(liveSlide) : -1;
+                    _stanzaSlides = newSlides;
+                    this.RaisePropertyChanged(nameof(StanzaSlides));
+                    if (newLiveIndex >= 0)
+                        _selectedSlideIndex = newLiveIndex;
                     this.RaisePropertyChanged("Slides");
+                    if (newLiveIndex >= 0 && newLiveIndex != oldLiveIndex)
+                        this.RaisePropertyChanged(nameof(SelectedSlideIndex));
                     // Enqueue newly created slides for background thumbnail generation.
                     // Cached == null identifies slides created this call (existing slides keep their cached bitmap).
                     toRender = new System.Collections.Generic.List<IRenderable>();

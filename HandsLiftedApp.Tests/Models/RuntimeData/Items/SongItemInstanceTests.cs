@@ -208,6 +208,33 @@ namespace HandsLiftedApp.Tests.Models.RuntimeData.Items
             Assert.AreEqual("(Missing Song)", placeholder.Text);
         }
 
+        // Regression: reordering the verses of a live song must not change the live slide. The slide objects are
+        // reused (matched by id), so the selected index has to follow the live slide to its new position.
+        [TestMethod]
+        public void ReorderingArrangement_KeepsLiveSlideSelected()
+        {
+            var v1 = new HandsLiftedApp.Data.Models.Items.SongStanza { Name = "Verse 1", Lyrics = "one" };
+            var v2 = new HandsLiftedApp.Data.Models.Items.SongStanza { Name = "Verse 2", Lyrics = "two" };
+            var v3 = new HandsLiftedApp.Data.Models.Items.SongStanza { Name = "Verse 3", Lyrics = "three" };
+            var song = new HandsLiftedApp.Data.Models.Items.SongItem { Title = "Reorder" };
+            song.Stanzas.Add(v1);
+            song.Stanzas.Add(v2);
+            song.Stanzas.Add(v3);
+            song.Arrangement = new System.Collections.ObjectModel.ObservableCollection<Guid> { v1.Id, v2.Id, v3.Id };
+            Globals.Instance.SongLibraryIndex.Register(song, "irrelevant.xml", "irrelevant");
+            var instance = new SongItemInstance(null) { SongId = song.UUID };
+            instance.GenerateSlides();
+
+            var live = instance.Slides.OfType<HandsLiftedApp.Data.Slides.SongSlideInstance>().First(s => s.Text == "two");
+            instance.SelectedSlideIndex = instance.Slides.IndexOf(live);
+
+            song.Arrangement.Move(1, 2); // v1, v3, v2: the live verse moves down one
+            instance.GenerateSlides();
+
+            Assert.AreSame(live, instance.Slides[instance.SelectedSlideIndex],
+                "SelectedSlideIndex must follow the live slide when slides are reordered");
+        }
+
         [TestMethod]
         public void UnassignedSongId_GeneratesNoPlaceholderSlide()
         {
