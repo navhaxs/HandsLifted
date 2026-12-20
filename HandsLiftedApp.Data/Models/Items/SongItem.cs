@@ -1,4 +1,4 @@
-﻿using Avalonia.Media;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Utils;
 using ReactiveUI;
 using System;
@@ -142,15 +142,15 @@ namespace HandsLiftedApp.Data.Models.Items
                 }
                 else if (Name != null && Name.ToLower().StartsWith("chorus"))
                 {
-                    return maybeStepDown(Color.Parse("#ded9fa")).ToString();
+                    return maybeStepDown(ArgbColor.Parse("#ded9fa")).ToString();
                 }
                 else if (Name != null && Name.ToLower().StartsWith("verse"))
                 {
-                    return maybeStepDown(Color.Parse("#d9ecff")).ToString();
+                    return maybeStepDown(ArgbColor.Parse("#d9ecff")).ToString();
                 }
                 else if (Name != null && Name.ToLower().StartsWith("bridge"))
                 {
-                    return maybeStepDown(Color.Parse("#F7D7E3")).ToString();
+                    return maybeStepDown(ArgbColor.Parse("#F7D7E3")).ToString();
                 }
                 else
                 {
@@ -161,7 +161,7 @@ namespace HandsLiftedApp.Data.Models.Items
             set => this.RaiseAndSetIfChanged(ref colour, value);
         }
 
-        private Color maybeStepDown(Color c)
+        private ArgbColor maybeStepDown(ArgbColor c)
         {
             Regex regex = new Regex(@"(\d+)$",
                         RegexOptions.Compiled |

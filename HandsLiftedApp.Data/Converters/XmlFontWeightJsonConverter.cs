@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using Newtonsoft.Json;
-using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Types;
 
 public class XmlFontWeightJsonConverter : JsonConverter<XmlFontWeight>
@@ -19,7 +18,7 @@ public class XmlFontWeightJsonConverter : JsonConverter<XmlFontWeight>
         if (reader.TokenType == JsonToken.String)
         {
             string weightName = reader.Value.ToString();
-            if (Enum.TryParse<FontWeight>(weightName, true, out FontWeight fontWeight))
+            if (Enum.TryParse<SlideFontWeight>(weightName, true, out SlideFontWeight fontWeight))
             {
                 return new XmlFontWeight(fontWeight);
             }

@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -132,10 +133,10 @@ public class CustomSlideToolbarTests
 
         Assert.AreNotEqual(true, bold.IsChecked);
         bold.IsChecked = true;
-        Assert.AreEqual(FontWeight.Bold, text.FontWeight);
+        Assert.AreEqual(SlideFontWeight.Bold, text.FontWeight);
 
         bold.IsChecked = false;
-        Assert.AreEqual(FontWeight.Normal, text.FontWeight);
+        Assert.AreEqual(SlideFontWeight.Normal, text.FontWeight);
         return Task.CompletedTask;
     });
 

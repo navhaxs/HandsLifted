@@ -1,4 +1,5 @@
 // HandsLiftedApp.Tests/Render/Skia/Builders/ThemeBackgroundSpecBuilderTests.cs
+using HandsLiftedApp.Data.Data.Models.Types;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
@@ -17,7 +18,7 @@ public class ThemeBackgroundSpecBuilderTests
 
     private static BaseSlideTheme MakeTheme(int opacity = 100, string? image = null) => new()
     {
-        BackgroundColour = AvaloniaColors.Blue,
+        BackgroundColour = ArgbColor.Parse("Blue"),
         BackgroundOpacity = opacity,
         BackgroundGraphicFilePath = image,
     };
@@ -74,7 +75,7 @@ public class ThemeBackgroundSpecBuilderTests
     public void Motion_ColourWithOwnAlpha_IsScaledNotReplaced()
     {
         var theme = MakeTheme(opacity: 50);
-        theme.BackgroundColour = AvaloniaColor.FromArgb(200, 0, 0, 255);
+        theme.BackgroundColour = ArgbColor.FromArgb(200, 0, 0, 255);
 
         var bg = ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground: true);
 

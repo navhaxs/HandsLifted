@@ -1,4 +1,3 @@
-﻿using Avalonia.Media;
 using ReactiveUI;
 using System;
 using System.Xml.Serialization;
@@ -19,10 +18,10 @@ namespace HandsLiftedApp.Data.Models.Items
             Title = "My new comment";
         }
 
-        public XmlColor GroupColour = Color.Parse("#4d347f");
+        public XmlColor GroupColour = ArgbColor.Parse("#4d347f");
 
         // See SectionHeadingItem: a derived view of GroupColour, must not be XML-serialized.
         [XmlIgnore]
-        public Color ItemGroupAvaloniaColor { get => GroupColour; set => this.RaiseAndSetIfChanged(ref GroupColour, value); }
+        public ArgbColor ItemGroupArgb { get => GroupColour; set => this.RaiseAndSetIfChanged(ref GroupColour, value); }
     }
 }

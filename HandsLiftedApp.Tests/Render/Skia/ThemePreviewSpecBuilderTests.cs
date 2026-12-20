@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -20,8 +21,8 @@ public class ThemePreviewSpecBuilderTests
     {
         Type = type,
         FontSize = 60,
-        BackgroundColour = Colors.Red,
-        TextColour = Colors.White,
+        BackgroundColour = ArgbColor.Parse("Red"),
+        TextColour = ArgbColor.Parse("White"),
     };
 
     [TestMethod]

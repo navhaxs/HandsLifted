@@ -207,7 +207,7 @@
         </Style>
 
         <Style Selector="ListBoxItem Border.SectionHeadingBorder" x:DataType="items:SectionHeadingItem">
-            <Setter Property="BorderBrush" Value="{Binding ItemGroupAvaloniaColor, Converter={StaticResource ColorToDarkLuminanceBrush}, FallbackValue='#9a93cd'}" />
+            <Setter Property="BorderBrush" Value="{Binding ItemGroupArgb, Converter={StaticResource ColorToDarkLuminanceBrush}, FallbackValue='#9a93cd'}" />
             <Setter Property="Background" Value="{DynamicResource GroupHeadingBackground}" />
         </Style>
 

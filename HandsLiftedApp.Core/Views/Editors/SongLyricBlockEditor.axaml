@@ -6,6 +6,7 @@
     x:Class="HandsLiftedApp.Core.Views.Editors.SongLyricBlockEditor"
     x:DataType="editor:SongEditorViewModel"
     xmlns="https://github.com/avaloniaui"
+    xmlns:dtc="clr-namespace:HandsLiftedApp.Controls.Converters;assembly=HandsLiftedApp.Controls"
     xmlns:behaviours="clr-namespace:HandsLiftedApp.Controls.Behaviours;assembly=HandsLiftedApp.Controls"
     xmlns:converters="clr-namespace:HandsLiftedApp.Controls.Converters;assembly=HandsLiftedApp.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -189,11 +190,11 @@
                                                      <Grid
                                                          Height="130"
                                                          Width="130"
-                                                         Background="{Binding BackgroundAvaloniaColour, Converter={StaticResource XmlColorToBrush}}">
+                                                         Background="{Binding BackgroundArgb, Converter={StaticResource XmlColorToBrush}}">
                                                          <TextBlock Text="A"
                                                                     FontSize="80"
                                                                     Margin="20"
-                                                                    FontFamily="{Binding FontFamilyAsAvalonia, FallbackValue='Arial'}"
+                                                                    FontFamily="{Binding FontFamilyAsText, Converter={x:Static dtc:FontFamilyTextConverter.Instance}}"
                                                                     FontWeight="SemiBold" />
                                                      </Grid>
                                                  </Viewbox>

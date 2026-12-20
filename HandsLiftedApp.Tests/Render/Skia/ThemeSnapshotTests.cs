@@ -23,8 +23,8 @@ public class ThemeSnapshotTests
         {
             FontFamilyAsText = "Arial",
             FontSize = 90,
-            TextColour = Colors.White,
-            BackgroundColour = Color.Parse("#14213d"),
+            TextColour = ArgbColor.Parse("White"),
+            BackgroundColour = ArgbColor.Parse("#14213d"),
         };
         configure?.Invoke(theme);
         Dispatcher.UIThread.RunJobs();   // let the derived LineHeight / italic settle
@@ -54,10 +54,10 @@ public class ThemeSnapshotTests
     {
         var snap = Theme(t =>
         {
-            t.FontWeight = (XmlFontWeight)FontWeight.Bold;
-            t.FontStyle = FontStyle.Italic;
+            t.FontWeight = (XmlFontWeight)SlideFontWeight.Bold;
+            t.FontStyle = SlideFontStyle.Italic;
             t.LineHeightEm = 1.6M;
-            t.TextAlignment = TextAlignment.Right;
+            t.TextAlignment = SlideTextAlignment.Right;
             t.AutofitEnabled = false;
             t.TitleFontSize = 110;
             t.CopyrightFontSize = 40;
@@ -65,7 +65,7 @@ public class ThemeSnapshotTests
             t.DropShadowOffsetX = 5;
             t.DropShadowOffsetY = 6;
             t.DropShadowBlurRadius = 8;
-            t.DropShadowAvaloniaColour = Colors.Red;
+            t.DropShadowArgb = ArgbColor.Parse("Red");
             t.BackgroundGraphicFilePath = "bg.png";
             t.BackgroundOpacity = 40;
         }).ToSnapshot();

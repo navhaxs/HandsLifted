@@ -141,8 +141,7 @@ namespace HandsLiftedApp.Core.Views.Editors
         private void FontElement_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (string.IsNullOrEmpty(e.PropertyName)
-                || e.PropertyName == nameof(TextElement.FontFamilyAsText)
-                || e.PropertyName == nameof(TextElement.FontFamilyAsAvalonia))
+                || e.PropertyName == nameof(TextElement.FontFamilyAsText))
                 SyncFontBox();
         }
 

@@ -1,4 +1,3 @@
-﻿using Avalonia.Animation;
 using ReactiveUI;
 using System;
 using System.Xml.Serialization;
@@ -25,11 +24,6 @@ namespace HandsLiftedApp.Data.Slides
         // public Guid ParentItemUUID { get; set; }
         public abstract string? SlideLabel { get; }
         public abstract string? SlideText { get; }
-
-        // slide-override: page transition
-        private IPageTransition? _pageTransition;
-        [XmlIgnore]
-        public IPageTransition? PageTransition { get => _pageTransition; set => this.RaiseAndSetIfChanged(ref _pageTransition, value); }
 
         private bool _isHidden;
 

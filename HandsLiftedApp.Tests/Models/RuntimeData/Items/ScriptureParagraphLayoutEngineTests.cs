@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Media;
@@ -14,8 +15,8 @@ public class ScriptureParagraphLayoutEngineTests
     private static BaseSlideTheme MakeTheme(int fontSize = 60) => new BaseSlideTheme
     {
         FontSize = fontSize,
-        TextColour = Colors.White,
-        BackgroundColour = Colors.Black,
+        TextColour = ArgbColor.Parse("White"),
+        BackgroundColour = ArgbColor.Parse("Black"),
     };
 
     private static List<ScriptureVerseRef> MakeVerses(params (int chapter, int verse, string text)[] verses) =>

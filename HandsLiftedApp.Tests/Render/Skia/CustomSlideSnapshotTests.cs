@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using Avalonia.Media;
 using Avalonia.Threading;
 using HandsLiftedApp.Core.Render.Skia;
@@ -31,15 +32,15 @@ public class CustomSlideSnapshotTests
     {
         var slide = new CustomSlideModel
         {
-            BackgroundAvaloniaColour = Color.Parse("#112233"),
+            BackgroundArgb = ArgbColor.Parse("#112233"),
             BackgroundGraphicFilePath = "bg.png",
         };
         slide.SlideElements.Add(new TextElement
         {
             X = 10, Y = 20, Width = 300, Height = 200, Text = "Hi", FontFamilyAsText = "Face", FontSize = 50,
-            FontWeight = FontWeight.Bold, Italic = true, Underline = true,
-            TextAlignment = TextAlignment.Right, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
-            ForegroundAvaloniaColour = Color.Parse("#ffffff"), BackgroundAvaloniaColour = Color.Parse("#80ff0000"),
+            FontWeight = SlideFontWeight.Bold, Italic = true, Underline = true,
+            TextAlignment = SlideTextAlignment.Right, VerticalAlignment = SlideVerticalAlignment.Bottom,
+            ForegroundArgb = ArgbColor.Parse("#ffffff"), BackgroundArgb = ArgbColor.Parse("#80ff0000"),
         });
         slide.SlideElements.Add(new ImageElement { X = 1, Y = 2, Width = 3, Height = 4, FilePath = "pic.png" });
         Dispatcher.UIThread.RunJobs();
@@ -67,9 +68,9 @@ public class CustomSlideSnapshotTests
     [TestMethod]
     public Task ToSnapshot_OnlyBoldIsBold_AndUnknownHorizontalAlignmentIsLeft() => DispatcherTestThread.Run(() =>
     {
-        var semi = new TextElement { FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Start };
-        var normal = new TextElement { FontWeight = FontWeight.Normal, TextAlignment = TextAlignment.Left };
-        var center = new TextElement { TextAlignment = TextAlignment.Center };
+        var semi = new TextElement { FontWeight = SlideFontWeight.SemiBold, TextAlignment = SlideTextAlignment.Start };
+        var normal = new TextElement { FontWeight = SlideFontWeight.Normal, TextAlignment = SlideTextAlignment.Left };
+        var center = new TextElement { TextAlignment = SlideTextAlignment.Center };
 
         Assert.IsFalse(semi.ToSnapshot().Bold);
         Assert.IsFalse(normal.ToSnapshot().Bold);
@@ -82,11 +83,11 @@ public class CustomSlideSnapshotTests
     [TestMethod]
     public Task ModelDraw_HideTextOf_MatchesSnapshotDraw() => DispatcherTestThread.Run(() =>
     {
-        var slide = new CustomSlideModel { BackgroundAvaloniaColour = Color.Parse("#112233") };
+        var slide = new CustomSlideModel { BackgroundArgb = ArgbColor.Parse("#112233") };
         var el = new TextElement
         {
             X = 100, Y = 100, Width = 600, Height = 300, Text = "Hello", FontFamilyAsText = "Arial", FontSize = 60,
-            BackgroundAvaloniaColour = Color.Parse("#ff0000"), ForegroundAvaloniaColour = Colors.White,
+            BackgroundArgb = ArgbColor.Parse("#ff0000"), ForegroundArgb = ArgbColor.Parse("White"),
         };
         slide.SlideElements.Add(el);
         Dispatcher.UIThread.RunJobs();

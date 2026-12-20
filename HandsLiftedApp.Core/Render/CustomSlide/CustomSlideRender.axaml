@@ -1,4 +1,5 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
+    xmlns:dtc="clr-namespace:HandsLiftedApp.Controls.Converters;assembly=HandsLiftedApp.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -10,7 +11,7 @@
              PointerPressed="InputElement_OnPointerPressed"
              Height="1080"
              Width="1920"
-             Background="{Binding BackgroundAvaloniaColour}"
+             Background="{Binding BackgroundArgb, Converter={x:Static dtc:XmlColorToBrushConverter.Instance}}"
              IsHitTestVisible="False"
              x:Class="HandsLiftedApp.Core.Render.CustomSlide.CustomSlideRender">
     <UserControl.Resources>
@@ -19,7 +20,7 @@
     </UserControl.Resources>
 
     <Grid
-        Background="{Binding BackgroundAvaloniaColour, Converter={StaticResource ColorToBrush}, FallbackValue='Black'}">
+        Background="{Binding BackgroundArgb, Converter={x:Static dtc:XmlColorToBrushConverter.Instance}, FallbackValue='Black'}">
         <Border x:Name="BackgroundBorder">
             <Canvas x:Name="Root" />
         </Border>

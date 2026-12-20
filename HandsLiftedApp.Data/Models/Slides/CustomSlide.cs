@@ -1,10 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Net.Mime;
 using System.Runtime.Serialization;
 using System.Text;
 using System.Xml.Serialization;
-using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Data.Slides;
@@ -37,10 +36,10 @@ namespace HandsLiftedApp.Data.Data.Models.Slides
         
         // TODO - gradient
         [DataMember]
-        public XmlColor BackgroundColour = Color.Parse("#4d347f");
+        public XmlColor BackgroundColour = ArgbColor.Parse("#4d347f");
 
         [XmlIgnore]
-        public Color BackgroundAvaloniaColour
+        public ArgbColor BackgroundArgb
         {
             get => BackgroundColour;
             set => this.RaiseAndSetIfChanged(ref BackgroundColour, value);

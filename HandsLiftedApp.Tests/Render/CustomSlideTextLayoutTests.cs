@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using HandsLiftedApp.Controls.Extensions;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Tests.TestSupport;
@@ -18,7 +19,7 @@ public class CustomSlideTextLayoutTests
         VerticalAlignment v = VerticalAlignment.Top, int width = 800) => new()
     {
         X = 100, Y = 50, Width = width, Height = 400, Text = text, FontSize = 40,
-        TextAlignment = align, VerticalAlignment = v,
+        TextAlignment = align.ToData(), VerticalAlignment = v.ToData(),
     };
 
     private static System.Collections.Generic.IReadOnlyList<LayoutLine> Run(TextElement el)

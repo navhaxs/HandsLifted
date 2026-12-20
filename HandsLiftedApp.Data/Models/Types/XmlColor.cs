@@ -2,7 +2,6 @@
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
-using Avalonia.Media;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -14,48 +13,48 @@ namespace HandsLiftedApp.Data.Data.Models.Types
     [JsonConverter(typeof(XmlColorJsonConverter))]
     public class XmlColor : IXmlSerializable
     {
-        private Color m_value = Colors.Black;
+        private ArgbColor m_value = ArgbColor.Black;
 
         public XmlColor() { }
-        public XmlColor(Color source) { m_value = source; }
+        public XmlColor(ArgbColor source) { m_value = source; }
 
-        public static implicit operator Color?(XmlColor o)
+        public static implicit operator ArgbColor?(XmlColor o)
         {
-            return o == null ? default(Color?) : o.m_value;
+            return o == null ? default(ArgbColor?) : o.m_value;
         }
 
         public static implicit operator XmlColor?(string colorAsString)
         {
             try
             {
-                return new XmlColor(Color.Parse(colorAsString)); // convert "colorAsString" to Color
+                return new XmlColor(ArgbColor.Parse(colorAsString)); // convert "colorAsString" to a colour
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                // Log
-                return new XmlColor(Colors.Transparent); // set default color if parsing fails (e.g. if colorAsString is empty)
+                return new XmlColor(ArgbColor.Transparent); // set default colour if parsing fails (e.g. if colorAsString is empty)
             }
         }
 
-        public static implicit operator XmlColor(Color? o)
+        public static implicit operator XmlColor(ArgbColor? o)
         {
             return o == null ? null : new XmlColor(o.Value);
         }
 
-        public static implicit operator Color(XmlColor o)
+        public static implicit operator ArgbColor(XmlColor o)
         {
-            return o == null ? default(Color) : o.m_value;
+            return o == null ? default(ArgbColor) : o.m_value;
         }
 
-        public static implicit operator XmlColor(Color o)
+        public static implicit operator XmlColor(ArgbColor o)
         {
-            return o == default(Color) ? null : new XmlColor(o);
+            return o == default(ArgbColor) ? null : new XmlColor(o);
         }
+
+        public override string ToString() => m_value.ToString();
 
         public void WriteXml(XmlWriter writer)
         {
-            string colorAsString = m_value.ToString(); // convert Color to string
-            writer.WriteString(colorAsString);
+            writer.WriteString(m_value.ToString());
         }
 
         public void ReadXml(XmlReader reader)
@@ -64,12 +63,11 @@ namespace HandsLiftedApp.Data.Data.Models.Types
 
             try
             {
-                this.m_value = Color.Parse(colorAsString); // convert "colorAsString" to Color
+                this.m_value = ArgbColor.Parse(colorAsString);
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                // Log
-                this.m_value = Colors.Transparent; // set default color if parsing fails (e.g. if colorAsString is empty)
+                this.m_value = ArgbColor.Transparent; // set default colour if parsing fails (e.g. if colorAsString is empty)
             }
         }
 
@@ -83,7 +81,7 @@ namespace HandsLiftedApp.Data.Data.Models.Types
     {
         public override void WriteJson(JsonWriter writer, XmlColor value, JsonSerializer serializer)
         {
-            writer.WriteValue(((Color)value).ToString());
+            writer.WriteValue(((ArgbColor)value).ToString());
         }
 
         public override XmlColor ReadJson(JsonReader reader, Type objectType, XmlColor existingValue,
@@ -96,15 +94,15 @@ namespace HandsLiftedApp.Data.Data.Models.Types
             var colorAsString = token.Type == JTokenType.String ? token.Value<string>() : null;
 
             if (string.IsNullOrEmpty(colorAsString))
-                return new XmlColor(Colors.Transparent);
+                return new XmlColor(ArgbColor.Transparent);
 
             try
             {
-                return new XmlColor(Color.Parse(colorAsString));
+                return new XmlColor(ArgbColor.Parse(colorAsString));
             }
             catch (Exception)
             {
-                return new XmlColor(Colors.Transparent);
+                return new XmlColor(ArgbColor.Transparent);
             }
         }
     }

@@ -1,10 +1,9 @@
-﻿using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using System;
 using System.IO;
 using System.Xml;
 using System.Xml.Serialization;
-using Avalonia.Logging;
 
 namespace HandsLiftedApp.Utils
 {

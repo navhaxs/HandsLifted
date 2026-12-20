@@ -1,4 +1,5 @@
 using System;
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -139,7 +140,7 @@ namespace HandsLiftedApp.Core.Undo
 
         private void Write(SlideSnapshot target)
         {
-            if (_slide.BackgroundAvaloniaColour != target.Background) _slide.BackgroundAvaloniaColour = target.Background;
+            if (_slide.BackgroundArgb != target.Background) _slide.BackgroundArgb = target.Background;
             if (_slide.BackgroundGraphicFilePath != target.BackgroundGraphic)
                 _slide.BackgroundGraphicFilePath = target.BackgroundGraphic;
 
@@ -221,12 +222,12 @@ namespace HandsLiftedApp.Core.Undo
     /// <summary>The editable state of a custom slide, with value equality.</summary>
     internal sealed class SlideSnapshot : IEquatable<SlideSnapshot>
     {
-        public Color Background { get; }
+        public ArgbColor Background { get; }
         public string? BackgroundGraphic { get; }
         public IReadOnlyList<ElementState> Elements { get; }
         private readonly string _key;
 
-        private SlideSnapshot(Color background, string? graphic, IReadOnlyList<ElementState> elements)
+        private SlideSnapshot(ArgbColor background, string? graphic, IReadOnlyList<ElementState> elements)
         {
             Background = background;
             BackgroundGraphic = graphic;
@@ -235,7 +236,7 @@ namespace HandsLiftedApp.Core.Undo
         }
 
         public static SlideSnapshot Of(CustomSlide slide) => new(
-            slide.BackgroundAvaloniaColour,
+            slide.BackgroundArgb,
             slide.BackgroundGraphicFilePath,
             slide.SlideElements.Select(ElementState.Of).ToList());
 
@@ -304,8 +305,8 @@ namespace HandsLiftedApp.Core.Undo
             {
                 X = t.X, Y = t.Y, Width = t.Width, Height = t.Height, Text = t.Text, FontFamily = t.FontFamilyAsText,
                 FontWeight = t.FontWeight, FontSize = t.FontSize, TextAlignment = t.TextAlignment,
-                VerticalAlignment = t.VerticalAlignment, Foreground = t.ForegroundAvaloniaColour,
-                Background = t.BackgroundAvaloniaColour, LineHeightEm = t.LineHeightEm,
+                VerticalAlignment = t.VerticalAlignment, Foreground = t.ForegroundArgb,
+                Background = t.BackgroundArgb, LineHeightEm = t.LineHeightEm,
                 Italic = t.Italic, Underline = t.Underline
             },
             ImageElement i => new ImageState { X = i.X, Y = i.Y, Width = i.Width, Height = i.Height, FilePath = i.FilePath },
@@ -346,12 +347,12 @@ namespace HandsLiftedApp.Core.Undo
     {
         public string Text { get; init; } = "";
         public string FontFamily { get; init; } = "";
-        public FontWeight FontWeight { get; init; }
+        public SlideFontWeight FontWeight { get; init; }
         public int FontSize { get; init; }
-        public Avalonia.Media.TextAlignment TextAlignment { get; init; }
-        public Avalonia.Layout.VerticalAlignment VerticalAlignment { get; init; }
-        public Color Foreground { get; init; }
-        public Color Background { get; init; }
+        public SlideTextAlignment TextAlignment { get; init; }
+        public SlideVerticalAlignment VerticalAlignment { get; init; }
+        public ArgbColor Foreground { get; init; }
+        public ArgbColor Background { get; init; }
         public decimal LineHeightEm { get; init; }
         public bool Italic { get; init; }
         public bool Underline { get; init; }
@@ -377,8 +378,8 @@ namespace HandsLiftedApp.Core.Undo
             if (t.FontSize != FontSize) t.FontSize = FontSize;
             if (t.TextAlignment != TextAlignment) t.TextAlignment = TextAlignment;
             if (t.VerticalAlignment != VerticalAlignment) t.VerticalAlignment = VerticalAlignment;
-            if (t.ForegroundAvaloniaColour != Foreground) t.ForegroundAvaloniaColour = Foreground;
-            if (t.BackgroundAvaloniaColour != Background) t.BackgroundAvaloniaColour = Background;
+            if (t.ForegroundArgb != Foreground) t.ForegroundArgb = Foreground;
+            if (t.BackgroundArgb != Background) t.BackgroundArgb = Background;
             if (t.LineHeightEm != LineHeightEm) t.LineHeightEm = LineHeightEm;
             if (t.Italic != Italic) t.Italic = Italic;
             if (t.Underline != Underline) t.Underline = Underline;

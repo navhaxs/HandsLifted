@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -74,18 +75,18 @@ public class TextElementStyleTests
         Assert.IsFalse(element.IsBold);
 
         element.IsBold = true;
-        Assert.AreEqual(FontWeight.Bold, element.FontWeight);
+        Assert.AreEqual(SlideFontWeight.Bold, element.FontWeight);
         Assert.IsTrue(element.IsBold);
         CollectionAssert.Contains(raised, "IsBold");
 
         raised.Clear();
-        element.FontWeight = FontWeight.Normal; // e.g. undo writing FontWeight directly
+        element.FontWeight = SlideFontWeight.Normal; // e.g. undo writing FontWeight directly
         Assert.IsFalse(element.IsBold);
         CollectionAssert.Contains(raised, "IsBold");
 
         element.IsBold = true;
         element.IsBold = false;
-        Assert.AreEqual(FontWeight.Normal, element.FontWeight);
+        Assert.AreEqual(SlideFontWeight.Normal, element.FontWeight);
         return Task.CompletedTask;
     });
 }

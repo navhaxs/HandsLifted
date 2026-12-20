@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using Avalonia.Media;
 using Avalonia.Threading;
 using HandsLiftedApp.Core.Render.Skia;
@@ -49,7 +50,7 @@ public class RenderServicesTests
     {
         var fonts = new RecordingFonts();
         RenderServices.Fonts = fonts;
-        var el = new TextElement { FontFamilyAsText = "Custom Face", FontWeight = FontWeight.Bold, Italic = true };
+        var el = new TextElement { FontFamilyAsText = "Custom Face", FontWeight = SlideFontWeight.Bold, Italic = true };
 
         using var font = CustomSlideTextLayout.CreateFont(el);
 

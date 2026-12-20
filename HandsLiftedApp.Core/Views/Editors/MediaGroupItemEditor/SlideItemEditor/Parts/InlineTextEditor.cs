@@ -1,6 +1,8 @@
 using System;
 using System.ComponentModel;
 using Avalonia;
+using HandsLiftedApp.Data.Data.Models.Types;
+using HandsLiftedApp.Controls.Extensions;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
@@ -89,24 +91,24 @@ namespace HandsLiftedApp.Core.Views.Editors
                 ? FontFamily.Default
                 : new FontFamily(el.FontFamilyAsText);
             box.FontSize = el.FontSize;
-            box.FontWeight = el.FontWeight;
+            box.FontWeight = el.FontWeight.ToAvalonia();
             box.FontStyle = el.Italic ? FontStyle.Italic : FontStyle.Normal;
             // Underline is not shown while typing: Avalonia's TextBox/TextPresenter have no TextDecorations.
 
-            var foreground = new SolidColorBrush(el.ForegroundAvaloniaColour);
+            var foreground = new SolidColorBrush(el.ForegroundArgb.ToAvalonia());
             box.Foreground = foreground;
             box.CaretBrush = foreground;
             // The canvas still draws the element's fill underneath (only its text is hidden while editing). An opaque
             // fill is repeated here so the box is solid even before the canvas redraws; a see-through one is not, or
             // it would be blended twice and visibly darken while typing.
-            var fill = el.BackgroundAvaloniaColour;
+            var fill = el.BackgroundArgb.ToAvalonia();
             box.Background = fill.A == 255 ? new SolidColorBrush(fill) : Brushes.Transparent;
 
-            box.TextAlignment = el.TextAlignment;
+            box.TextAlignment = el.TextAlignment.ToAvalonia();
             box.VerticalContentAlignment = el.VerticalAlignment switch
             {
-                VerticalAlignment.Center => VerticalAlignment.Center,
-                VerticalAlignment.Bottom => VerticalAlignment.Bottom,
+                SlideVerticalAlignment.Center => VerticalAlignment.Center,
+                SlideVerticalAlignment.Bottom => VerticalAlignment.Bottom,
                 _ => VerticalAlignment.Top, // Top, and Stretch (the Skia layout draws Stretch from the top)
             };
             box.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -228,11 +230,11 @@ namespace HandsLiftedApp.Core.Views.Editors
             // (LineHeight, Calculated*) update asynchronously and carry nothing ApplyStyle does not already compute.
             if (e.PropertyName is not (nameof(SlideElement.X) or nameof(SlideElement.Y) or nameof(SlideElement.Width)
                 or nameof(SlideElement.Height) or nameof(TextElement.FontFamilyAsText)
-                or nameof(TextElement.FontFamilyAsAvalonia) or nameof(TextElement.FontSize)
+                or nameof(TextElement.FontSize)
                 or nameof(TextElement.FontWeight) or nameof(TextElement.IsBold) or nameof(TextElement.Italic)
                 or nameof(TextElement.Underline) or nameof(TextElement.TextAlignment)
-                or nameof(TextElement.VerticalAlignment) or nameof(TextElement.ForegroundAvaloniaColour)
-                or nameof(TextElement.BackgroundAvaloniaColour) or nameof(TextElement.LineHeightEm)))
+                or nameof(TextElement.VerticalAlignment) or nameof(TextElement.ForegroundArgb)
+                or nameof(TextElement.BackgroundArgb) or nameof(TextElement.LineHeightEm)))
                 return;
 
             if (!Dispatcher.UIThread.CheckAccess())

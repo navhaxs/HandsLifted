@@ -2,19 +2,11 @@
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
-        <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
 
+    <!-- UI-free: no Avalonia here (checked by HandsLiftedApp.Tests DataProjectIsUiFreeTests). Plain ReactiveUI (no UI framework) keeps the models reactive. -->
     <ItemGroup>
-        <PackageReference Include="Avalonia" />
-        <PackageReference Include="ReactiveUI.Avalonia" />
-        <!--Condition below is needed to remove AvaloniaUI.DiagnosticsSupport package from build output in Release configuration.-->
-        <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="AvaloniaUI.DiagnosticsSupport" />
+        <PackageReference Include="ReactiveUI" />
         <PackageReference Include="Newtonsoft.Json" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <ProjectReference Include="..\HandsLiftedApp.XTransitioningContentControl\HandsLiftedApp.XTransitioningContentControl.csproj" />
     </ItemGroup>
 </Project>

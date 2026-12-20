@@ -1,4 +1,5 @@
 // HandsLiftedApp.Tests/Render/Skia/Builders/SongSlideSpecBuilderTests.cs
+using HandsLiftedApp.Data.Data.Models.Types;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Avalonia.Media;
 using HandsLiftedApp.Core.Render.Skia;
@@ -15,8 +16,8 @@ public class SongSlideSpecBuilderTests
     private static BaseSlideTheme MakeTheme() => new BaseSlideTheme
     {
         FontSize = 100,
-        TextColour = Colors.White,
-        BackgroundColour = Colors.Black,
+        TextColour = ArgbColor.Parse("White"),
+        BackgroundColour = ArgbColor.Parse("Black"),
     };
 
     [TestMethod]
@@ -135,9 +136,9 @@ public class SongSlideSpecBuilderTests
     public void Build_SideMargin_Is50px()
     {
         var left = MakeTheme();
-        left.TextAlignment = TextAlignment.Left;
+        left.TextAlignment = SlideTextAlignment.Left;
         var right = MakeTheme();
-        right.TextAlignment = TextAlignment.Right;
+        right.TextAlignment = SlideTextAlignment.Right;
 
         var leftEl = (TextLineElement)SongSlideSpecBuilder.Build("Hello", left, false).Elements[0];
         var rightEl = (TextLineElement)SongSlideSpecBuilder.Build("Hello", right, false).Elements[0];

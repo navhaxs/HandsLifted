@@ -1,4 +1,5 @@
 // HandsLiftedApp.Tests/Render/Skia/Builders/SongTitleSlideSpecBuilderTests.cs
+using HandsLiftedApp.Data.Data.Models.Types;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Avalonia.Media;
 using HandsLiftedApp.Core.Render.Skia;
@@ -16,8 +17,8 @@ public class SongTitleSlideSpecBuilderTests
     private static BaseSlideTheme MakeTheme() => new BaseSlideTheme
     {
         FontSize = 120,
-        TextColour = Colors.White,
-        BackgroundColour = Colors.Black,
+        TextColour = ArgbColor.Parse("White"),
+        BackgroundColour = ArgbColor.Parse("Black"),
     };
 
     [TestMethod]

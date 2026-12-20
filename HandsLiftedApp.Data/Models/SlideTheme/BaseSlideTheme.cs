@@ -1,5 +1,5 @@
-﻿using Avalonia.Media;
-using AvaloniaVerticalAlignment = Avalonia.Layout.VerticalAlignment;
+using TextAlignment = HandsLiftedApp.Data.Data.Models.Types.SlideTextAlignment;
+using FontStyle = HandsLiftedApp.Data.Data.Models.Types.SlideFontStyle;
 using ReactiveUI;
 using System;
 using System.Linq;
@@ -75,22 +75,22 @@ namespace HandsLiftedApp.Data.SlideTheme
                 .ToProperty(this, x => x.CalculatedCopyrightTextAlignmentRight);
 
             _calculatedTitleVerticalAlignmentTop = this.WhenAnyValue(x => x.TitleVerticalAlignment,
-                    (verticalAlignment) => verticalAlignment == AvaloniaVerticalAlignment.Top)
+                    (verticalAlignment) => verticalAlignment == SlideVerticalAlignment.Top)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .ToProperty(this, x => x.CalculatedTitleVerticalAlignmentTop);
 
             _calculatedTitleVerticalAlignmentCenter = this.WhenAnyValue(x => x.TitleVerticalAlignment,
-                    (verticalAlignment) => verticalAlignment == AvaloniaVerticalAlignment.Center)
+                    (verticalAlignment) => verticalAlignment == SlideVerticalAlignment.Center)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .ToProperty(this, x => x.CalculatedTitleVerticalAlignmentCenter);
 
             _calculatedTitleVerticalAlignmentBottom = this.WhenAnyValue(x => x.TitleVerticalAlignment,
-                    (verticalAlignment) => verticalAlignment == AvaloniaVerticalAlignment.Bottom)
+                    (verticalAlignment) => verticalAlignment == SlideVerticalAlignment.Bottom)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .ToProperty(this, x => x.CalculatedTitleVerticalAlignmentBottom);
 
             _calculatedTextFontBold = this.WhenAnyValue(x => x.FontWeight,
-                (fontWeight) => fontWeight == Avalonia.Media.FontWeight.Bold)
+                (fontWeight) => fontWeight == SlideFontWeight.Bold)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .ToProperty(this, x => x.CalculatedTextFontBold);
             
@@ -150,16 +150,8 @@ namespace HandsLiftedApp.Data.SlideTheme
             set
             {
                 this.RaiseAndSetIfChanged(ref _fontFamily, value);
-                this.RaisePropertyChanged(nameof(FontFamilyAsAvalonia));
-                this.RaisePropertyChanged(nameof(FontFamilyAsText));
+                                this.RaisePropertyChanged(nameof(FontFamilyAsText));
             }
-        }
-
-        [XmlIgnore]
-        public FontFamily FontFamilyAsAvalonia
-        {
-            get => FontFamily;
-            set { FontFamily = value; }
         }
 
         [XmlIgnore]
@@ -169,7 +161,7 @@ namespace HandsLiftedApp.Data.SlideTheme
             set { FontFamily = value; }
         }
 
-        private XmlFontWeight _fontWeight = (XmlFontWeight)Avalonia.Media.FontWeight.Normal;
+        private XmlFontWeight _fontWeight = (XmlFontWeight)SlideFontWeight.Normal;
 
         [DataMember]
         public XmlFontWeight FontWeight
@@ -196,10 +188,10 @@ namespace HandsLiftedApp.Data.SlideTheme
         //     set => this.RaiseAndSetIfChanged(ref _textDecorations, value);
         // }
 
-        [DataMember] public XmlColor TextColour = Colors.White;
+        [DataMember] public XmlColor TextColour = ArgbColor.White;
 
         [XmlIgnore]
-        public Color TextAvaloniaColour
+        public ArgbColor TextArgb
         {
             get => TextColour;
             set => this.RaiseAndSetIfChanged(ref TextColour, value);
@@ -281,10 +273,10 @@ namespace HandsLiftedApp.Data.SlideTheme
             set { if (value) CopyrightTextAlignment = TextAlignment.Right; }
         }
 
-        private AvaloniaVerticalAlignment _titleVerticalAlignment = AvaloniaVerticalAlignment.Center;
+        private SlideVerticalAlignment _titleVerticalAlignment = SlideVerticalAlignment.Center;
 
         [DataMember]
-        public AvaloniaVerticalAlignment TitleVerticalAlignment
+        public SlideVerticalAlignment TitleVerticalAlignment
         {
             get => _titleVerticalAlignment;
             set => this.RaiseAndSetIfChanged(ref _titleVerticalAlignment, value);
@@ -297,19 +289,19 @@ namespace HandsLiftedApp.Data.SlideTheme
         public bool CalculatedTitleVerticalAlignmentTop
         {
             get => _calculatedTitleVerticalAlignmentTop.Value;
-            set { if (value) TitleVerticalAlignment = AvaloniaVerticalAlignment.Top; }
+            set { if (value) TitleVerticalAlignment = SlideVerticalAlignment.Top; }
         }
 
         public bool CalculatedTitleVerticalAlignmentCenter
         {
             get => _calculatedTitleVerticalAlignmentCenter.Value;
-            set { if (value) TitleVerticalAlignment = AvaloniaVerticalAlignment.Center; }
+            set { if (value) TitleVerticalAlignment = SlideVerticalAlignment.Center; }
         }
 
         public bool CalculatedTitleVerticalAlignmentBottom
         {
             get => _calculatedTitleVerticalAlignmentBottom.Value;
-            set { if (value) TitleVerticalAlignment = AvaloniaVerticalAlignment.Bottom; }
+            set { if (value) TitleVerticalAlignment = SlideVerticalAlignment.Bottom; }
         }
 
         private readonly ObservableAsPropertyHelper<bool> _calculatedTextFontBold;
@@ -345,8 +337,8 @@ namespace HandsLiftedApp.Data.SlideTheme
             set
             {
                 FontWeight = value
-                    ? (XmlFontWeight)Avalonia.Media.FontWeight.Bold
-                    : (XmlFontWeight)Avalonia.Media.FontWeight.Normal;
+                    ? (XmlFontWeight)SlideFontWeight.Bold
+                    : (XmlFontWeight)SlideFontWeight.Normal;
             }
         }
         
@@ -362,10 +354,10 @@ namespace HandsLiftedApp.Data.SlideTheme
         //     set { TextDecorations = value ? Avalonia.Media.TextDecorations.Underline : new TextDecorationCollection(); }
         // }
 
-        [DataMember] public XmlColor BackgroundColour = Color.Parse("Black");
+        [DataMember] public XmlColor BackgroundColour = ArgbColor.Black;
 
         [XmlIgnore]
-        public Color BackgroundAvaloniaColour
+        public ArgbColor BackgroundArgb
         {
             get => BackgroundColour;
             set => this.RaiseAndSetIfChanged(ref BackgroundColour, value);
@@ -527,10 +519,10 @@ namespace HandsLiftedApp.Data.SlideTheme
             set => this.RaiseAndSetIfChanged(ref _dropShadowBlurRadius, value);
         }
 
-        [DataMember] public XmlColor DropShadowColour = Colors.Black;
+        [DataMember] public XmlColor DropShadowColour = ArgbColor.Black;
 
         [XmlIgnore]
-        public Color DropShadowAvaloniaColour
+        public ArgbColor DropShadowArgb
         {
             get => DropShadowColour;
             set => this.RaiseAndSetIfChanged(ref DropShadowColour, value);

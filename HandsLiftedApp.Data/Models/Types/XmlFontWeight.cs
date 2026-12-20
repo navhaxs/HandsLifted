@@ -2,7 +2,6 @@
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
-using Avalonia.Media;
 using Newtonsoft.Json;
 
 namespace HandsLiftedApp.Data.Data.Models.Types
@@ -10,44 +9,39 @@ namespace HandsLiftedApp.Data.Data.Models.Types
     [JsonConverter(typeof(XmlFontWeightJsonConverter))]
     public class XmlFontWeight : IXmlSerializable
     {
-        private FontWeight m_value = FontWeight.Regular;
+        private SlideFontWeight m_value = SlideFontWeight.Normal;
 
         public override bool Equals(object? obj)
         {
             if (obj is XmlFontWeight fw)
             {
-                return ((FontWeight)fw).Equals(m_value);
+                return ((SlideFontWeight)fw).Equals(m_value);
             }
-            
+
             return base.Equals(obj);
         }
+
+        public override int GetHashCode() => m_value.GetHashCode();
 
         public XmlFontWeight()
         {
         }
 
-        public XmlFontWeight(FontWeight source)
+        public XmlFontWeight(SlideFontWeight source)
         {
             m_value = source;
         }
 
-        // public static implicit operator XmlFontWeight(FontWeight o)
-        // {
-        //     return o == null ? new XmlFontWeight() : new XmlFontWeight(o);
-        // }
-
-        public static explicit operator XmlFontWeight(FontWeight o)
+        public static explicit operator XmlFontWeight(SlideFontWeight o)
         {
-            return o == null ? new XmlFontWeight() : new XmlFontWeight(o);
+            return new XmlFontWeight(o);
         }
 
-        // Add a conversion from XmlFontWeight to FontWeight if needed
-        public static implicit operator FontWeight(XmlFontWeight xmlFontWeight)
+        public static implicit operator SlideFontWeight(XmlFontWeight xmlFontWeight)
         {
             return xmlFontWeight.m_value;
         }
-        
-        // Add a conversion from XmlFontWeight to int if needed
+
         public static implicit operator int(XmlFontWeight xmlFontWeight)
         {
             return (int)xmlFontWeight.m_value;
@@ -55,56 +49,24 @@ namespace HandsLiftedApp.Data.Data.Models.Types
 
         public static implicit operator XmlFontWeight(int fontWeightAsNumber)
         {
-            try
-            {
-                return new XmlFontWeight((FontWeight)fontWeightAsNumber);
-            }
-            catch (Exception e)
-            {
-                // Log
-                return new XmlFontWeight(FontWeight.Normal);
-            }
+            return new XmlFontWeight((SlideFontWeight)fontWeightAsNumber);
         }
 
         public static implicit operator XmlFontWeight(Int64 fontWeightAsNumber)
         {
-            try
-            {
-                return new XmlFontWeight((FontWeight)fontWeightAsNumber);
-            }
-            catch (Exception e)
-            {
-                // Log
-                return new XmlFontWeight(FontWeight.Normal);
-            }
+            return new XmlFontWeight((SlideFontWeight)fontWeightAsNumber);
         }
 
         public static implicit operator XmlFontWeight(string fontWeightAsNumber)
         {
-            try
-            {
-                Enum.TryParse(fontWeightAsNumber, out FontWeight asFontWeight);
-                return new XmlFontWeight(asFontWeight);
-            }
-            catch (Exception e)
-            {
-                // Log
-                return new XmlFontWeight(FontWeight.Normal);
-            }
+            Enum.TryParse(fontWeightAsNumber, out SlideFontWeight asFontWeight);
+            return new XmlFontWeight(asFontWeight);
         }
-
-        // public static implicit operator FontWeight(XmlFontWeight o)
-        // {
-        //     return o == null ? default(FontWeight) : o.m_value;
-        // }
 
         public static implicit operator string(XmlFontWeight o)
         {
-            return o == null ? default(FontWeight).ToString() : o.m_value.ToString();
+            return o == null ? default(SlideFontWeight).ToString() : o.m_value.ToString();
         }
-
-        // public static implicit operator XmlFontWeight(FontWeight x)
-        // {  return new XmlFontWeight(x); }
 
         public override string ToString()
         {
@@ -113,8 +75,7 @@ namespace HandsLiftedApp.Data.Data.Models.Types
 
         public void WriteXml(XmlWriter writer)
         {
-            string asString = m_value.ToString(); // convert FontWeight to string
-            writer.WriteString(asString);
+            writer.WriteString(m_value.ToString());
         }
 
         public void ReadXml(XmlReader reader)
@@ -123,22 +84,19 @@ namespace HandsLiftedApp.Data.Data.Models.Types
 
             try
             {
-                int fontWeightAsNumber;
-                bool isNumeric = int.TryParse(asString, out fontWeightAsNumber);
-
-                if (isNumeric)
+                if (int.TryParse(asString, out var fontWeightAsNumber))
                 {
-                    this.m_value = (FontWeight)fontWeightAsNumber;
+                    this.m_value = (SlideFontWeight)fontWeightAsNumber;
                 }
                 else
                 {
-                    Enum.TryParse(asString, out FontWeight asFontWeight);
+                    Enum.TryParse(asString, out SlideFontWeight asFontWeight);
                     this.m_value = asFontWeight;
                 }
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                this.m_value = FontWeight.Normal;
+                this.m_value = SlideFontWeight.Normal;
             }
         }
 

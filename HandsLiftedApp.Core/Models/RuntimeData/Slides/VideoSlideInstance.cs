@@ -32,6 +32,10 @@ Read MPV documentation:
         // to here so Dispose() can unhook from that same instance later.
         private readonly MpvContext? _subscribedContext;
 
+        // ISlideRender's transition slot. It used to live on Slide (HandsLiftedApp.Data) but is Avalonia-only, so it
+        // moved here: nothing assigns it, the legacy XTransitioningContentControl was its only reader.
+        public Avalonia.Animation.IPageTransition? PageTransition { get; set; }
+
         public VideoSlideInstance(string videoPath = "C:\\VisionScreens\\TestImages\\WA22 Speaker Interview.mp4") :
             base(videoPath)
         {

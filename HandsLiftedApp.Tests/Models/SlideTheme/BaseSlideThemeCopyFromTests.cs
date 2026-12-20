@@ -18,7 +18,7 @@ public class BaseSlideThemeCopyFromTests
     [DataRow(900)]
     public void CopyFrom_KeepsEveryFontWeight(int weight)
     {
-        var source = new BaseSlideTheme { FontWeight = (XmlFontWeight)(FontWeight)weight };
+        var source = new BaseSlideTheme { FontWeight = (XmlFontWeight)(SlideFontWeight)weight };
         var copy = new BaseSlideTheme();
 
         copy.CopyFrom(source);
@@ -31,9 +31,9 @@ public class BaseSlideThemeCopyFromTests
     {
         var source = new BaseSlideTheme
         {
-            FontStyle = FontStyle.Oblique,
-            TextAlignment = TextAlignment.Right,
-            TitleTextAlignment = TextAlignment.Left,
+            FontStyle = SlideFontStyle.Oblique,
+            TextAlignment = SlideTextAlignment.Right,
+            TitleTextAlignment = SlideTextAlignment.Left,
             FontSize = 77,
             Name = "Source",
         };
@@ -41,9 +41,9 @@ public class BaseSlideThemeCopyFromTests
 
         copy.CopyFrom(source);
 
-        Assert.AreEqual(FontStyle.Oblique, copy.FontStyle);
-        Assert.AreEqual(TextAlignment.Right, copy.TextAlignment);
-        Assert.AreEqual(TextAlignment.Left, copy.TitleTextAlignment);
+        Assert.AreEqual(SlideFontStyle.Oblique, copy.FontStyle);
+        Assert.AreEqual(SlideTextAlignment.Right, copy.TextAlignment);
+        Assert.AreEqual(SlideTextAlignment.Left, copy.TitleTextAlignment);
         Assert.AreEqual(77, copy.FontSize);
         Assert.AreEqual("Source", copy.Name);
         Assert.AreEqual(source.Id, copy.Id);

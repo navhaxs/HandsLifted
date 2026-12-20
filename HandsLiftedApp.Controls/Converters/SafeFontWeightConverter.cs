@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Globalization;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
+using HandsLiftedApp.Controls.Extensions;
 using HandsLiftedApp.Data.Data.Models.Types;
 
 namespace HandsLiftedApp.Controls.Converters
@@ -13,7 +14,7 @@ namespace HandsLiftedApp.Controls.Converters
         {
             if (value is XmlFontWeight fw)
             {
-                if ((int)(FontWeight)fw == 0)
+                if ((int)fw == 0)
                 {
                     return new XmlFontWeight();
                 }
@@ -30,7 +31,7 @@ namespace HandsLiftedApp.Controls.Converters
         {
             if (targetType == typeof(XmlFontWeight) && value is FontWeight fontWeight)
             {
-                return new XmlFontWeight(fontWeight);
+                return new XmlFontWeight(fontWeight.ToData());
             }
             if (targetType == typeof(XmlFontWeight) && value is XmlFontWeight)
             {

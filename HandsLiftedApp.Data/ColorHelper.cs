@@ -1,4 +1,4 @@
-﻿using Avalonia.Media;
+using HandsLiftedApp.Data.Data.Models.Types;
 using System;
 
 namespace HandsLiftedApp.Utils
@@ -13,7 +13,7 @@ namespace HandsLiftedApp.Utils
         /// <param name="saturation">The saturation.</param>
         /// <param name="lighting">The lighting.</param>
         /// <returns></returns>
-        public static Color FromHsl(int alpha, float hue, float saturation, float lighting)
+        public static ArgbColor FromHsl(int alpha, float hue, float saturation, float lighting)
         {
             if (0 > alpha || 255 < alpha)
             {
@@ -34,7 +34,7 @@ namespace HandsLiftedApp.Utils
 
             if (0 == saturation)
             {
-                return Color.FromArgb(Convert.ToByte(alpha), Convert.ToByte(lighting * 255), Convert.ToByte(lighting * 255), Convert.ToByte(lighting * 255));
+                return ArgbColor.FromArgb(Convert.ToByte(alpha), Convert.ToByte(lighting * 255), Convert.ToByte(lighting * 255), Convert.ToByte(lighting * 255));
             }
 
             float fMax, fMid, fMin;
@@ -74,17 +74,17 @@ namespace HandsLiftedApp.Utils
             switch (iSextant)
             {
                 case 1:
-                    return Color.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMid), Convert.ToByte(iMax), Convert.ToByte(iMin));
+                    return ArgbColor.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMid), Convert.ToByte(iMax), Convert.ToByte(iMin));
                 case 2:
-                    return Color.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMin), Convert.ToByte(iMax), Convert.ToByte(iMid));
+                    return ArgbColor.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMin), Convert.ToByte(iMax), Convert.ToByte(iMid));
                 case 3:
-                    return Color.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMin), Convert.ToByte(iMid), Convert.ToByte(iMax));
+                    return ArgbColor.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMin), Convert.ToByte(iMid), Convert.ToByte(iMax));
                 case 4:
-                    return Color.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMid), Convert.ToByte(iMin), Convert.ToByte(iMax));
+                    return ArgbColor.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMid), Convert.ToByte(iMin), Convert.ToByte(iMax));
                 case 5:
-                    return Color.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMax), Convert.ToByte(iMin), Convert.ToByte(iMid));
+                    return ArgbColor.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMax), Convert.ToByte(iMin), Convert.ToByte(iMid));
                 default:
-                    return Color.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMax), Convert.ToByte(iMid), Convert.ToByte(iMin));
+                    return ArgbColor.FromArgb(Convert.ToByte(alpha), Convert.ToByte(iMax), Convert.ToByte(iMid), Convert.ToByte(iMin));
             }
         }
     }

@@ -159,8 +159,8 @@ namespace HandsLiftedApp.Core.Undo
             }),
             ("Change Colour", new[]
             {
-                nameof(BaseSlideTheme.TextAvaloniaColour), nameof(BaseSlideTheme.BackgroundAvaloniaColour),
-                nameof(BaseSlideTheme.DropShadowAvaloniaColour),
+                nameof(BaseSlideTheme.TextArgb), nameof(BaseSlideTheme.BackgroundArgb),
+                nameof(BaseSlideTheme.DropShadowArgb),
             }),
             ("Change Alignment", new[]
             {
@@ -344,7 +344,7 @@ namespace HandsLiftedApp.Core.Undo
                 null => "~",
                 HandsLiftedApp.Data.Data.Models.Types.XmlFontFamily family => (string)family,
                 HandsLiftedApp.Data.Data.Models.Types.XmlFontWeight weight => ((int)weight).ToString(),
-                HandsLiftedApp.Data.Data.Models.Types.XmlColor colour => ((Avalonia.Media.Color)colour).ToString(),
+                HandsLiftedApp.Data.Data.Models.Types.XmlColor colour => colour.ToString(),
                 IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
                 _ => value.ToString() ?? "~",
             };

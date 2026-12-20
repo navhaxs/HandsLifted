@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
@@ -96,7 +97,7 @@ public class ThemePreviewImageTests
             var first = control.Source;
             Assert.IsNotNull(first);
 
-            theme.BackgroundAvaloniaColour = Colors.Red;
+            theme.BackgroundArgb = ArgbColor.Parse("Red");
 
             Assert.IsTrue(await WaitFor(() => !ReferenceEquals(control.Source, first)), "Source was not refreshed after the edit");
             Assert.IsNotNull(control.Source);
@@ -118,7 +119,7 @@ public class ThemePreviewImageTests
             // debounce every one of them would re-render.
             for (var i = 0; i < 50; i++)
             {
-                theme.BackgroundAvaloniaColour = Color.FromRgb((byte)i, 0, 0);
+                theme.BackgroundArgb = ArgbColor.FromArgb(255, (byte)i, 0, 0);
                 UiTestHelpers.Settle();
             }
 
@@ -148,14 +149,14 @@ public class ThemePreviewImageTests
             var showing = control.Source;
             var renders = ThemeThumbnailCache.RenderCount;
 
-            themeA.BackgroundAvaloniaColour = Colors.Green;
+            themeA.BackgroundArgb = ArgbColor.Parse("Green");
             await WaitUntilQuiet();
 
             Assert.AreSame(showing, control.Source, "editing the old theme changed the control");
             Assert.AreEqual(renders, ThemeThumbnailCache.RenderCount, "editing the old theme caused a render");
 
             // The new theme is still live.
-            themeB.BackgroundAvaloniaColour = Colors.Blue;
+            themeB.BackgroundArgb = ArgbColor.Parse("Blue");
             Assert.IsTrue(await WaitFor(() => !ReferenceEquals(control.Source, showing)), "the new theme no longer refreshes the control");
         });
     }
@@ -174,7 +175,7 @@ public class ThemePreviewImageTests
             UiTestHelpers.Settle();
             var renders = ThemeThumbnailCache.RenderCount;
 
-            theme.BackgroundAvaloniaColour = Colors.Orange;
+            theme.BackgroundArgb = ArgbColor.Parse("Orange");
             await WaitUntilQuiet();
             Assert.AreEqual(renders, ThemeThumbnailCache.RenderCount, "a detached control rendered");
             Assert.AreSame(shown, control.Source);
@@ -286,7 +287,7 @@ public class ThemePreviewImageTests
     {
         // A white background: the badge must be readable on a bright thumbnail too.
         var theme = MakeTheme();
-        theme.BackgroundAvaloniaColour = Colors.White;
+        theme.BackgroundArgb = ArgbColor.Parse("White");
         if (motion) theme.DefaultMotionBackgroundVideoPath = @"Z:\loop.mp4";
         return theme;
     }

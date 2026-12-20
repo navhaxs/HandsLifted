@@ -1,3 +1,4 @@
+using HandsLiftedApp.Data.Data.Models.Types;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading.Tasks;
@@ -20,7 +21,7 @@ public class TextElementAlignmentTests
         var raised = new List<string?>();
         ((INotifyPropertyChanged)element).PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
-        element.VerticalAlignment = VerticalAlignment.Bottom;
+        element.VerticalAlignment = SlideVerticalAlignment.Bottom;
         Dispatcher.UIThread.RunJobs();
 
         CollectionAssert.Contains(raised, "CalculatedVerticalAlignmentBottom");
@@ -37,7 +38,7 @@ public class TextElementAlignmentTests
         var raised = new List<string?>();
         ((INotifyPropertyChanged)element).PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
-        element.VerticalAlignment = VerticalAlignment.Bottom;
+        element.VerticalAlignment = SlideVerticalAlignment.Bottom;
         Dispatcher.UIThread.RunJobs();
 
         CollectionAssert.DoesNotContain(raised, "CalculatedTextAlignmentRight");

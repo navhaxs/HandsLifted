@@ -1,4 +1,3 @@
-﻿using Avalonia.Media.Imaging;
 using ReactiveUI;
 using System;
 
@@ -30,13 +29,9 @@ namespace HandsLiftedApp.Data.Slides
 
         public override string? SlideLabel => null;
 
-        private Bitmap _cached;
-
         public SongTitleSlide()
         {
         }
 
-        // TODO make this an interface
-        public Bitmap? cached { get => _cached; set => this.RaiseAndSetIfChanged(ref _cached, value); }
     }
 }
