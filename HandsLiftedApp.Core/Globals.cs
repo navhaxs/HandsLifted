@@ -81,7 +81,9 @@ namespace HandsLiftedApp.Core
                 MpvContextInstance.SetPropertyString("video-sync", "display-resample");
                 MpvContextInstance.SetPropertyString("force-window", "no");
                 MpvContextInstance.SetPropertyString("vo", "libmpv");
- 
+                // Per-channel level metadata for the LivePane video audio meter (see MpvAudioLevelSource).
+                MpvContextInstance.SetPropertyString("af", HandsLiftedApp.Core.Audio.MpvAudioLevelSource.FilterSpec);
+
                 Log.Information("LibMPV API {Version}", MpvContextInstance.GetMpvClientApiGetApiVersion());
             }
             catch (Exception ex)

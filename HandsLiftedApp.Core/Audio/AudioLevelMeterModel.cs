@@ -72,11 +72,15 @@ namespace HandsLiftedApp.Core.Audio
             return Math.Clamp(db, FloorDb, CeilingDb);
         }
 
-        /// <summary>Gain mpv applies after the filter: 20*log10(volume/100); muted or volume 0 is silence.</summary>
+        /// <summary>
+        /// Gain mpv applies after the filter. mpv's software volume is cubic (amplitude = (volume/100)^3, per mpv's
+        /// "audio: make softvol scale cubic" change; not measured here), so dB = 60*log10(volume/100). Muted or
+        /// volume 0 is silence.
+        /// </summary>
         public static double GainDb(double volume, bool mute)
         {
             if (mute || volume <= 0) return -200;
-            return 20 * Math.Log10(volume / 100.0);
+            return 60 * Math.Log10(volume / 100.0);
         }
 
         public (double L, double R) Update(TimeSpan dt)

@@ -54,8 +54,9 @@ namespace HandsLiftedApp.Tests
         public void GainDb_Volume100_IsZero_Muted_IsFloorOrLess()
         {
             Assert.AreEqual(0, AudioLevelMeterModel.GainDb(100, false), 1e-9);
-            Assert.AreEqual(-6.02, AudioLevelMeterModel.GainDb(50, false), 0.05);
-            Assert.AreEqual(2.28, AudioLevelMeterModel.GainDb(130, false), 0.05);
+            // mpv's software volume is cubic: amplitude = (volume / 100) ^ 3, so dB = 60 * log10(volume / 100)
+            Assert.AreEqual(-18.06, AudioLevelMeterModel.GainDb(50, false), 0.05);
+            Assert.AreEqual(6.84, AudioLevelMeterModel.GainDb(130, false), 0.05);
             Assert.IsTrue(AudioLevelMeterModel.GainDb(100, true) <= -60);
             Assert.IsTrue(AudioLevelMeterModel.GainDb(0, false) <= -60);
         }
@@ -124,7 +125,7 @@ namespace HandsLiftedApp.Tests
             var s = new FakeSource { Volume = 50 };
             var m = new AudioLevelMeterModel(s);
             var (l, _) = Run(m, s, 5);
-            Assert.AreEqual(-20 - 6.02, l, 0.5);
+            Assert.AreEqual(-20 - 18.06, l, 0.5);
         }
 
         [TestMethod]
