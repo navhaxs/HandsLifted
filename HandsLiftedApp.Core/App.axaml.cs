@@ -59,6 +59,39 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Warns when the configured media library folder cannot be reached (e.g. a network mount that is
+    /// not connected). The check runs off the UI thread: Directory.Exists on a dead share can block
+    /// for tens of seconds.
+    /// </summary>
+    private static async Task WarnIfMediaLibraryUnavailableAsync(Window owner)
+    {
+        try
+        {
+            var path = Globals.Instance.AppPreferences?.MediaLibraryPath;
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            var exists = await Task.Run(() => Directory.Exists(path));
+            if (exists) return;
+
+            Serilog.Log.Warning("Media library folder [{Path}] is not available", path);
+            await new HandsLiftedApp.Views.App.MessageWindow
+            {
+                DataContext = new HandsLiftedApp.Core.Models.UI.MessageWindowViewModel
+                {
+                    Title = "Media Library not found",
+                    Content = $"The Media Library folder could not be reached:\n\n{path}\n\n" +
+                              "If it is on a network drive, check that the drive is connected, then restart " +
+                              "VisionScreens. Media, fonts and themes stored there will be unavailable until then."
+                }
+            }.ShowDialog(owner);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Media library availability check failed");
+        }
+    }
+
     public override async void OnFrameworkInitializationCompleted()
     {
         if (Design.IsDesignMode)
@@ -103,6 +136,7 @@ public partial class App : Application
                     }.ShowDialog(welcome);
                 }
 
+                _ = WarnIfMediaLibraryUnavailableAsync(welcome);
             }
             catch (TaskCanceledException) {
             }
