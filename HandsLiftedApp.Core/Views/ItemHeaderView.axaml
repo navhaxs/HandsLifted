@@ -1,0 +1,90 @@
+<UserControl
+    d:DesignHeight="90"
+    d:DesignWidth="500"
+    mc:Ignorable="d"
+    x:Class="HandsLiftedApp.Core.Views.ItemHeaderView"
+    x:CompileBindings="False"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:controls="using:HandsLiftedApp.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:i="clr-namespace:Avalonia.Xaml.Interactivity;assembly=Xaml.Behaviors.Interactivity"
+    xmlns:ia="clr-namespace:Avalonia.Xaml.Interactions.Core;assembly=Xaml.Behaviors.Interactions"
+    xmlns:item="clr-namespace:HandsLiftedApp.Views.Item"
+    xmlns:itemEditDock="clr-namespace:HandsLiftedApp.Core.Views.ItemEditDock"
+    xmlns:items="clr-namespace:HandsLiftedApp.Controls.Items;assembly=HandsLiftedApp.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:views="clr-namespace:HandsLiftedApp.Core.Views"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        The header block of a playlist item card: icon, title, edit buttons, then ItemInfo (arrangement pills for a
+        song). Used by the card in ItemSlidesView and by the pinned copy in PlaylistSlidesView, so they cannot drift.
+        DataContext = the Item.
+    -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="FlashBrush">#e8833a</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="FlashBrush">#e8833a</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!--  Header  -->
+        <Grid>
+            <DockPanel
+                Background="Transparent"
+                Margin="0,0,0,0"
+                x:Name="ItemHeader">
+                <DockPanel.ContextMenu>
+                    <views:ItemContextMenu />
+                </DockPanel.ContextMenu>
+                <i:Interaction.Behaviors>
+                    <ia:DataTriggerBehavior
+                        Binding="{Binding #ItemHeader.ContextMenu.IsOpen, FallbackValue=False}"
+                        ComparisonCondition="Equal"
+                        Value="True">
+                        <ia:ChangePropertyAction PropertyName="Background" Value="#11ffffff" />
+                    </ia:DataTriggerBehavior>
+                    <ia:DataTriggerBehavior
+                        Binding="{Binding #ItemHeader.ContextMenu.IsOpen, FallbackValue=False}"
+                        ComparisonCondition="Equal"
+                        Value="False">
+                        <ia:ChangePropertyAction PropertyName="Background" Value="Transparent" />
+                    </ia:DataTriggerBehavior>
+                </i:Interaction.Behaviors>
+                <items:ItemIcon
+                    DockPanel.Dock="Left"
+                    Height="32"
+                    Margin="18,0,0,0"
+                    VerticalAlignment="Stretch"
+                    Width="32" />
+                <StackPanel
+                    DockPanel.Dock="Right"
+                    Margin="0,7,13,7"
+                    Orientation="Horizontal">
+                    <itemEditDock:ItemEditDockRoot />
+                </StackPanel>
+                <controls:TextBoxToggleButton
+                    FontSize="20"
+                    Padding="7"
+                    Text="{Binding Title, FallbackValue='Rock Of Ages'}"
+                    VerticalAlignment="Center"
+                    Watermark="(New Item)" />
+            </DockPanel>
+            <!--  flash overlay, animated by ItemSlidesView.Flash()  -->
+            <Border
+                Background="{DynamicResource FlashBrush}"
+                Classes="flash-overlay"
+                CornerRadius="6,6,0,0"
+                IsHitTestVisible="False"
+                Opacity="0" />
+        </Grid>
+        <item:ItemInfo VerticalAlignment="Top" />
+    </StackPanel>
+</UserControl>

@@ -12,13 +12,26 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="clr-namespace:HandsLiftedApp.Core.Models"
+    xmlns:views="clr-namespace:HandsLiftedApp.Core.Views"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.Resources>
-        <converters:IntPlusOneConverter x:Key="IntPlusOneConverter" />
+        <ResourceDictionary>
+            <converters:IntPlusOneConverter x:Key="IntPlusOneConverter" />
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PinnedHeaderBackgroundBrush">#f6f4fe</SolidColorBrush>
+                    <SolidColorBrush x:Key="PinnedHeaderBorderBrush">#9a93cd</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PinnedHeaderBackgroundBrush">#3b3349</SolidColorBrush>
+                    <SolidColorBrush x:Key="PinnedHeaderBorderBrush">#9a93cd</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Name="parentWrapper">
+    <Grid ClipToBounds="True" Name="parentWrapper">
 
         <controls:CustomScrollViewer
             HorizontalScrollBarVisibility="Disabled"
@@ -92,6 +105,27 @@
 
             </DockPanel>
         </controls:CustomScrollViewer>
+
+        <!--
+            Pinned copy of the topmost item's header (title, buttons, arrangement). Driven by UpdatePinnedHeader in the
+            code-behind: DataContext is set there, never bound. The right margin keeps the scrollbar uncovered.
+        -->
+        <Border
+            Background="{DynamicResource PinnedHeaderBackgroundBrush}"
+            BorderBrush="{DynamicResource PinnedHeaderBorderBrush}"
+            BorderThickness="1,0,1,2"
+            ClipToBounds="True"
+            CornerRadius="0,0,6,6"
+            IsVisible="False"
+            Margin="14,0,30,0"
+            VerticalAlignment="Top"
+            ZIndex="10"
+            x:Name="PinnedHeaderHost">
+            <Border.RenderTransform>
+                <TranslateTransform />
+            </Border.RenderTransform>
+            <views:ItemHeaderView DataContext="{x:Null}" x:Name="PinnedHeader" />
+        </Border>
 
         <!--  Loading overlay shown during playlist load  -->
         <Border

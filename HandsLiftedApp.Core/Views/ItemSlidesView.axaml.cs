@@ -102,44 +102,6 @@ namespace HandsLiftedApp.Controls
             //public Item<ItemStateImpl> SourceItem { get; set; }
         }
 
-        private void MoveUpItem_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Control control)
-            {
-                MessageBus.Current.SendMessage(new MoveItemCommand()
-                    { SourceItem = (Item)control.DataContext, Direction = MoveItemCommand.DirectionValue.UP });
-            }
-        }
-
-        private void MoveDownItem_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Control control)
-            {
-                MessageBus.Current.SendMessage(new MoveItemCommand()
-                    { SourceItem = (Item)control.DataContext, Direction = MoveItemCommand.DirectionValue.DOWN });
-            }
-        }
-
-        private void DuplicateItem_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Control control)
-            {
-                MessageBus.Current.SendMessage(new MoveItemCommand()
-                    { SourceItem = (Item)control.DataContext, Direction = MoveItemCommand.DirectionValue.DUPLICATE });
-            }
-        }
-
-        private void DeleteItem_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Control control)
-            {
-                // TODO confirmation window
-
-                MessageBus.Current.SendMessage(new MoveItemCommand()
-                    { SourceItem = (Item)control.DataContext, Direction = MoveItemCommand.DirectionValue.REMOVE });
-            }
-        }
-
         private void ItemBorder_OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
         {
             ((Border)sender).Classes.Add("fade-in");

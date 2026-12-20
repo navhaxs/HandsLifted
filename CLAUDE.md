@@ -341,6 +341,14 @@ Never run `find` or `grep` via Bash/PowerShell in this repo — Git-Bash `find.e
 - **Headless tests** of these controls use `HandsLiftedApp.Tests/TestSupport/AvaloniaTextRendering.cs`, whose cursor-factory stub is found by reflection on an Avalonia designer-support type: expect it to break on an Avalonia upgrade.
 - Manual click-through list: `docs/superpowers/plans/2026-11-22-custom-slide-editor-manual-checklist.md`.
 
+## Pinned item header (playlist scroller)
+
+- `PlaylistSlidesView` overlays a **second copy** of the topmost real item's header (`PinnedHeaderHost` > `PinnedHeader`, an `ItemHeaderView`) once that item's card has scrolled under the viewport top. `ItemHeaderView` (icon, title, `ItemEditDockRoot`, `ItemInfo` = arrangement pills for songs) is the **same control the card uses** in `ItemSlidesView`'s Fallback template, and `ItemContextMenu` is the shared header right-click menu: change the card header there, never inline, or the pin drifts. Anything the header XAML needs from `ItemSlidesView`'s resources must exist in `ItemHeaderView` itself (it already carries `FlashBrush`), because the pin is hosted outside `ItemSlidesView`.
+- **Which item / how far pushed up is `PinnedHeaderResolver.Resolve`** (pure, unit tested in `HandsLiftedApp.Tests/Views/PinnedHeaderResolverTests.cs`): the last pinnable item whose top is at or above the viewport top (`SectionHeadingItem`/`CommentItem`/`BlankItem` are skipped, keeping the real item above them); the pin is pushed up while the next pinnable item's top is inside the pin's height. The push-up is not decoration: `NavigateToItem` lands the target's top ~50 px down, which the pin of the previous item would otherwise cover.
+- `UpdatePinnedHeader()` runs from the scroll `Offset` (its own subscription, not the spy-scroll one which returns early while animating) and `scrollViewer.LayoutUpdated`. It only assigns `DataContext`/`IsVisible`/transform when the value changed (re-assigning mid title edit resets the box; unchanged writes avoid a layout loop). `PinReserve` = last pin height; `BringDescendantIntoView` subtracts it so a slide isn't brought under the pin.
+- Two live views over one item: both bind the item, so edits show in both. Popup content (context menu, "+" insert flyout) opened from the pin must be clicked through in the running app. Headless tests: `HandsLiftedApp.UiTests/PinnedHeaderUiTests.cs`. Manual list: `docs/superpowers/plans/2026-12-20-pinned-item-header-manual-checklist.md`.
+- Test-song gotcha: a `SongItemInstance` built then given `SongId` has its arrangement/stanza hooks attached to the throwaway collections (same ctor race as "(Missing Song)"), so edits to `Arrangement` don't refresh the pills until `GenerateArrangementViews()` is called; real playlist loads are unaffected.
+
 ## Key file locations
 
 | File | Purpose |

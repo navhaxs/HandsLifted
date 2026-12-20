@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Linq;
 using Avalonia;
@@ -7,12 +8,14 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Controls;
 using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Data.Models;
+using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Extensions;
 using HandsLiftedApp.Models.UI;
 using ReactiveUI;
@@ -108,6 +111,16 @@ namespace HandsLiftedApp.Core.Views
                     Dispatcher.UIThread.InvokeAsync(() => Navigate(true));
                 });
 
+            // the pin sits beside the ScrollViewer, not in it: forward the wheel so scrolling works over the pin too
+            PinnedHeaderHost.PointerWheelChanged += (_, e) =>
+            {
+                CancelScrollAnimation();
+                var max = Math.Max(0, scrollViewer.ScrollBarMaximum.Y);
+                scrollViewer.Offset = new Vector(scrollViewer.Offset.X,
+                    Math.Clamp(scrollViewer.Offset.Y - e.Delta.Y * 50, 0, max));
+                e.Handled = true;
+            };
+
             // user input takes over from an in-flight animated scroll
             scrollViewer.AddHandler(PointerWheelChangedEvent, (_, _) => CancelScrollAnimation(),
                 RoutingStrategies.Tunnel);
@@ -150,6 +163,13 @@ namespace HandsLiftedApp.Core.Views
                     MessageBus.Current.SendMessage(new SpyScrollUpdateMessage() { Index = lastIndex });
                 });
 
+            // Pinned header: separate from the spy-scroll subscription above, which returns early during an animated
+            // scroll; the pin must keep following the scroll position then too.
+            scrollViewer.GetObservable(Avalonia.Controls.ScrollViewer.OffsetProperty)
+                .Subscribe(_ => UpdatePinnedHeader());
+            // layout covers everything else that moves containers: add/remove/reorder, thumbnail size, window resize
+            scrollViewer.LayoutUpdated += (_, _) => UpdatePinnedHeader();
+
             // Keep the same slides under the viewport when the thumbnail size slider changes.
             // Subscribed synchronously: the property-changed notification fires BEFORE the next layout pass, so the
             // old geometry is still intact when we capture the anchor.
@@ -159,6 +179,102 @@ namespace HandsLiftedApp.Core.Views
                 .Subscribe(_ => CaptureZoomAnchor());
 
             this.KeyDown += PlaylistSlidesView_KeyDown;
+        }
+
+        // ---- pinned header ----
+
+        /// <summary>
+        /// Distance from an item container's top to its header's top: the card's Margin="14" plus its 1 px border
+        /// (ItemSlidesView Fallback template). Keep in step with that template.
+        /// </summary>
+        private const double CardHeaderInset = 15;
+
+        private double _pinReserve;
+        private bool _updatingPin;
+
+        /// <summary>Height of the pinned header when it was last shown (0 until then); the scroll maths keeps clear of it.</summary>
+        internal double PinReserve => _pinReserve;
+
+        /// <summary>
+        /// Points the pinned header copy at the topmost real item once its card has scrolled under the viewport top
+        /// (see <see cref="PinnedHeaderResolver"/>), pushes it up while the next item arrives, and hides it otherwise.
+        /// </summary>
+        private void UpdatePinnedHeader()
+        {
+            if (_updatingPin)
+                return;
+            _updatingPin = true;
+            try
+            {
+                PinPlacement? placement = null;
+                var items = new List<Item>();
+                if (scrollViewer.IsVisible)
+                {
+                    var candidates = new List<PinCandidate>();
+                    for (var i = 0; i < listBox.ItemCount; i++)
+                    {
+                        var c = listBox.ContainerFromIndex(i);
+                        if (c is null || c.Bounds.Height <= 0 || c.DataContext is not Item item)
+                            break;
+                        var top = c.TranslatePoint(default, scrollViewer)?.Y;
+                        if (top is null)
+                            break;
+                        items.Add(item);
+                        candidates.Add(new PinCandidate(top.Value, PinnedHeaderResolver.IsPinnable(item)));
+                    }
+
+                    // the push-up must use the pin's current height, not the one from the previous pass
+                    if (PinnedHeaderHost.IsVisible && PinnedHeaderHost.Bounds.Height > 0)
+                        _pinReserve = PinnedHeaderHost.Bounds.Height;
+
+                    placement = PinnedHeaderResolver.Resolve(candidates, _pinReserve, CardHeaderInset);
+                }
+
+                if (placement is null)
+                {
+                    if (PinnedHeaderHost.IsVisible)
+                        PinnedHeaderHost.IsVisible = false;
+                    if (PinnedHeader.DataContext != null)
+                        PinnedHeader.DataContext = null; // don't keep a removed item alive
+                    return;
+                }
+
+                var pinned = items[placement.Value.Index];
+                // Assign only on change (a re-assign mid title edit would reset the box). And never switch items while
+                // the user is mid-action in the pin (typing a title, menu or flyout open): the action would land on
+                // whichever item the pin shows when it completes. It catches up on the next layout/scroll after.
+                if (!ReferenceEquals(PinnedHeader.DataContext, pinned)
+                    && !(PinnedHeader.DataContext is Item shown && items.Contains(shown) && IsPinnedHeaderInUse()))
+                    PinnedHeader.DataContext = pinned;
+
+                // very tall headers (PowerPoint/PDF status rows) must not eat the viewport
+                var maxHeight = Math.Max(120, scrollViewer.Bounds.Height * 0.4);
+                if (Math.Abs(PinnedHeaderHost.MaxHeight - maxHeight) > 0.5)
+                    PinnedHeaderHost.MaxHeight = maxHeight;
+
+                if (!PinnedHeaderHost.IsVisible)
+                    PinnedHeaderHost.IsVisible = true;
+
+                var transform = (TranslateTransform)PinnedHeaderHost.RenderTransform!;
+                if (Math.Abs(transform.Y - placement.Value.OffsetY) > 0.01)
+                    transform.Y = placement.Value.OffsetY;
+
+                if (PinnedHeaderHost.Bounds.Height > 0)
+                    _pinReserve = PinnedHeaderHost.Bounds.Height;
+            }
+            finally
+            {
+                _updatingPin = false;
+            }
+        }
+
+        /// <summary>True while the pinned header holds keyboard focus (title box) or has a context menu / flyout open.</summary>
+        private bool IsPinnedHeaderInUse()
+        {
+            if (PinnedHeader.IsKeyboardFocusWithin)
+                return true;
+            return PinnedHeader.GetVisualDescendants().OfType<Control>()
+                .Any(c => c.ContextMenu?.IsOpen == true || (c as Button)?.Flyout?.IsOpen == true);
         }
 
         // ---- thumbnail zoom: keep the viewport anchored ----
@@ -423,7 +539,8 @@ namespace HandsLiftedApp.Core.Views
                 result = true;
             }
 
-            if (rect.Y - Ypadding < offset.Y)
+            // the pinned header covers the top of the viewport: keep the slide clear of it
+            if (rect.Y - Ypadding - _pinReserve < offset.Y)
             {
                 //if (Ypadding < scrollViewer.Bounds.Height)
                 //{
@@ -431,7 +548,7 @@ namespace HandsLiftedApp.Core.Views
                 //}
                 //else
                 //{
-                offset = offset.WithY(rect.Y - Ypadding);
+                offset = offset.WithY(rect.Y - Ypadding - _pinReserve);
                 //}
                 result = true;
             }

@@ -111,46 +111,7 @@
                     </Border>
                 </DataTemplate>
             </common:MyTemplateSelector>
-            <ContextMenu x:Key="ItemContextMenu">
-                <MenuItem
-                    Click="MoveUpItem_OnClick"
-                    CommandParameter="{Binding}"
-                    Header="Move Up">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Kind="ArrowUp" />
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem
-                    Click="MoveDownItem_OnClick"
-                    CommandParameter="{Binding}"
-                    Header="Move Down">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Kind="ArrowDown" />
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem
-                    Click="DuplicateItem_OnClick"
-                    CommandParameter="{Binding}"
-                    Header="Duplicate Item">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Kind="ContentDuplicate" />
-                    </MenuItem.Icon>
-                </MenuItem>
-                <Separator />
-                <MenuItem CommandParameter="{Binding}" Header="Replace Item">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Kind="SwapHorizontal" />
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem
-                    Click="DeleteItem_OnClick"
-                    CommandParameter="{Binding}"
-                    Header="Remove Item">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Kind="Times" />
-                    </MenuItem.Icon>
-                </MenuItem>
-            </ContextMenu>
+            <views1:ItemContextMenu x:Key="ItemContextMenu" />
 
         </ResourceDictionary>
     </UserControl.Resources>
@@ -289,55 +250,7 @@
                         </i:Interaction.Behaviors>
 
                         <StackPanel>
-                            <!--  Header  -->
-                            <Grid>
-                            <DockPanel
-                                Background="Transparent"
-                                ContextMenu="{StaticResource ItemContextMenu}"
-                                Margin="0,0,0,0"
-                                x:Name="ItemHeader">
-                                <i:Interaction.Behaviors>
-                                    <ia:DataTriggerBehavior
-                                        Binding="{Binding #ItemHeader.ContextMenu.IsOpen, FallbackValue=False}"
-                                        ComparisonCondition="Equal"
-                                        Value="True">
-                                        <ia:ChangePropertyAction PropertyName="Background" Value="#11ffffff" />
-                                    </ia:DataTriggerBehavior>
-                                    <ia:DataTriggerBehavior
-                                        Binding="{Binding #ItemHeader.ContextMenu.IsOpen, FallbackValue=False}"
-                                        ComparisonCondition="Equal"
-                                        Value="False">
-                                        <ia:ChangePropertyAction PropertyName="Background" Value="Transparent" />
-                                    </ia:DataTriggerBehavior>
-                                </i:Interaction.Behaviors>
-                                <items:ItemIcon
-                                    DockPanel.Dock="Left"
-                                    Height="32"
-                                    Margin="18,0,0,0"
-                                    VerticalAlignment="Stretch"
-                                    Width="32" />
-                                <StackPanel
-                                    DockPanel.Dock="Right"
-                                    Margin="0,7,13,7"
-                                    Orientation="Horizontal">
-                                    <itemEditDock:ItemEditDockRoot />
-                                </StackPanel>
-                                <controls:TextBoxToggleButton
-                                    FontSize="20"
-                                    Padding="7"
-                                    Text="{Binding Title, FallbackValue='Rock Of Ages'}"
-                                    VerticalAlignment="Center"
-                                    Watermark="(New Item)" />
-                            </DockPanel>
-                            <!--  flash overlay, animated by ItemSlidesView.Flash()  -->
-                            <Border
-                                Background="{DynamicResource FlashBrush}"
-                                Classes="flash-overlay"
-                                CornerRadius="6,6,0,0"
-                                IsHitTestVisible="False"
-                                Opacity="0" />
-                            </Grid>
-                            <item:ItemInfo VerticalAlignment="Top" />
+                            <views1:ItemHeaderView />
                             <!--  Content  -->
                             <Grid
                                 AttachedToLogicalTree="DropContainer_OnAttachedToLogicalTree"
