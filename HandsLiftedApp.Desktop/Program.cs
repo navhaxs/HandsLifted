@@ -26,6 +26,9 @@ sealed class Program
         {
             // globally handle uncaught exceptions end up here
             Log.Fatal(e, "Global fatal exception, please report this error!");
+#if DEBUG
+            LayoutLoopDiagnostics.LogIfLayoutLoop(e);
+#endif
 
             Debugger.Launch();
             if (Debugger.IsAttached)
