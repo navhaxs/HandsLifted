@@ -36,8 +36,10 @@
             <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
                 <!-- Two 9 DIP rows = the meter's 18 DIP height, so each label sits beside its bar. -->
                 <Grid RowDefinitions="9,9" Margin="0,0,4,0" VerticalAlignment="Top">
-                    <TextBlock Grid.Row="0" Text="L" FontSize="10" LineHeight="9" Foreground="#cccccc" />
-                    <TextBlock Grid.Row="1" Text="R" FontSize="10" LineHeight="9" Foreground="#cccccc" />
+                    <TextBlock Grid.Row="0" Text="L" FontSize="8" LineHeight="9" VerticalAlignment="Center"
+                               Foreground="#cccccc" />
+                    <TextBlock Grid.Row="1" Text="R" FontSize="8" LineHeight="9" VerticalAlignment="Center"
+                               Foreground="#cccccc" />
                 </Grid>
                 <coreControls:AudioLevelMeter Grid.Column="1"
                                               LevelL="{Binding LevelL}" LevelR="{Binding LevelR}"
