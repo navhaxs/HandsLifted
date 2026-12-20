@@ -42,9 +42,12 @@ namespace HandsLiftedApp.Core.Views
                 .Subscribe(show => this.ShowInTaskbar = show);
 
             // Main NDI output (motion background + slide canvas + video layer):
-            // high-res when a motion background is playing or a slide transition is active.
+            // high-res when a motion background is playing, a slide transition is active, or a video
+            // slide is live (otherwise the 500 ms static throttle limits video to ~2 fps).
             NdiMainContainer.IsContentHighResCheckFunc = _ =>
-                MotionBackgroundService.CurrentContext != null || MainSlideCanvas.IsTransitioning;
+                MotionBackgroundService.CurrentContext != null
+                || MainSlideCanvas.IsTransitioning
+                || _vm?.Playlist?.ActiveSlide is VideoSlideInstance;
 
             // Lyrics NDI output (AltSlideRenderer only): high-res during slide transitions.
             NdiLyricsContainer.IsContentHighResCheckFunc = _ =>
