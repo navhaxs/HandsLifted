@@ -30,8 +30,9 @@ namespace HandsLiftedApp.Tests
             for (var i = 0; i < calls; i++) ctx.GetPropertyString("volume");
             var growth = PrivateBytes() - before;
 
-            // An unfreed result costs at least ~48 bytes per call (about 14 MB here); a freed one costs nothing.
-            Assert.IsTrue(growth < 5_000_000, $"private memory grew by {growth / 1024} KiB over {calls} reads");
+            // An unleaked run grows by allocator noise only (up to ~7 MB seen inside the full suite); the leak was
+            // ~27 MB over these calls.
+            Assert.IsTrue(growth < 12_000_000, $"private memory grew by {growth / 1024} KiB over {calls} reads");
         }
     }
 }
