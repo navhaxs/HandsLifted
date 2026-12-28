@@ -44,6 +44,70 @@ public class SlideRendererTests
         Assert.AreEqual(0, pixel.Alpha);
     }
 
+    // ── Drawing images at full size ────────────────────────────────────────────
+
+    [TestMethod]
+    public void Draw_BitmapAtExactDeviceSize_CopiesPixelsUnfiltered()
+    {
+        using var source = Checkerboard(1920, 1080);
+        var spec = new SlideRenderSpec(new SkiaBitmapBackground(source), Array.Empty<RenderElement>());
+
+        using var drawn = DrawScaled(spec, 1f);
+
+        // A resampling filter would blend the one-pixel black and white squares into greys.
+        Assert.AreEqual(SKColors.Black, drawn.GetPixel(0, 0));
+        Assert.AreEqual(SKColors.White, drawn.GetPixel(1, 0));
+        Assert.AreEqual(SKColors.Black, drawn.GetPixel(961, 541));
+        Assert.AreEqual(SKColors.White, drawn.GetPixel(960, 541));
+    }
+
+    [TestMethod]
+    public void DecodeScaled_ReturnsImmutableBitmap()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hl-immutable-{Guid.NewGuid():N}.png");
+        try
+        {
+            using (var source = Checkerboard(64, 36))
+            using (var data = source.Encode(SKEncodedImageFormat.Png, 100))
+                File.WriteAllBytes(path, data.ToArray());
+
+            using var asDecoded = SlideRenderer.DecodeScaled(path, 1920, 1080);
+            using var resized = SlideRenderer.DecodeScaled(path, 32, 18);
+
+            // A mutable bitmap is deep-copied by DrawBitmap on every frame.
+            Assert.IsTrue(asDecoded!.IsImmutable);
+            Assert.IsTrue(resized!.IsImmutable);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void DecodeScaled_SmallImage_IsUpscaledToTheRequestedSize()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hl-upscale-{Guid.NewGuid():N}.png");
+        try
+        {
+            using (var source = Checkerboard(64, 36))
+            using (var data = source.Encode(SKEncodedImageFormat.Png, 100))
+                File.WriteAllBytes(path, data.ToArray());
+
+            using var upscaled = SlideRenderer.DecodeScaled(path, 192, 108);
+            using var unsized = SlideRenderer.DecodeScaled(path, 0, 0);
+
+            // Upscaled once here, so it is not resampled on every frame.
+            Assert.AreEqual((192, 108), (upscaled!.Width, upscaled.Height));
+            Assert.IsTrue(upscaled.IsImmutable);
+            Assert.AreEqual((64, 36), (unsized!.Width, unsized.Height));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // ── Drawing small (live preview) ───────────────────────────────────────────
 
     private static SKBitmap Checkerboard(int width, int height)

@@ -79,10 +79,10 @@ public static class SlideRenderer
                 return null;
             }
 
-            // Scale down to target if image exceeds it — moves per-frame scaling cost to preload.
-            // Only scale DOWN; upscaling is cheap at draw time and would lose quality.
+            // Scale to the target size, up or down — moves per-frame scaling cost to preload. The image is
+            // stretched to the full slide when drawn anyway, and resampling it on every frame is slow on a CPU canvas.
             if (maxWidth > 0 && maxHeight > 0 &&
-                (decoded.Width > maxWidth || decoded.Height > maxHeight))
+                (decoded.Width != maxWidth || decoded.Height != maxHeight))
             {
                 Log.Verbose("[SlideRenderer] Pre-scaling {W}x{H} → {MaxW}x{MaxH}: {Path}",
                     decoded.Width, decoded.Height, maxWidth, maxHeight, filePath);
@@ -96,6 +96,9 @@ public static class SlideRenderer
                     return null;
                 }
             }
+
+            // Never written to once decoded. A mutable bitmap is deep-copied by DrawBitmap on every frame.
+            decoded.SetImmutable();
         }
         catch (Exception ex)
         {
@@ -410,14 +413,29 @@ public static class SlideRenderer
         {
             float bitmapAlpha = alpha * Math.Clamp(opacity, 0f, 1f);
             var dest = new SKRect(0, 0, width, height);
-            using var paint = new SKPaint { FilterQuality = SKFilterQuality.High };
+            var drawn = ShrinkForDeviceScale(canvas, bitmap, width, height);
+            using var paint = new SKPaint
+            {
+                // At 1:1 there is nothing to resample, and the cubic costs tens of milliseconds per 1080p frame
+                // on a CPU canvas (and softens the image slightly).
+                FilterQuality = IsPixelForPixel(canvas, drawn, width, height) ? SKFilterQuality.None : SKFilterQuality.High
+            };
             if (bitmapAlpha < 1f)
                 paint.Color = SKColors.White.WithAlpha((byte)(255 * bitmapAlpha));
-            canvas.DrawBitmap(ShrinkForDeviceScale(canvas, bitmap, width, height), dest, paint);
+            canvas.DrawBitmap(drawn, dest, paint);
         }
 
         if (grouped)
             canvas.Restore();
+    }
+
+    // True when a bitmap stretched over width x height layout units covers exactly one device pixel per source pixel.
+    private static bool IsPixelForPixel(SKCanvas canvas, SKBitmap bitmap, int width, int height)
+    {
+        var m = canvas.TotalMatrix;
+        return m.SkewX == 0 && m.SkewY == 0 &&
+               Math.Abs(width * Math.Abs(m.ScaleX) - bitmap.Width) < 0.01f &&
+               Math.Abs(height * Math.Abs(m.ScaleY) - bitmap.Height) < 0.01f;
     }
 
     // Below this device-pixels-per-layout-pixel the canvas is showing the slide much smaller than its 1920x1080 layout
