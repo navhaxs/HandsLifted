@@ -9,6 +9,7 @@ using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
 using HandsLiftedApp.Core.Render;
 using HandsLiftedApp.Core.Render.VideoLayer;
+using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.UiTests.Support;
 using HandsLiftedApp.Views.ControlModules;
 
@@ -134,7 +135,15 @@ public class AudioLevelMeterUiTests
     {
         await HeadlessSession.Run(() =>
         {
-            var player = new VideoSlidePlayer(() => null);
+            // The fade-out of the old video is run at once; the new one enters when it is over.
+            var player = new VideoSlidePlayer(() => null)
+            {
+                _schedule = (_, action) =>
+                {
+                    action();
+                    return new NoopDisposable();
+                }
+            };
             var a = new VideoSlideInstance("C:\\does-not-exist.mp4", new CountingSource());
             var b = new VideoSlideInstance("C:\\does-not-exist-2.mp4", new CountingSource());
 
@@ -173,6 +182,75 @@ public class AudioLevelMeterUiTests
             UiTestHelpers.Settle();
             Assert.IsFalse(b.IsLevelPolling, "no active video slide stops playback");
         });
+    }
+
+    // Navigating away from a video slide fades its layer out (views and NDI follow VideoLayerService) instead of
+    // cutting it: the slide stays published, at opacity 0, until the fade is over.
+    [TestMethod]
+    public async Task VideoSlidePlayer_LeavingAVideo_FadesTheLayerOutBeforeRemovingIt()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var scheduled = new List<Action>();
+            var player = new VideoSlidePlayer(() => null)
+            {
+                _schedule = (_, action) =>
+                {
+                    scheduled.Add(action);
+                    return new NoopDisposable();
+                }
+            };
+            var a = new VideoSlideInstance("C:\\does-not-exist.mp4", new CountingSource());
+            var b = new VideoSlideInstance("C:\\does-not-exist-2.mp4", new CountingSource());
+            var opacities = new List<double>();
+            var durations = new List<TimeSpan>();
+            player.FadeDuration = () => TimeSpan.FromMilliseconds(321);
+            using var sub = VideoLayerService.Opacity.Subscribe(f =>
+            {
+                opacities.Add(f.Opacity);
+                durations.Add(f.Duration);
+            });
+
+            player.Show(a);
+            Assert.AreSame(a, VideoLayerService.CurrentSlide);
+            Assert.AreEqual(1d, opacities[^1]);
+
+            player.Show(null);
+            Assert.AreSame(a, VideoLayerService.CurrentSlide, "still on screen while it fades out");
+            Assert.AreEqual(0d, opacities[^1], "fading out");
+            Assert.AreEqual(TimeSpan.FromMilliseconds(321), durations[^1], "as long as the user's fade duration");
+            Assert.AreEqual(1, scheduled.Count);
+
+            scheduled[0]();
+            Assert.IsNull(VideoLayerService.CurrentSlide, "removed once the fade is over");
+
+            // Video to video: the first fades out, then the second takes the layer.
+            player.Show(a);
+            player.Show(b);
+            Assert.AreSame(a, VideoLayerService.CurrentSlide);
+            Assert.AreEqual(0d, opacities[^1]);
+            scheduled[^1]();
+            Assert.AreSame(b, VideoLayerService.CurrentSlide);
+            Assert.AreEqual(1d, opacities[^1]);
+
+            // Song, then a video again within the fade: the old video must not come back.
+            player.Show(null);
+            player.Show(a);
+            Assert.AreSame(b, VideoLayerService.CurrentSlide, "b is still fading out");
+            Assert.AreEqual(0d, opacities[^1]);
+            scheduled[^1]();
+            Assert.AreSame(a, VideoLayerService.CurrentSlide);
+
+            player.Dispose();
+            Assert.IsNull(VideoLayerService.CurrentSlide);
+        });
+    }
+
+    private sealed class NoopDisposable : IDisposable
+    {
+        public void Dispose()
+        {
+        }
     }
 
     [TestMethod]

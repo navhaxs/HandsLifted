@@ -113,7 +113,7 @@
                         Width="1920">
                         <motionBg:MotionBackgroundLayer ActiveItem="{Binding Playlist.SelectedItem}" />
                         <skia:SlideCanvas x:Name="LivePreviewCanvas" />
-                        <videoLayer:VideoLayerRenderer DataContext="{Binding Playlist.ActiveSlide}" />
+                        <videoLayer:VideoLayerRenderer />
                     </Grid>
                     <!--  <viewsrender:SlideRenderer  -->
                     <!--  ActiveSlide="{Binding ActiveSlide}"  -->

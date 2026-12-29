@@ -38,6 +38,10 @@ namespace HandsLiftedApp.Core.Views
         {
             InitializeComponent();
 
+            // The video layer fades as long as the slides do: the user's fade duration (per item or playlist-wide).
+            _videoPlayer.FadeDuration = () => TimeSpan.FromMilliseconds(
+                _vm?.Playlist?.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120);
+
             _navActionSubscription = MessageBus.Current.Listen<ActionMessage>()
                 .Subscribe(OnNavActionMessage);
 

@@ -372,9 +372,13 @@ Read MPV documentation:
             }, token);
         }
         
+        /// <summary>Raised (on the calling thread) just before the file is loaded into the shared video context.</summary>
+        public event Action? PlaybackStarting;
+
         public void PlayFromStart()
         {
             Log.Information("MPV loadfile");
+            PlaybackStarting?.Invoke();
             
             // Log current relevant MPV properties
             try 
@@ -399,8 +403,12 @@ Read MPV documentation:
             _enterSlideCts?.Dispose();
             _enterSlideCts = null;
 
-            Globals.Instance.MpvContextInstance?.Command("stop");
+            // Playback is not stopped here: VideoSlidePlayer keeps the video going while the layer fades out, then
+            // calls StopPlayback.
             base.OnLeaveSlide();
         }
+
+        /// <summary>Stops the shared video context. Called by VideoSlidePlayer only.</summary>
+        public void StopPlayback() => Globals.Instance.MpvContextInstance?.Command("stop");
     }
 }

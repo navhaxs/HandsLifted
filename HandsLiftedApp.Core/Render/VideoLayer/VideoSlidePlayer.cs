@@ -1,5 +1,8 @@
 using System;
+using Avalonia.Threading;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
+using HandsLiftedApp.Core.Render.Ndi;
+using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data.Slides;
 using LibMpv.Client;
 using Serilog;
@@ -39,18 +42,88 @@ namespace HandsLiftedApp.Core.Render.VideoLayer
             var previous = _slide;
             _slide = video;
             previous?.OnLeaveSlide();
+            _pending?.Dispose();
+            _pending = null;
+            _startGate?.Dispose();
+            _startGate = null;
+
+            var duration = FadeDuration();
+
+            // The video still on screen: the previous slide, or one that is already fading out.
+            var leaving = previous ?? _leaving;
+            if (leaving != null)
+            {
+                // Navigating away from a playing video: it keeps playing while the layer fades out (in every view and
+                // on NDI), then it is stopped and the layer shows whatever is next (FinishLeave).
+                _leaving = leaving;
+                VideoLayerService.FadeTo(0, duration);
+                _pending = _schedule(duration, () => FinishLeave(leaving));
+                return;
+            }
 
             if (video == null)
             {
                 ReleaseFrames();
+                VideoLayerService.Show(null, 0, duration);
                 return;
             }
 
             // Held for as long as a video slide is active, so a view letting go can never be the last holder
             // (the last release stops playback). Before OnEnterSlide's loadfile: starting to render stops the context.
             AcquireFrames();
+            VideoLayerService.Show(video, 1, duration);
             video.OnEnterSlide();
         }
+
+        /// <summary>How long the layer fades in and out: the user's slide fade duration. Asked at each slide change.</summary>
+        public Func<TimeSpan> FadeDuration { get; set; } = () => TimeSpan.FromMilliseconds(200);
+
+        // The fade-out is over: nothing shows the previous video any more.
+        private void FinishLeave(VideoSlideInstance previous)
+        {
+            _pending = null;
+            _leaving = null;
+            previous.StopPlayback();
+
+            var next = _slide;
+            if (next == null)
+            {
+                ReleaseFrames();
+                VideoLayerService.Show(null, 0, TimeSpan.Zero);
+                return;
+            }
+
+            AcquireFrames();
+            var context = _contextProvider();
+            if (context == null)
+            {
+                VideoLayerService.Show(next, 1, FadeDuration());
+            }
+            else
+            {
+                // The context still holds the last picture of the video that just stopped. The layer stays clear until
+                // the new file really plays, then fades into it. The gate exists before OnEnterSlide can load the file.
+                VideoLayerService.Show(next, 0, TimeSpan.Zero);
+                _startGate = new VideoStartGate(next, context,
+                    () => Dispatcher.UIThread.Post(() => FadeInStartedVideo(next)));
+            }
+
+            next.OnEnterSlide();
+        }
+
+        private void FadeInStartedVideo(VideoSlideInstance video)
+        {
+            if (!ReferenceEquals(_slide, video) || !ReferenceEquals(VideoLayerService.CurrentSlide, video)) return;
+            VideoLayerService.FadeTo(1, FadeDuration());
+        }
+
+        private IDisposable? _pending;
+        private VideoStartGate? _startGate;
+        private VideoSlideInstance? _leaving; // fading out; still playing
+
+        // Test seam: runs the action after a delay on the UI thread.
+        internal Func<TimeSpan, Action, IDisposable> _schedule = (delay, action) =>
+            DispatcherTimer.RunOnce(action, delay);
 
         private void AcquireFrames()
         {
@@ -82,6 +155,21 @@ namespace HandsLiftedApp.Core.Render.VideoLayer
             }
         }
 
-        public void Dispose() => Show(null);
+        public void Dispose()
+        {
+            // Immediately: nothing fades while the app or pane goes away.
+            _pending?.Dispose();
+            _pending = null;
+            _startGate?.Dispose();
+            _startGate = null;
+            var previous = _slide;
+            var leaving = _leaving;
+            _slide = null;
+            _leaving = null;
+            previous?.OnLeaveSlide();
+            (previous ?? leaving)?.StopPlayback();
+            ReleaseFrames();
+            VideoLayerService.Show(null, 0, TimeSpan.Zero);
+        }
     }
 }

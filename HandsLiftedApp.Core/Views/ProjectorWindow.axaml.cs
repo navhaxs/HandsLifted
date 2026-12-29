@@ -46,7 +46,11 @@ namespace HandsLiftedApp.Core.Views
             // Both NDI outputs draw and send on threads of their own, so they carry on while this window is hidden.
             // OnActiveSlideChanged tells them what is live.
             var mainSender = new NdiSender();
-            _mainOutput = new MainNdiOutput(mainSender, () => MotionBackgroundService.VideoOpacityNow);
+            _mainOutput = new MainNdiOutput(mainSender, () => MotionBackgroundService.VideoOpacityNow,
+                () => VideoLayerService.OpacityNow);
+            // The video slide layer, which outlasts the active slide while it fades out. Like the motion
+            // background: no ObserveOn, the output must let go of a context before the player stops it.
+            _videoLayerSubscription = VideoLayerService.Slide.Subscribe(SetNdiVideo);
             Globals.Instance.WhenAnyValue(g => g.AppPreferences.NdiMainOutputName)
                 .Subscribe(name => mainSender.Name = name);
             // No ObserveOn: the output must let go of a context before MotionBackgroundPlayer disposes it.
@@ -106,12 +110,16 @@ namespace HandsLiftedApp.Core.Views
         private LowerThirdNdiOutput? _lyricsOutput;
         private MainNdiOutput? _mainOutput;
         private IDisposable? _motionSubscription;
+        private IDisposable? _videoLayerSubscription;
         private Slide? _ndiSlide;
 
         /// <summary>Stops the outputs that run on their own threads. For app exit: closing the window only hides it.</summary>
         public void DisposeNdiOutputs()
         {
             _motionSubscription?.Dispose();
+            _videoLayerSubscription?.Dispose();
+            _ndiVideoGate?.Dispose();
+            _ndiVideoGate = null;
             _mainOutput?.Dispose();
             _lyricsOutput?.Dispose();
         }
@@ -123,11 +131,27 @@ namespace HandsLiftedApp.Core.Views
             if (ReferenceEquals(slide, _ndiSlide)) return;
             _ndiSlide = slide;
 
+            _ndiVideoGate?.Dispose();
+            _ndiVideoGate = null;
+
             var context = Globals.Instance.MpvContextInstance;
-            _mainOutput?.SetVideo(slide is VideoSlideInstance && context != null
-                ? MpvVideoFrames.Acquire(context)
-                : null);
+            var frames = slide is VideoSlideInstance && context != null ? MpvVideoFrames.Acquire(context) : null;
+            if (_mainOutput == null)
+            {
+                frames?.Dispose();
+                return;
+            }
+
+            // Black until the new file really plays: the context still delivers the previous video's frames until then.
+            _mainOutput.SetVideoAwaitingStart(frames);
+            if (frames != null && slide is VideoSlideInstance video)
+            {
+                var output = _mainOutput;
+                _ndiVideoGate = new VideoStartGate(video, context!, () => output.VideoStarted(frames));
+            }
         }
+
+        private VideoStartGate? _ndiVideoGate;
 
         // The window's canvas only animates while it can be seen; the NDI output always does.
         private void ShowSlide(SlideRenderSpec? spec, TimeSpan fade)
@@ -167,7 +191,6 @@ namespace HandsLiftedApp.Core.Views
             // Ahead of the logo lookup below: the lyrics do not wait for it. Same fade length as the main slides.
             _lyricsOutput?.Show(slide, TimeSpan.FromMilliseconds(
                 _vm?.Playlist?.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120));
-            SetNdiVideo(slide);
 
             // Cached and bounded: never a File.Exists/decode on the UI thread, never a wait on a stalled share.
             var logoPath = await SlideSpecResolver.ResolveLogoForSlideAsync(slide, _vm?.Playlist);

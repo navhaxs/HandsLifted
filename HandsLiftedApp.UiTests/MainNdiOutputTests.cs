@@ -181,6 +181,53 @@ public class MainNdiOutputTests
     });
 
     [TestMethod]
+    public Task VideoAwaitingStart_IgnoresFramesOfThePreviousVideo_UntilItStarts() => HeadlessSession.Run(() =>
+    {
+        var sink = new FakeSink();
+        using var output = new MainNdiOutput(sink, () => 0);
+        output.Show(Solid(SKColors.Red), TimeSpan.Zero);
+        WaitForRed(sink, 255, "the slide");
+
+        // The shared context goes on playing video A after the slide changed to video B.
+        var video = new FakeFrames();
+        output.SetVideoAwaitingStart(video);
+        video.Play(new SKColor(90, 0, 0));
+        video.Play(new SKColor(91, 0, 0));
+        WaitForRed(sink, 0, "black");
+        Thread.Sleep(150);
+        Assert.IsFalse(sink.Frames.Any(f => f.Red is 90 or 91), "an old frame leaked through");
+
+        output.VideoStarted(video);
+        Thread.Sleep(100);
+        Assert.IsFalse(sink.Frames.Any(f => f.Red is 90 or 91), "frames from before the start must stay hidden");
+
+        video.Play(new SKColor(180, 0, 0));
+        WaitForRed(sink, 180, "the new video");
+    });
+
+    [TestMethod]
+    public Task VideoSlide_FadingOut_ShowsTheSlideThroughIt() => HeadlessSession.Run(() =>
+    {
+        var sink = new FakeSink();
+        var videoOpacity = 1.0;
+        using var output = new MainNdiOutput(sink, () => 0, () => Volatile.Read(ref videoOpacity));
+        output.Show(Solid(new SKColor(200, 0, 0)), TimeSpan.Zero);
+        WaitForRed(sink, 200, "the slide");
+
+        var video = new FakeFrames();
+        output.SetVideo(video);
+        video.Play(new SKColor(100, 0, 0));
+        WaitForRed(sink, 100, "the video, opaque");
+
+        // Half faded: half of 100 plus half of 200.
+        Volatile.Write(ref videoOpacity, 0.5);
+        WaitFor(() => sink.Frames[^1].Red is >= 148 and <= 152, "the video half faded over the slide");
+
+        Volatile.Write(ref videoOpacity, 0);
+        WaitForRed(sink, 200, "the slide alone");
+    });
+
+    [TestMethod]
     public Task NoReceivers_SendsNothing_UntilOneConnects() => HeadlessSession.Run(() =>
     {
         var sink = new FakeSink { Receivers = false };

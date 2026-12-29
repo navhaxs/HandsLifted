@@ -39,7 +39,7 @@
                                 <Grid Background="Black" Height="1080" Width="1920">
                                     <motionBg:MotionBackgroundObserver />
                                     <skia:SlideCanvas x:Name="StageSlideCanvas" />
-                                    <videoLayer:VideoLayerRenderer DataContext="{Binding Playlist.ActiveSlide}" />
+                                    <videoLayer:VideoLayerRenderer />
                                 </Grid>
                             </Viewbox>
                         </Border>

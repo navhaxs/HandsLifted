@@ -62,7 +62,7 @@
                 Width="1920">
                 <motionBg:MotionBackgroundObserver />
                 <skia:SlideCanvas x:Name="MainSlideCanvas" />
-                <videoLayer:VideoLayerRenderer DataContext="{Binding Playlist.ActiveSlide}" />
+                <videoLayer:VideoLayerRenderer />
             </Grid>
         </Viewbox>
 

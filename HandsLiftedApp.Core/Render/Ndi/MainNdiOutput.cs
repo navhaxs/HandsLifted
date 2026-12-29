@@ -30,10 +30,12 @@ public sealed class MainNdiOutput : IDisposable
 
     /// <summary>Everything that decides what a frame looks like, apart from the progress of a slide fade.</summary>
     private readonly record struct Picture(
-        int Slide, Layer? Motion, long MotionVersion, float MotionOpacity, Layer? Video, long VideoVersion);
+        int Slide, Layer? Motion, long MotionVersion, float MotionOpacity, Layer? Video, long VideoVersion,
+        float VideoOpacity);
 
     private readonly INdiFrameSink _sink;
     private readonly Func<double> _motionOpacity;
+    private readonly Func<double> _videoOpacity;
     private readonly SlideTransition _slides = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly AutoResetEvent _changed = new(false);
@@ -45,10 +47,12 @@ public sealed class MainNdiOutput : IDisposable
     private bool _disposed;
 
     /// <param name="motionOpacity">The motion background's opacity at this moment. Asked on the output's thread.</param>
-    public MainNdiOutput(INdiFrameSink sink, Func<double> motionOpacity)
+    /// <param name="videoOpacity">The video slide layer's opacity at this moment (default: fully opaque).</param>
+    public MainNdiOutput(INdiFrameSink sink, Func<double> motionOpacity, Func<double>? videoOpacity = null)
     {
         _sink = sink;
         _motionOpacity = motionOpacity;
+        _videoOpacity = videoOpacity ?? (() => 1d);
         _thread = new Thread(RenderLoop) { IsBackground = true, Name = "MainNdi" };
         _thread.Start();
     }
@@ -69,6 +73,30 @@ public sealed class MainNdiOutput : IDisposable
     /// frames the source already has belong to what played before. The output takes over the handle and disposes it.
     /// </summary>
     public void SetVideo(IVideoFrames? frames) => Replace(ref _video, frames, frames?.Version ?? 0);
+
+    /// <summary>
+    /// Like <see cref="SetVideo(IVideoFrames?)"/>, but shows no frame at all until <see cref="VideoStarted"/>. For a
+    /// context that is still playing the previous video (or idling) when the slide changes: its frames up to the
+    /// moment the new file really starts are not the new slide's, whatever their number.
+    /// </summary>
+    public void SetVideoAwaitingStart(IVideoFrames? frames) =>
+        Replace(ref _video, frames, frames == null ? 0 : long.MaxValue);
+
+    /// <summary>
+    /// The file of the video slide has started playing: from now on, frames newer than this moment are shown. Ignored
+    /// if <paramref name="frames"/> is no longer the live video. Any thread.
+    /// </summary>
+    public void VideoStarted(IVideoFrames frames)
+    {
+        if (_disposed) return;
+        lock (_gate)
+        {
+            if (_video == null || !ReferenceEquals(_video.Frames, frames)) return;
+            _video = _video with { After = frames.Version };
+        }
+
+        _changed.Set();
+    }
 
     private void Replace(ref Layer? layer, IVideoFrames? frames, long after)
     {
@@ -130,7 +158,9 @@ public sealed class MainNdiOutput : IDisposable
                     var opacity = motion == null ? 0f : (float)_motionOpacity();
                     var motionVersion = motion?.Frames.Version ?? 0;
                     var videoVersion = video?.Frames.Version ?? 0;
-                    var picture = new Picture(slide.Version, motion, motionVersion, opacity, video, videoVersion);
+                    var videoOpacity = video == null ? 1f : (float)Math.Clamp(_videoOpacity(), 0d, 1d);
+                    var picture = new Picture(slide.Version, motion, motionVersion, opacity, video, videoVersion,
+                        videoOpacity);
 
                     // "Was animating" sends the finished frame once after a fade.
                     var sinceSent = _clock.Elapsed - sentAt;
@@ -146,7 +176,7 @@ public sealed class MainNdiOutput : IDisposable
                     var hasVideo = video != null && videoPixels.Update(video, videoVersion);
 
                     Compose(pixels, colorType, slide, hasMotion ? motionPixels : null, opacity,
-                        video != null, hasVideo ? videoPixels : null);
+                        video != null, hasVideo ? videoPixels : null, videoOpacity);
                     _sink.SendVideo(pixels, Width, Height, Stride); // blocks to keep to the frame rate
                     sent = picture;
                     sentAnimating = slide.IsAnimating;
@@ -168,14 +198,14 @@ public sealed class MainNdiOutput : IDisposable
     }
 
     private static void Compose(IntPtr pixels, SKColorType colorType, SlideFrame slide, FrameCopy? motion,
-        float motionOpacity, bool isVideoSlide, FrameCopy? video)
+        float motionOpacity, bool isVideoSlide, FrameCopy? video, float videoOpacity)
     {
         var info = new SKImageInfo(Width, Height, colorType, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info, pixels, Stride)
                             ?? throw new InvalidOperationException($"SKSurface.Create failed for {Width}x{Height}.");
         using var motionImage = motion?.ToImage();
         using var videoImage = video?.ToImage();
-        MainFrameRenderer.Draw(surface.Canvas, slide, motionImage, motionOpacity, isVideoSlide, videoImage, Width, Height);
+        MainFrameRenderer.Draw(surface.Canvas, slide, motionImage, motionOpacity, isVideoSlide, videoImage, Width, Height, videoOpacity);
         surface.Canvas.Flush();
     }
 
