@@ -7,9 +7,10 @@ Church presentation software (Avalonia 12 / C# / SkiaSharp / libmpv).
 ## Architecture overview
 
 - **MainWindow** — always open. Hosts `LivePane` which owns the `MotionBackgroundLayer`.
-- **ProjectorWindow** — optional, can be hidden/closed. Uses `MotionBackgroundObserver`.
+- **ProjectorWindow** — optional, can be hidden/closed. Shows the motion background with `MotionBackgroundObserver`.
 - **StageDisplayWindow** — optional. Uses `MotionBackgroundObserver`.
 - `Globals.Instance.MainViewModel` — single app-wide `MainViewModel`.
+- Motion background: see "Motion background (libmpv)" below.
 - `Globals.Instance.MpvContextInstance` — shared `MpvContext` for regular video slides (`MpvVideoSlideRenderer`). Do not reuse for motion backgrounds.
 
 ---
@@ -80,42 +81,41 @@ When code **reuses/mutates an existing runtime slide instance** across a regener
 
 ## Motion background (libmpv)
 
-### Ownership rule: ONE MotionBackgroundLayer
+### Who does what: one player, many views
 
-Only **one** `MotionBackgroundLayer` must exist at any time. It creates and owns the `MpvContext`. All other windows use `MotionBackgroundObserver`.
+- `MotionBackgroundPlayer` (no UI) creates, starts, cross-fades, stops and disposes the motion `MpvContext`, and holds its frame source so that it renders whether or not anything shows it. It publishes through `MotionBackgroundService`.
+- `MotionBackgroundService` holds what is to be shown: `ActiveContext`, `VideoOpacity` (where the fade is heading) and `VideoOpacityNow` (clock-based, any thread, for step 4 NDI), plus the `IsTransitioning` gate the slide canvases wait on.
+- `MotionBackgroundObserver` is the view (projector, stage display, and inside the layer): it applies `ActiveContext` and `VideoOpacity`, nothing else. Its Opacity transition must match `MotionFade`.
+- `MotionBackgroundLayer` (in `LivePane.axaml`, MainWindow, always open) is the **only** driver: it owns the player and tells it the active item's video and speed. Only one must exist.
 
-- `MotionBackgroundLayer` → in `LivePane.axaml` (MainWindow, always open)
-- `MotionBackgroundObserver` → in `ProjectorWindow.axaml`, `StageDisplayLayout/DefaultLayout.axaml`
+### Video frames: `MpvFrameSource` renders, views only copy
 
-`MotionBackgroundLayer` publishes its active `MpvContext` via `MotionBackgroundService.ActiveContext` (a `BehaviorSubject<MpvContext?>`). Observers subscribe to this and set their `VideoView.MpvContext` accordingly.
+`MpvFrameSource` (`LibMpv.Context`) owns the software render context of one `MpvContext` and renders at 1920x1080 on a thread of its own into a double buffer. mpv's render call waits until the frame is due (about 33 ms for 30 fps video), so it must never run on the UI thread again.
 
-### SoftwareVideoView primary/secondary model
+- `MpvFrameSource.Acquire(context)` / `Release()`: one source per context, counted. The last release stops rendering, which also sends `Command("stop")`.
+- **Critical**: the first `Acquire` calls `StartSoftwareRendering`, which stops whatever the context is playing. Acquire before `loadfile`.
+- `CopyLatest` is safe from any thread (step 4 NDI output can use it). `FrameReady` is raised on the render thread: no mpv calls there.
+- `SoftwareVideoView` holds a source per view and shares one `WriteableBitmap` per source.
+- `MpvContext.SoftwareRender` and `StopRendering` share a lock, so disposing a context while its source is rendering is safe (shutdown does this).
 
-`SoftwareVideoView` uses a static `SharedBitmaps` dictionary keyed by `MpvContext`:
-
-- **Primary** (first view to connect) — calls `StartSoftwareRendering`, does `SoftwareRender()` to update the shared bitmap each frame.
-- **Secondary** (subsequent views) — calls `RegisterUpdateCallback` only; reads the shared bitmap. Does NOT call `StartSoftwareRendering`.
-
-**Critical**: `StartSoftwareRendering` always calls `StopRendering()` internally, which sends `Command("stop")` to mpv. **Never call `StartSoftwareRendering` on a context that is already playing.** Only the primary calls it, on a freshly created context.
-
-### MpvContext lifecycle in MotionBackgroundLayer
+### MpvContext lifecycle in MotionBackgroundPlayer
 
 ```
 CreateMotionMpvContext()
-→ VideoView.MpvContext = ctx         // primary connects, StartSoftwareRendering
-→ Command("loadfile", path)           // start playing
-→ PublishActiveContext(ctx)           // observers connect, RegisterUpdateCallback only
+→ MpvFrameSource.Acquire(ctx)         // StartSoftwareRendering: must be before loadfile
+→ Command("loadfile", path)
+→ PublishActiveContext(ctx)           // views acquire the same frame source
+→ first VideoReconfig                 // FadeVideoTo(1)
 ```
 
-On `StopPlayback`:
+On stop (after the fade-out):
 ```
-VideoView.MpvContext = null           // primary disconnects, StopRendering if last ref
-Command("stop")
-PublishActiveContext(null)            // observers disconnect asynchronously
-DisposeContext(ref _motionMpvContext)
+PublishActiveContext(null)            // views release, synchronously
+→ frame source Release()              // last holder: StopRendering
+→ DisposeContext on a worker thread
 ```
 
-`StopRendering` and `UnregisterUpdateCallback` both guard against `disposed` state since observer disconnects may race with `DisposeContext`.
+Both subjects are published on the UI thread and the views subscribe without `ObserveOn`: a posted release could race the dispose.
 
 ---
 
@@ -235,7 +235,7 @@ using (imgStream) { var bmp = SKBitmap.Decode(imgStream); ... }
 | Context | Owner | Purpose |
 |---|---|---|
 | `Globals.Instance.MpvContextInstance` | App startup | Regular video slides (`MpvVideoSlideRenderer`) |
-| Created by `MotionBackgroundService.CreateMotionMpvContext()` | `MotionBackgroundLayer` | Motion background video |
+| Created by `MotionBackgroundService.CreateMotionMpvContext()` | `MotionBackgroundPlayer` | Motion background video |
 
 Do not share these. Each has different config (e.g. motion bg uses `loop-file=inf`, `aid=no`).
 
@@ -374,10 +374,12 @@ Never run `find` or `grep` via Bash/PowerShell in this repo — Git-Bash `find.e
 | `HandsLiftedApp.Rendering.Tests/SlideGoldenImageTests.cs` | Golden-image tests for the renderer; baselines in `HandsLiftedApp.Rendering.Tests/Golden/` |
 | `HandsLiftedApp.Core/Undo/` | `UndoStack`, recorders (`PlaylistPropertyRecorder`, `SongEditRecorder`, `CustomSlideEditRecorder`, `ThemeEditRecorder`) and actions |
 | `HandsLiftedApp.Tests/TestSupport/DispatcherTestThread.cs` | Run `ReactiveObject` tests on a dispatcher thread |
-| `HandsLiftedApp.Core/Render/MotionBackground/MotionBackgroundLayer.axaml.cs` | libmpv owner — LivePane only |
-| `HandsLiftedApp.Core/Render/MotionBackground/MotionBackgroundObserver.axaml.cs` | Secondary windows |
-| `HandsLiftedApp.Core/Services/MotionBackgroundService.cs` | Context broadcast, create/dispose helpers |
-| `Libraries/LibMpv/Avalonia.Controls.LibMpv/SoftwareVideoView.cs` | Avalonia libmpv renderer (primary/secondary) |
+| `HandsLiftedApp.Core/Render/MotionBackground/MotionBackgroundPlayer.cs` | Motion background playback and cross-fades (no UI) |
+| `HandsLiftedApp.Core/Render/MotionBackground/MotionBackgroundLayer.axaml.cs` | Drives the player from the active item (LivePane only) |
+| `HandsLiftedApp.Core/Render/MotionBackground/MotionBackgroundObserver.axaml.cs` | The motion background view |
+| `HandsLiftedApp.Core/Services/MotionBackgroundService.cs` | What is showing and how faded; create/dispose helpers |
+| `Libraries/LibMpv/src/LibMpv.Context/MpvFrameSource.cs` | Renders one context's video on its own thread |
+| `Libraries/LibMpv/Avalonia.Controls.LibMpv/SoftwareVideoView.cs` | Avalonia view of a frame source |
 | `Libraries/LibMpv/src/LibMpv.Context/MpvContext.Rendering.cs` | Render context lifecycle |
 | `HandsLiftedApp.Core/Views/LivePane.axaml.cs` | Slide subscription, spec building (MainWindow) |
 | `HandsLiftedApp.Core/Views/ProjectorWindow.axaml.cs` | Slide subscription, spec building (projector) |

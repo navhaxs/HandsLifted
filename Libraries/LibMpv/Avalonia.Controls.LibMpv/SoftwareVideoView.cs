@@ -11,16 +11,29 @@ using Serilog;
 
 namespace Avalonia.Controls.LibMpv;
 
+/// <summary>
+/// Shows the video of an <see cref="LibMpv.Client.MpvContext"/>. mpv renders on the thread of the context's
+/// <see cref="MpvFrameSource"/>; this only copies the latest finished frame onto the screen.
+/// </summary>
 public class SoftwareVideoView : Control, IGetVideoBufferBitmap
 {
-    private static readonly Dictionary<MpvContext, (WriteableBitmap? Bitmap, int RefCount)> SharedBitmaps = new();
-    private static readonly object SharedLock = new object();
-    private static SoftwareVideoView? PrimaryRenderer;
-    
+    // One bitmap per source, however many views show it, so each frame is copied once. UI thread only.
+    private sealed class SharedFrame
+    {
+        public WriteableBitmap? Bitmap;
+        public long Version;
+        public int Views;
+    }
+
+    private static readonly Dictionary<MpvFrameSource, SharedFrame> SharedFrames = new();
+
+    // Captured on the UI thread: frames are announced on the render thread.
+    private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
+
     private MpvContext? _mpvContext;
+    private MpvFrameSource? _source;
     private WriteableBitmap? _currentBitmap;
-    private bool _isPrimaryRenderer;
-    private volatile bool _newFrameAvailable;
+    private int _redrawPending;
 
     public static readonly DirectProperty<SoftwareVideoView, MpvContext?> MpvContextProperty =
         AvaloniaProperty.RegisterDirect<SoftwareVideoView, MpvContext?>(
@@ -37,7 +50,7 @@ public class SoftwareVideoView : Control, IGetVideoBufferBitmap
         get => GetValue(ShowFpsProperty);
         set => SetValue(ShowFpsProperty, value);
     }
-    
+
     public MpvContext? MpvContext
     {
         get => _mpvContext;
@@ -45,162 +58,74 @@ public class SoftwareVideoView : Control, IGetVideoBufferBitmap
         {
             if (ReferenceEquals(value, _mpvContext)) return;
 
-            if (_mpvContext != null)
-            {
-                // Always unregister our update callback before releasing the context.
-                // Primaries: UnregisterFromSharedBitmap calls StopRendering (and frees
-                // the render context) only when the last reference leaves — do NOT
-                // call StopRendering unconditionally here, it sends Command("stop") to
-                // mpv and would interrupt active playback for all remaining views.
-                _mpvContext.UnregisterUpdateCallback(UpdateVideoView);
-                UnregisterFromSharedBitmap();
-            }
-
+            Disconnect();
             _mpvContext = value;
-            _newFrameAvailable = false;
 
             if (_mpvContext != null)
             {
-                RegisterForSharedBitmap(); // sets _isPrimaryRenderer
-                if (_isPrimaryRenderer)
-                {
-                    // Primary creates the render context and owns the update pump.
-                    _mpvContext.StartSoftwareRendering(UpdateVideoView);
-                }
-                else
-                {
-                    // Secondary reuses the existing render context.
-                    // RegisterUpdateCallback adds our callback without touching the render context.
-                    _mpvContext.RegisterUpdateCallback(UpdateVideoView);
-                }
-                Log.Information("Registered SoftwareVideoView with MPV context (isPrimary={IsPrimary})", _isPrimaryRenderer);
+                _source = MpvFrameSource.Acquire(_mpvContext);
+                if (!SharedFrames.TryGetValue(_source, out var shared))
+                    SharedFrames[_source] = shared = new SharedFrame();
+                shared.Views++;
+                _source.FrameReady += OnFrameReady;
+                Log.Information("SoftwareVideoView connected to an MPV context ({Views} views)", shared.Views);
             }
+
+            InvalidateVisual();
         }
     }
 
-    private void RegisterForSharedBitmap()
+    private void Disconnect()
     {
-        if (_mpvContext == null) return;
-        
-        lock (SharedLock)
+        _currentBitmap = null;
+        if (_source == null) return;
+
+        _source.FrameReady -= OnFrameReady;
+        if (SharedFrames.TryGetValue(_source, out var shared) && --shared.Views == 0)
         {
-            var parentWindow = this.FindLogicalAncestorOfType<Window>();
-            Log.Information("RegisterForSharedBitmap from Parent Window class: {WindowType}", parentWindow?.GetType().Name ?? "No parent window found");
-
-            if (!SharedBitmaps.ContainsKey(_mpvContext))
-            {
-                _isPrimaryRenderer = true;
-                PrimaryRenderer = this;
-                Log.Information("PrimaryRenderer set");
-            }
-            
-            if (!SharedBitmaps.TryGetValue(_mpvContext, out var entry))
-            {
-                SharedBitmaps[_mpvContext] = (null, 1);
-            }
-            else
-            {
-                SharedBitmaps[_mpvContext] = (entry.Bitmap, entry.RefCount + 1);
-            }
+            shared.Bitmap?.Dispose();
+            SharedFrames.Remove(_source);
         }
-    }
 
-    private void UnregisterFromSharedBitmap()
-    {
-        if (_mpvContext == null) return;
-        
-        lock (SharedLock)
-        {
-            var parentWindow = this.FindLogicalAncestorOfType<Window>();
-            Log.Information("UnregisterFromSharedBitmap from Parent Window class: {WindowType}", parentWindow?.GetType().Name ?? "No parent window found");
-            
-            var wasPrimaryRenderer = _isPrimaryRenderer;  // Store the state before modifications
-
-            if (SharedBitmaps.TryGetValue(_mpvContext, out var entry))
-            {
-                if (entry.RefCount <= 1)
-                {
-
-                    _mpvContext.StopRendering();
-
-                    entry.Bitmap?.Dispose();
-                    SharedBitmaps.Remove(_mpvContext);
-                    // if (wasPrimaryRenderer)
-                    // {
-                        Log.Information("removed primary renderer");
-                        PrimaryRenderer = null;
-                        _isPrimaryRenderer = false;
-                    // }
-                }
-                else
-                {
-                    SharedBitmaps[_mpvContext] = (entry.Bitmap, entry.RefCount - 1);
-                }
-            }
-        }
+        // Stops rendering (and so playback) once nothing else holds the source.
+        _source.Release();
+        _source = null;
     }
 
     public override void Render(DrawingContext context)
     {
-        if (VisualRoot == null || _mpvContext == null || !IsVisible) return;
+        if (VisualRoot == null || _source == null || !IsVisible) return;
+        if (Bounds.Width < 1 || Bounds.Height < 1) return;
+        if (!SharedFrames.TryGetValue(_source, out var shared)) return;
 
-        var width = (int)Bounds.Width;
-        var height = (int)Bounds.Height;
-
-        if (width <= 0 || height <= 0) return;
-
-        lock (SharedLock)
+        var version = _source.Version;
+        if (version != shared.Version)
         {
-            if (_isPrimaryRenderer && _mpvContext != null)
-            {
-                // Only the primary renderer updates the bitmap, and only when mpv
-                // has signalled a new frame is ready. Extra Avalonia render passes
-                // (e.g. driven by SlideCanvas transition timer) just reblit the last
-                // decoded frame — avoids calling mpv_render_context_render() faster
-                // than mpv produces frames, which disrupts its decode pipeline timing.
-                if (_newFrameAvailable && SharedBitmaps.TryGetValue(_mpvContext, out var currentEntry))
-                {
-                    _newFrameAvailable = false;
-                    var bitmap = currentEntry.Bitmap;
+            shared.Bitmap ??= new WriteableBitmap(
+                new PixelSize(_source.Width, _source.Height),
+                new Vector(96, 96),
+                PixelFormat.Bgra8888,
+                AlphaFormat.Premul);
 
-                    // Check if the bitmap needs to be recreated
-                    if (bitmap == null || bitmap.PixelSize.Width != width || bitmap.PixelSize.Height != height)
-                    {
-                        bitmap?.Dispose();
-                        bitmap = new WriteableBitmap(
-                            new PixelSize(width, height),
-                            new Vector(96, 96),
-                            PixelFormat.Bgra8888,
-                            AlphaFormat.Premul);
-                        SharedBitmaps[_mpvContext] = (bitmap, currentEntry.RefCount);
-                    }
-
-                    using (var lockedBitmap = bitmap.Lock())
-                    {
-                        _mpvContext.SoftwareRender(width, height, lockedBitmap.Address, "bgra");
-                    }
-
-                    _currentBitmap = bitmap;
-                }
-                else if (SharedBitmaps.TryGetValue(_mpvContext, out var existingEntry))
-                {
-                    // No new frame — reuse last decoded bitmap
-                    _currentBitmap = existingEntry.Bitmap;
-                }
-            }
-            else if (_mpvContext != null)
-            {
-                // Secondary renderers just use the shared bitmap
-                _currentBitmap = SharedBitmaps[_mpvContext].Bitmap;
-            }
+            using var locked = shared.Bitmap.Lock();
+            if (_source.CopyLatest(locked.Address, locked.RowBytes))
+                shared.Version = version;
         }
+
+        _currentBitmap = shared.Version > 0 ? shared.Bitmap : null;
 
         if (_currentBitmap != null)
         {
-            context.DrawImage(
-                _currentBitmap,
-                new Rect(0, 0, _currentBitmap.PixelSize.Width, _currentBitmap.PixelSize.Height),
-                new Rect(Bounds.Size));
+            // The frame is 16:9 whatever shape the view is: black bars rather than a stretched picture.
+            var frame = new Size(_currentBitmap.PixelSize.Width, _currentBitmap.PixelSize.Height);
+            var whole = new Rect(Bounds.Size);
+            var fitted = whole.CenterRect(new Rect(frame * Math.Min(whole.Width / frame.Width, whole.Height / frame.Height)));
+            // Only when the shapes really differ, not for a rounding sliver.
+            if (whole.Width - fitted.Width > 1 || whole.Height - fitted.Height > 1)
+                context.FillRectangle(Brushes.Black, whole);
+            else
+                fitted = whole;
+            context.DrawImage(_currentBitmap, new Rect(frame), fitted);
         }
 
         if (ShowFps)
@@ -209,10 +134,15 @@ public class SoftwareVideoView : Control, IGetVideoBufferBitmap
         }
     }
 
-    private void UpdateVideoView()
+    // On the render thread. One redraw in the queue at a time, however far behind the UI thread is.
+    private void OnFrameReady()
     {
-        _newFrameAvailable = true;
-        Dispatcher.UIThread.Post(InvalidateVisual, DispatcherPriority.Render);
+        if (Interlocked.Exchange(ref _redrawPending, 1) == 1) return;
+        _dispatcher.Post(() =>
+        {
+            Interlocked.Exchange(ref _redrawPending, 0);
+            InvalidateVisual();
+        }, DispatcherPriority.Render);
     }
 
     protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)

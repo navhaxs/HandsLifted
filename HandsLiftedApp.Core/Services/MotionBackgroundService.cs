@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reactive.Subjects;
+using HandsLiftedApp.Core.Render.MotionBackground;
 using HandsLiftedApp.Core.Utils;
 using LibMpv.Client;
 using Serilog;
@@ -38,13 +40,13 @@ namespace HandsLiftedApp.Core.Services
 		public static bool IsCurrentlyTransitioning => _isTransitioningSubject.Value;
 
 		/// <summary>
-		/// Duration of the outgoing video fade. Published by MotionBackgroundLayer when a
+		/// Duration of the outgoing video fade. Published by MotionBackgroundPlayer when a
 		/// cross-fade starts so slide canvases can fade their text out in sync.
 		/// </summary>
 		public static TimeSpan CrossFadeOutDuration { get; internal set; } = TimeSpan.FromMilliseconds(500);
 
 		/// <summary>
-		/// Duration of the incoming video fade. Published by MotionBackgroundLayer when a
+		/// Duration of the incoming video fade. Published by MotionBackgroundPlayer when a
 		/// cross-fade starts so slide canvases can fade their text in in sync.
 		/// </summary>
 		public static TimeSpan CrossFadeInDuration { get; internal set; } = TimeSpan.FromMilliseconds(500);
@@ -52,15 +54,27 @@ namespace HandsLiftedApp.Core.Services
 		internal static void SetTransitioning(bool value) =>
 			_isTransitioningSubject.OnNext(value);
 
-		// Fires when the new video's first frame is ready and it begins fading in.
-		// Separate from SetTransitioning(false) so the observer knows to fade IN only when
-		// a new video is actually starting — not on cancel/stop paths that also release the gate.
-		private static readonly System.Reactive.Subjects.Subject<System.Reactive.Unit> _fadeInSubject = new();
-		public static IObservable<System.Reactive.Unit> WhenNewVideoFadesIn => _fadeInSubject;
-		internal static void SignalFadeIn() => _fadeInSubject.OnNext(System.Reactive.Unit.Default);
+		private static readonly Stopwatch Clock = Stopwatch.StartNew();
+		private static readonly MotionFade Fade = new();
+		private static readonly BehaviorSubject<double> _videoOpacitySubject = new(0);
 
 		/// <summary>
-		/// Called by MotionBackgroundLayer to broadcast the active context to all observers.
+		/// The opacity the video is heading for; views animate to it. New subscribers receive the current value.
+		/// Published on the UI thread, like <see cref="ActiveContext"/>.
+		/// </summary>
+		public static IObservable<double> VideoOpacity => _videoOpacitySubject;
+
+		/// <summary>The opacity of the video at this moment, part-way through a fade or not. Any thread.</summary>
+		public static double VideoOpacityNow => Fade.Sample(Clock.Elapsed);
+
+		internal static void FadeVideoTo(double opacity)
+		{
+			Fade.To(opacity, Clock.Elapsed);
+			_videoOpacitySubject.OnNext(opacity);
+		}
+
+		/// <summary>
+		/// Called by MotionBackgroundPlayer to broadcast the active context to all views.
 		/// Pass null when playback stops.
 		/// </summary>
 		internal static void PublishActiveContext(MpvContext? context) =>

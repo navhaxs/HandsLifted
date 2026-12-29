@@ -110,15 +110,26 @@ public unsafe partial class MpvContext
         CheckCode(errorCode);
     }
 
-    private List<UpdateCallback> updateCallbacks = new();
+    // mpv walks this on a thread of its own, so it is replaced, never changed in place.
+    private volatile UpdateCallback[] updateCallbacks = Array.Empty<UpdateCallback>();
+    private readonly object callbackLock = new();
+
     public void RegisterUpdateCallback(UpdateCallback updateCallback)
     {
         if (disposed) return;
-        if (!updateCallbacks.Contains(updateCallback))
+        lock (callbackLock)
         {
-            updateCallbacks.Add(updateCallback);
+            if (!updateCallbacks.Contains(updateCallback))
+            {
+                updateCallbacks = updateCallbacks.Append(updateCallback).ToArray();
+            }
         }
-        this.updateCallback = new mpv_render_context_set_update_callback_callback((_) => updateCallbacks.ForEach((callback) => callback()));
+
+        // Made once: mpv holds on to it, so it must not be replaced by one the garbage collector can take.
+        this.updateCallback ??= new mpv_render_context_set_update_callback_callback((_) =>
+        {
+            foreach (var callback in updateCallbacks) callback();
+        });
         if (renderContext != null)
         {
             mpv_render_context_set_update_callback(renderContext, this.updateCallback, null);
@@ -128,9 +139,9 @@ public unsafe partial class MpvContext
     public void UnregisterUpdateCallback(UpdateCallback updateCallback)
     {
         if (disposed) return;
-        if (updateCallbacks.Contains(updateCallback))
+        lock (callbackLock)
         {
-            updateCallbacks.Remove(updateCallback);
+            updateCallbacks = updateCallbacks.Where(callback => callback != updateCallback).ToArray();
         }
     }
 
@@ -180,55 +191,60 @@ public unsafe partial class MpvContext
         CheckCode(errorCode);
     }
 
-    public void SoftwareRender(int width, int height, nint surfaceAddress, string format)
+    public bool SoftwareRender(int width, int height, nint surfaceAddress, string format)
     {
-        if (disposed) return;
-        if (renderContext == null) return;
-
-        using MarshalHelper marshalHelper = new MarshalHelper();
-
-        var size = new int[2] { width, height };
-        var stride = new uint[1] { (uint)width * 4 };
-
-        fixed (int* sizePtr = size)
+        // Held while mpv renders, so the render context cannot be freed from another thread underneath it.
+        lock (renderLock)
         {
-            fixed (uint* stridePtr = stride)
+            if (disposed) return false;
+            if (renderContext == null) return false;
+
+            using MarshalHelper marshalHelper = new MarshalHelper();
+
+            var size = new int[2] { width, height };
+            var stride = new uint[1] { (uint)width * 4 };
+
+            fixed (int* sizePtr = size)
             {
-                var parameters = new mpv_render_param[]
+                fixed (uint* stridePtr = stride)
                 {
-                    new()
+                    var parameters = new mpv_render_param[]
                     {
-                        type = mpv_render_param_type.MPV_RENDER_PARAM_SW_SIZE,
-                        data = sizePtr
-                    },
-                    new ()
+                        new()
+                        {
+                            type = mpv_render_param_type.MPV_RENDER_PARAM_SW_SIZE,
+                            data = sizePtr
+                        },
+                        new ()
+                        {
+                            type = mpv_render_param_type.MPV_RENDER_PARAM_SW_FORMAT,
+                            data = (void *) marshalHelper.CStringFromManagedUTF8String(format)
+                        },
+                        new ()
+                        {
+                            type = mpv_render_param_type.MPV_RENDER_PARAM_SW_STRIDE,
+                            data = stridePtr
+                        },
+                        new ()
+                        {
+                            type = mpv_render_param_type.MPV_RENDER_PARAM_SW_POINTER,
+                            data = (void*)surfaceAddress
+                        },
+                        new ()
+                        {
+                            type = mpv_render_param_type.MPV_RENDER_PARAM_INVALID,
+                            data =null
+                        }
+                    };
+                    int errorCode = 0;
+                    fixed (mpv_render_param* parametersPtr = parameters)
                     {
-                        type = mpv_render_param_type.MPV_RENDER_PARAM_SW_FORMAT,
-                        data = (void *) marshalHelper.CStringFromManagedUTF8String(format)
-                    },
-                    new ()
-                    {
-                        type = mpv_render_param_type.MPV_RENDER_PARAM_SW_STRIDE,
-                        data = stridePtr
-                    },
-                    new ()
-                    {
-                        type = mpv_render_param_type.MPV_RENDER_PARAM_SW_POINTER,
-                        data = (void*)surfaceAddress
-                    },
-                    new ()
-                    {
-                        type = mpv_render_param_type.MPV_RENDER_PARAM_INVALID,
-                        data =null
+                        errorCode = mpv_render_context_render(renderContext, parametersPtr);
                     }
-                };
-                int errorCode = 0;
-                fixed (mpv_render_param* parametersPtr = parameters)
-                {
-                    errorCode = mpv_render_context_render(renderContext, parametersPtr);
+                    CheckCode(errorCode);
                 }
-                CheckCode(errorCode);
             }
+            return true;
         }
     }
 
@@ -242,19 +258,22 @@ public unsafe partial class MpvContext
     {
         if (disposed) return;
         this.Command("stop");
-        if (renderContext != null)
+        lock (renderLock)
         {
-            mpv_render_context_free(renderContext);
-            renderContext = null;
+            if (renderContext != null)
+            {
+                mpv_render_context_free(renderContext);
+                renderContext = null;
+                return;
+            }
         }
-        else
-        {
-            this.SetPropertyLong("wid", 0);
-        }
+
+        this.SetPropertyLong("wid", 0);
     }
 
     public bool IsCustomRendering() => renderContext != null;
 
+    private readonly object renderLock = new();
     private mpv_render_context* renderContext;
     private mpv_opengl_init_params_get_proc_address getProcAddress;
     private mpv_render_context_set_update_callback_callback updateCallback;
