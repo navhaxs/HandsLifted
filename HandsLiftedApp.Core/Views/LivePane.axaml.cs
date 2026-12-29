@@ -6,6 +6,7 @@ using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
 using HandsLiftedApp.Core.Render.Skia;
+using HandsLiftedApp.Core.Render.VideoLayer;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.ViewModels;
@@ -26,6 +27,7 @@ namespace HandsLiftedApp.Core.Views
     {
         private IDisposable? _slideSubscription;
         private IDisposable? _navActionSubscription;
+        private readonly VideoSlidePlayer _videoPlayer = new();
         private MainViewModel? _vm;
         private int _transitionGeneration;
         private CancellationTokenSource? _prevFlashCts;
@@ -72,6 +74,7 @@ namespace HandsLiftedApp.Core.Views
         {
             base.OnDetachedFromVisualTree(e);
             _slideSubscription?.Dispose();
+            _videoPlayer.Dispose();
             _navActionSubscription?.Dispose();
             _prevFlashCts?.Cancel();
             _nextFlashCts?.Cancel();
@@ -107,6 +110,9 @@ namespace HandsLiftedApp.Core.Views
 
         private async void OnActiveSlideChanged(Slide? slide)
         {
+            // Before any await. The only driver of video playback: the other windows just show frames.
+            _videoPlayer.Show(slide);
+
             // Generation token: if another slide change fires while we are preloading,
             // our token will be stale and we must not call Transition() — doing so would
             // override the newer slide with an out-of-order result.

@@ -7,6 +7,8 @@ using Avalonia.Platform;
 using HandsLiftedApp.Core.Audio;
 using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
+using HandsLiftedApp.Core.Render;
+using HandsLiftedApp.Core.Render.VideoLayer;
 using HandsLiftedApp.UiTests.Support;
 using HandsLiftedApp.Views.ControlModules;
 
@@ -122,6 +124,54 @@ public class AudioLevelMeterUiTests
             slide.SetLevelsForTest(-6, -6);
             UiTestHelpers.Settle();
             Assert.AreEqual(-6, meter.LevelL, "meter follows later level changes");
+        });
+    }
+
+    // Playback belongs to VideoSlidePlayer, driven by the active slide. Views (windows) coming and going must not
+    // enter or leave the slide. Level polling is the visible trace of enter/leave on a slide with no mpv context.
+    [TestMethod]
+    public async Task VideoSlidePlayer_EntersOncePerSlide_ViewsDoNotMatter()
+    {
+        await HeadlessSession.Run(() =>
+        {
+            var player = new VideoSlidePlayer(() => null);
+            var a = new VideoSlideInstance("C:\\does-not-exist.mp4", new CountingSource());
+            var b = new VideoSlideInstance("C:\\does-not-exist-2.mp4", new CountingSource());
+
+            player.Show(a);
+            UiTestHelpers.Settle();
+            Assert.IsTrue(a.IsLevelPolling, "active video slide starts");
+
+            // Several windows open and close over the playing slide.
+            var windows = new List<Window>();
+            for (var i = 0; i < 3; i++)
+            {
+                var w = new Window { Width = 100, Height = 100, Content = new MpvVideoSlideRenderer { DataContext = a } };
+                w.Show();
+                windows.Add(w);
+            }
+            UiTestHelpers.Settle();
+            windows[0].Close();
+            windows[1].Close();
+            UiTestHelpers.Settle();
+            Assert.IsTrue(a.IsLevelPolling, "closing windows must not stop the video");
+
+            windows[2].Close();
+            UiTestHelpers.Settle();
+            Assert.IsTrue(a.IsLevelPolling, "closing the last window must not stop the video either");
+
+            player.Show(a);
+            UiTestHelpers.Settle();
+            Assert.IsTrue(a.IsLevelPolling, "re-publishing the same slide is a no-op");
+
+            player.Show(b);
+            UiTestHelpers.Settle();
+            Assert.IsFalse(a.IsLevelPolling, "a new slide stops the old one");
+            Assert.IsTrue(b.IsLevelPolling);
+
+            player.Show(null);
+            UiTestHelpers.Settle();
+            Assert.IsFalse(b.IsLevelPolling, "no active video slide stops playback");
         });
     }
 

@@ -345,6 +345,7 @@ Read MPV documentation:
 
         private CancellationTokenSource? _enterSlideCts;
 
+        // Called by VideoSlidePlayer only, never by views.
         public override void OnEnterSlide()
         {
             base.OnEnterSlide();
