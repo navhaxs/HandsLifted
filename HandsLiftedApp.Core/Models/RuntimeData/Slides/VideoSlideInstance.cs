@@ -355,20 +355,14 @@ Read MPV documentation:
             _enterSlideCts = new CancellationTokenSource();
             var token = _enterSlideCts.Token;
 
-            Task.Run(async () =>
+            // No wait first: the frame source is already rendering (VideoSlidePlayer acquires it before entering) and
+            // the views only copy frames, so there is nothing to wait for. (A fixed 2.4 s wait from the days of native
+            // video surfaces used to sit here and was most of the time it took a video to appear.) Off the UI thread:
+            // loadfile can block on a slow or network file.
+            Task.Run(() =>
             {
-                try
-                {
-                    await Task.Delay(2400, token);
-                    if (!token.IsCancellationRequested)
-                    {
-                        PlayFromStart();
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    // Task was cancelled, do nothing
-                }
+                if (!token.IsCancellationRequested)
+                    PlayFromStart();
             }, token);
         }
         
@@ -377,23 +371,14 @@ Read MPV documentation:
 
         public void PlayFromStart()
         {
+            var context = Globals.Instance.MpvContextInstance;
+            if (context == null) return;
+
             Log.Information("MPV loadfile");
             PlaybackStarting?.Invoke();
-            
-            // Log current relevant MPV properties
-            try 
-            {
-                var videoDisplay = Globals.Instance.MpvContextInstance.GetPropertyString("video-display");
-                var wid = Globals.Instance.MpvContextInstance.GetPropertyString("wid");
-                Log.Information($"MPV properties - video-display: {videoDisplay}, wid: {wid}");
-            }
-            catch (MpvException ex)
-            {
-                Log.Error(ex, "Failed to get MPV properties");
-            }
 
-            Globals.Instance.MpvContextInstance.Command("loadfile", SourceMediaFilePath, "replace");
-            Globals.Instance.MpvContextInstance.SetPropertyFlag("pause", false);
+            context.Command("loadfile", SourceMediaFilePath, "replace");
+            context.SetPropertyFlag("pause", false);
         }
 
         public override void OnLeaveSlide()
