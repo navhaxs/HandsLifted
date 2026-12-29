@@ -11,6 +11,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using AvaloniaNDI;
+using HandsLiftedApp.Core.Render.Ndi;
 using HandsLiftedApp.Common;
 using HandsLiftedApp.Core.Controller;
 using HandsLiftedApp.Core.Models.AppState;
@@ -49,21 +51,11 @@ namespace HandsLiftedApp.Core.Views
                 || MainSlideCanvas.IsTransitioning
                 || _vm?.Playlist?.ActiveSlide is VideoSlideInstance;
 
-            // Lyrics NDI output (AltSlideRenderer only): high-res during slide transitions and for a short
-            // settle window after every slide change. The lyrics content swaps the moment ActiveSlide
-            // changes (before the canvas transition starts, and the container's Child never changes so it
-            // has no change detection of its own), so without the window the new lower third is only
-            // sampled by the 2 fps static throttle and half-laid-out frames can get sent.
-            NdiLyricsContainer.IsContentHighResCheckFunc = _ =>
-                MainSlideCanvas.IsTransitioning || DateTime.UtcNow < _lyricsHighResUntil;
-
-            // Fades of the whole lower third (to/from "no lyrics") are applied to the NDI frame's alpha
-            // channel, not by changing a visual's opacity (see AltSlideRenderer.OutputAlpha).
-            LyricsRenderer.OutputAlphaChanged += a => NdiLyricsContainer.AlphaMultiplier = a;
-
-            // Same fade length as the main slides (the playlist's per-item transition setting).
-            LyricsRenderer.FadeDurationProvider = () =>
-                TimeSpan.FromMilliseconds(_vm?.Playlist?.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120);
+            // Lyrics NDI output: draws and sends on its own thread, told which slide is live by OnActiveSlideChanged.
+            var lyricsSender = new NdiSender();
+            _lyricsOutput = new LowerThirdNdiOutput(lyricsSender);
+            Globals.Instance.WhenAnyValue(g => g.AppPreferences.NdiLyricsOutputName)
+                .Subscribe(name => lyricsSender.Name = name);
 
             Log.Information("Created ProjectorWindow");
 
@@ -110,10 +102,10 @@ namespace HandsLiftedApp.Core.Views
         private IDisposable? _slideSubscription;
         private MainViewModel? _vm;
         private int _transitionGeneration;
+        private LowerThirdNdiOutput? _lyricsOutput;
 
-        // Lyrics NDI output stays at full frame rate until this instant (see IsContentHighResCheckFunc).
-        private DateTime _lyricsHighResUntil = DateTime.MinValue;
-        private static readonly TimeSpan LyricsHighResSettle = TimeSpan.FromMilliseconds(600);
+        /// <summary>Stops the outputs that run on their own threads. For app exit: closing the window only hides it.</summary>
+        public void DisposeNdiOutputs() => _lyricsOutput?.Dispose();
 
         protected override void OnDataContextChanged(EventArgs e)
         {
@@ -133,12 +125,15 @@ namespace HandsLiftedApp.Core.Views
         {
             base.OnClosed(e);
             _slideSubscription?.Dispose();
+            DisposeNdiOutputs();
         }
 
         private async void OnActiveSlideChanged(Slide? slide)
         {
             int myGeneration = System.Threading.Interlocked.Increment(ref _transitionGeneration);
-            _lyricsHighResUntil = DateTime.UtcNow + LyricsHighResSettle;
+            // Ahead of the logo lookup below: the lyrics do not wait for it. Same fade length as the main slides.
+            _lyricsOutput?.Show(slide, TimeSpan.FromMilliseconds(
+                _vm?.Playlist?.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120));
 
             // Cached and bounded: never a File.Exists/decode on the UI thread, never a wait on a stalled share.
             var logoPath = await SlideSpecResolver.ResolveLogoForSlideAsync(slide, _vm?.Playlist);

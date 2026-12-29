@@ -320,6 +320,8 @@ Description("Function to determine whether the content requires high resolution 
         /// </summary>
         public static event Action<string>? InitializationFailed;
 
+        internal static void ReportInitializationFailed(string reason) => InitializationFailed?.Invoke(reason);
+
         public NDISendContainer()
         {
             if (Design.IsDesignMode)

@@ -17,7 +17,6 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:motionBg="clr-namespace:HandsLiftedApp.Core.Render.MotionBackground"
-    xmlns:render1="clr-namespace:HandsLiftedApp.Views.Render"
     xmlns:skia="clr-namespace:HandsLiftedApp.Core.Render.Skia"
     xmlns:videoLayer="clr-namespace:HandsLiftedApp.Core.Render.VideoLayer"
     xmlns:viewModels="clr-namespace:HandsLiftedApp.Core.ViewModels"
@@ -56,19 +55,6 @@
         </ContextMenu>
     </Window.ContextMenu>
     <Grid>
-        <avaloniaNdi:NDISendContainer
-            Height="1080"
-            NdiHeight="1080"
-            NdiName="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.NdiLyricsOutputName}"
-            NdiWidth="1920"
-            PreserveAlpha="True"
-            Width="1920"
-            x:Name="NdiLyricsContainer">
-            <render1:AltSlideRenderer DataContext="{Binding Playlist.ActiveSlide}" x:Name="LyricsRenderer" />
-        </avaloniaNdi:NDISendContainer>
-
-        <Grid Background="Black" />
-
         <Viewbox>
             <avaloniaNdi:NDISendContainer
                 Height="1080"

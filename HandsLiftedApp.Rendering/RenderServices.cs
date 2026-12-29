@@ -12,6 +12,9 @@ public interface IFontProvider
 {
     /// <param name="weight">Numeric weight, 100-900 (400 normal, 700 bold).</param>
     SKTypeface Get(string family, int weight, bool italic);
+
+    /// <summary>A typeface that has <paramref name="codepoint"/>, for text the requested family cannot show, or null.</summary>
+    SKTypeface? MatchCharacter(int codepoint, int weight, bool italic) => null;
 }
 
 /// <summary>Opens the images (backgrounds, custom-slide pictures) the renderer draws.</summary>
@@ -52,6 +55,9 @@ public sealed class CompositeFontProvider : IFontProvider
 
     public SKTypeface Get(string family, int weight, bool italic) =>
         _custom.Open(family, weight, italic) ?? _fallback.Get(family, weight, italic);
+
+    public SKTypeface? MatchCharacter(int codepoint, int weight, bool italic) =>
+        _fallback.MatchCharacter(codepoint, weight, italic);
 }
 
 public sealed class SystemFontProvider : IFontProvider
@@ -61,6 +67,13 @@ public sealed class SystemFontProvider : IFontProvider
         var slant = italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
         return SKTypeface.FromFamilyName(family, (SKFontStyleWeight)weight, SKFontStyleWidth.Normal, slant)
                ?? SKTypeface.Default;
+    }
+
+    public SKTypeface? MatchCharacter(int codepoint, int weight, bool italic)
+    {
+        var slant = italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
+        return SKFontManager.Default.MatchCharacter(
+            null, (SKFontStyleWeight)weight, SKFontStyleWidth.Normal, slant, null, codepoint);
     }
 }
 

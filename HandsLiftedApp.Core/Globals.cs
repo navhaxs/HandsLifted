@@ -192,6 +192,10 @@ namespace HandsLiftedApp.Core
         {
             IsShuttingDown = true;
 
+            // Before the windows close: the lyrics output must stop before the main one tears the NDI library down,
+            // and a projector window that was never shown is not closed at all.
+            MainViewModel?.ProjectorWindow?.DisposeNdiOutputs();
+
             try
             {
                 RemoteControlServer?.Dispose();

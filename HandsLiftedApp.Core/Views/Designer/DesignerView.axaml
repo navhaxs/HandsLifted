@@ -8,7 +8,7 @@
     xmlns:viewModels="clr-namespace:HandsLiftedApp.Core.ViewModels"
     xmlns:designer="clr-namespace:HandsLiftedApp.Core.Views.Designer"
     xmlns:items="clr-namespace:HandsLiftedApp.Core.Models.RuntimeData.Items"
-    xmlns:render="clr-namespace:HandsLiftedApp.Views.Render"
+    xmlns:ndi="clr-namespace:HandsLiftedApp.Core.Render.Ndi"
     xmlns:app="clr-namespace:HandsLiftedApp.Core"
     x:DataType="viewModels:MainViewModel"
     d:DesignHeight="450"
@@ -55,15 +55,9 @@
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" VerticalAlignment="Center" HorizontalAlignment="Center">Captions editor is coming soon</TextBlock>
                 <Viewbox>
-                    <render:AltSlideRenderer DataContext="{Binding Playlist.ActiveSlide}" />
+                    <ndi:LowerThirdPreview DataContext="{Binding Playlist.ActiveSlide}" Height="1080" Width="1920" />
                 </Viewbox>
             </DockPanel>
-            <!-- <Viewbox> -->
-            <!--     ~1~ <render:AltSlideRenderer @1@ -->
-            <!--     ~1~     Width="1920" @1@ -->
-            <!--     ~1~     Height="1080" @1@ -->
-            <!--     ~1~     DataContext="{Binding ActiveSlide}" /> @1@ -->
-            <!-- </Viewbox> -->
         </TabItem>
         <!-- <TabItem> -->
         <!--     <TabItem.Header> -->

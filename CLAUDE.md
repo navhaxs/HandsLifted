@@ -38,6 +38,16 @@ Items 1, 2 and the real work of 4 live in the UI-free `HandsLiftedApp.Rendering`
 
 `OnActiveSlideChanged` in `LivePane.axaml.cs` and `ProjectorWindow.axaml.cs` (and the stage display's `DefaultLayout.axaml.cs`) converts the active `Slide` to a `SlideRenderSpec` via `SlideSpecResolver.Resolve(slide, logoPath)` and calls `SlideCanvas.Transition(spec, TimeSpan)`.
 
+### Lyrics (lower third) NDI output
+
+No Avalonia control: it is drawn in Skia and sent on its own thread, so it neither waits on the UI thread nor stops when the projector window is hidden. The main NDI output still captures Avalonia visuals on the UI thread (`NDISendContainer`).
+
+- `Rendering`: `LowerThirdLayout` (built where the slide changes, immutable), `LowerThirdTransition` (clock-based fade, thread-safe), `LowerThirdRenderer` (draws, and converts to straight alpha for NDI).
+- `Core/Render/Ndi/`: `LowerThirdNdiOutput` (render thread; `ProjectorWindow` calls `Show`), `LowerThirdPreview` (the Designer's Captions tab, same drawer). `AvaloniaNDI/NdiSender` wraps one NDI source.
+- Text is not shaped or kerned: fallback fonts cover CJK and Korean, but Arabic and Indic scripts would not join.
+- Stop it (`ProjectorWindow.DisposeNdiOutputs`) before windows close at exit: closing an `NDISendContainer` tears down the NDI library for the whole process.
+- `SlideRenderer`'s image cache disposes evicted bitmaps, so use them only under their `BitmapLease` (draws happen on several threads).
+
 ### Slide type switch — one shared copy: `SlideSpecResolver.Resolve`
 
 The `Slide -> SlideRenderSpec` switch lives in `HandsLiftedApp.Core/Render/Skia/Builders/SlideSpecResolver.cs` and is shared by `LivePane`, `ProjectorWindow`, `DefaultLayout` and `SlidePreloadService`. A new slide type is added **there, once**, and must be handled explicitly (the `_ => null` arm covers blank/custom AXAML slides only):
@@ -270,7 +280,7 @@ Restored items have "save and reload" fidelity: generated slides are regenerated
 Boots the real `App` + real windows with `Avalonia.Headless` (real Skia rendering, no display), so a change can be checked by clicking through it and looking at the result. Run: `tools\test.ps1` (both test projects, output reduced to a pass/fail line plus failing tests; `-Project UiTests -Filter Name`, `-NoBuild -Repeat 10` to hunt flakes; it also applies the dotnet PATH workaround). A plain `dotnet build`/`dotnet test` prints hundreds of nullable/obsolete warnings: use `-clp:ErrorsOnly` or the script. Screenshots land in `HandsLiftedApp.UiTests/bin/Debug/net10.0/screenshots/` — **read them** after a UI change; a passing assert doesn't prove it looks right.
 
 - Separate project from `HandsLiftedApp.Tests` on purpose: that one owns Avalonia's dispatcher via `DispatcherTestThread`; headless needs to own it here. Don't merge them.
-- Test body goes in `HeadlessSession.Run(() => { ... })` (UI thread). `UiTestHelpers.OpenMainWindow()` skips `Globals.OnStartup` (libmpv, Syncfusion licence, remote-control server) and sets just `AppPreferences` + `MainViewModel`. Libmpv/NDI/WebView don't run headless.
+- Test body goes in `HeadlessSession.Run(() => { ... })` (UI thread). The test method must be `public Task X() => ...` (or await it): a `void` one drops the task, so its assertions can never fail it. `UiTestHelpers.OpenMainWindow()` skips `Globals.OnStartup` (libmpv, Syncfusion licence, remote-control server) and sets just `AppPreferences` + `MainViewModel`. Libmpv/NDI/WebView don't run headless.
 - `HANDSLIFTED_DATA_DIR` env var redirects `Constants.APP_DATA_DIR`; the test session sets it to a temp dir so tests never touch the real `%APPDATA%\HandsLifted`. Set it before `Constants` is first touched.
 - Helpers: `FindByText<T>` (visual-tree lookup by visible text), `Click` (real pointer events through hit-testing), `Screenshot`.
 - **Flyout/MenuFlyout/ContextMenu content is NOT in the window's visual tree** — it lives in its own `PopupRoot`. Use `button.FindFlyoutMenuItem("Section")` then `item.ClickInPopup()`. Menu headers contain access-key underscores (`"_Section"`); the helper strips them. This is the test that would catch the "flyout MenuItem click silently does nothing" bug.
