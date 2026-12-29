@@ -118,7 +118,7 @@ namespace AvaloniaNDI
             }
         }
 
-        // NDIlib.destroy() is left to NDISendContainer: it tears the library down for every sender in the process.
+        // No NDIlib.destroy(): it is optional, and it would tear the library down for every sender in the process.
         public void Dispose()
         {
             lock (_gate)

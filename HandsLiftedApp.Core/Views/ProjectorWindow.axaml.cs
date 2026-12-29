@@ -43,15 +43,16 @@ namespace HandsLiftedApp.Core.Views
             Globals.Instance.WhenAnyValue(g => g.ShowOutputWindowsInTaskbar)
                 .Subscribe(show => this.ShowInTaskbar = show);
 
-            // Main NDI output (motion background + slide canvas + video layer):
-            // high-res when a motion background is playing, a slide transition is active, or a video
-            // slide is live (otherwise the 500 ms static throttle limits video to ~2 fps).
-            NdiMainContainer.IsContentHighResCheckFunc = _ =>
-                MotionBackgroundService.CurrentContext != null
-                || MainSlideCanvas.IsTransitioning
-                || _vm?.Playlist?.ActiveSlide is VideoSlideInstance;
+            // Both NDI outputs draw and send on threads of their own, so they carry on while this window is hidden.
+            // OnActiveSlideChanged tells them what is live.
+            var mainSender = new NdiSender();
+            _mainOutput = new MainNdiOutput(mainSender, () => MotionBackgroundService.VideoOpacityNow);
+            Globals.Instance.WhenAnyValue(g => g.AppPreferences.NdiMainOutputName)
+                .Subscribe(name => mainSender.Name = name);
+            // No ObserveOn: the output must let go of a context before MotionBackgroundPlayer disposes it.
+            _motionSubscription = MotionBackgroundService.ActiveContext.Subscribe(context =>
+                _mainOutput.SetMotion(context == null ? null : MpvVideoFrames.Acquire(context)));
 
-            // Lyrics NDI output: draws and sends on its own thread, told which slide is live by OnActiveSlideChanged.
             var lyricsSender = new NdiSender();
             _lyricsOutput = new LowerThirdNdiOutput(lyricsSender);
             Globals.Instance.WhenAnyValue(g => g.AppPreferences.NdiLyricsOutputName)
@@ -103,9 +104,41 @@ namespace HandsLiftedApp.Core.Views
         private MainViewModel? _vm;
         private int _transitionGeneration;
         private LowerThirdNdiOutput? _lyricsOutput;
+        private MainNdiOutput? _mainOutput;
+        private IDisposable? _motionSubscription;
+        private Slide? _ndiSlide;
 
         /// <summary>Stops the outputs that run on their own threads. For app exit: closing the window only hides it.</summary>
-        public void DisposeNdiOutputs() => _lyricsOutput?.Dispose();
+        public void DisposeNdiOutputs()
+        {
+            _motionSubscription?.Dispose();
+            _mainOutput?.Dispose();
+            _lyricsOutput?.Dispose();
+        }
+
+        // Before any await, and only when the slide changes: the main output shows only frames newer than this call, so
+        // that the previous video's last picture never appears on the new slide.
+        private void SetNdiVideo(Slide? slide)
+        {
+            if (ReferenceEquals(slide, _ndiSlide)) return;
+            _ndiSlide = slide;
+
+            var context = Globals.Instance.MpvContextInstance;
+            _mainOutput?.SetVideo(slide is VideoSlideInstance && context != null
+                ? MpvVideoFrames.Acquire(context)
+                : null);
+        }
+
+        // The window's canvas only animates while it can be seen; the NDI output always does.
+        private void ShowSlide(SlideRenderSpec? spec, TimeSpan fade)
+        {
+            _mainOutput?.Show(spec, fade);
+
+            if (IsVisible)
+                MainSlideCanvas.Transition(spec, fade);
+            else
+                MainSlideCanvas.Spec = spec;
+        }
 
         protected override void OnDataContextChanged(EventArgs e)
         {
@@ -134,6 +167,7 @@ namespace HandsLiftedApp.Core.Views
             // Ahead of the logo lookup below: the lyrics do not wait for it. Same fade length as the main slides.
             _lyricsOutput?.Show(slide, TimeSpan.FromMilliseconds(
                 _vm?.Playlist?.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120));
+            SetNdiVideo(slide);
 
             // Cached and bounded: never a File.Exists/decode on the UI thread, never a wait on a stalled share.
             var logoPath = await SlideSpecResolver.ResolveLogoForSlideAsync(slide, _vm?.Playlist);
@@ -160,18 +194,10 @@ namespace HandsLiftedApp.Core.Views
             await Task.Yield();
             if (myGeneration != _transitionGeneration) return;
 
-            // Skip animation when the projector window is hidden — avoids starting a
-            // DispatcherTimer that fires InvalidateVisual() on an invisible window.
-            if (!IsVisible)
-            {
-                MainSlideCanvas.Spec = spec;
-                return;
-            }
-
             if (MotionBackgroundService.IsCurrentlyTransitioning)
             {
                 // Phase 1: fade out old text in sync with the outgoing video.
-                MainSlideCanvas.Transition(null, MotionBackgroundService.CrossFadeOutDuration);
+                ShowSlide(null, MotionBackgroundService.CrossFadeOutDuration);
 
                 // Wait until the new video begins its fade-in.
                 await MotionBackgroundService.IsTransitioning
@@ -182,12 +208,12 @@ namespace HandsLiftedApp.Core.Views
                 if (myGeneration != _transitionGeneration) return;
 
                 // Phase 2: fade in new text in sync with the incoming video.
-                MainSlideCanvas.Transition(spec, MotionBackgroundService.CrossFadeInDuration);
+                ShowSlide(spec, MotionBackgroundService.CrossFadeInDuration);
             }
             else
             {
                 // No video cross-fade — use the user's slide transition duration.
-                MainSlideCanvas.Transition(spec, TimeSpan.FromMilliseconds(_vm?.Playlist.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120));
+                ShowSlide(spec, TimeSpan.FromMilliseconds(_vm?.Playlist.GetEffectiveTransitionDurationMs(_vm.Playlist.SelectedItem) ?? 120));
             }
         }
 
@@ -321,10 +347,7 @@ namespace HandsLiftedApp.Core.Views
 
         private void Window_OnClosing(object? sender, WindowClosingEventArgs e)
         {
-            // During app shutdown, allow the close so the visual tree is properly
-            // detached — this lets NDISendContainer.DetachedFromVisualTree fire
-            // Dispose(), which calls send_destroy() and terminates NDI native threads.
-            // Suppressing close during shutdown leaves native threads running and hangs the process.
+            // During app shutdown the close must go through: suppressing it keeps the process alive.
             if (Globals.Instance.IsShuttingDown)
                 return;
 

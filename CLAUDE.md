@@ -39,14 +39,25 @@ Items 1, 2 and the real work of 4 live in the UI-free `HandsLiftedApp.Rendering`
 
 `OnActiveSlideChanged` in `LivePane.axaml.cs` and `ProjectorWindow.axaml.cs` (and the stage display's `DefaultLayout.axaml.cs`) converts the active `Slide` to a `SlideRenderSpec` via `SlideSpecResolver.Resolve(slide, logoPath)` and calls `SlideCanvas.Transition(spec, TimeSpan)`.
 
-### Lyrics (lower third) NDI output
+### NDI outputs (main and lyrics)
 
-No Avalonia control: it is drawn in Skia and sent on its own thread, so it neither waits on the UI thread nor stops when the projector window is hidden. The main NDI output still captures Avalonia visuals on the UI thread (`NDISendContainer`).
+Neither captures a window: both are drawn in Skia and sent on threads of their own (`AvaloniaNDI/NdiSender`, one per source), so they neither wait on the UI thread nor stop when the projector window is hidden. `ProjectorWindow` owns both and tells them what is live; it is created at startup on Windows even when not shown.
+
+**Main output**
+
+- `Rendering`: `SlideTransition` (clock-based cross-fade, thread-safe; same semantics as `SlideCanvas`), `MainFrameRenderer` (the layer stack: black, motion video, slide, video slide).
+- `Core/Render/Ndi/MainNdiOutput`: render thread. It holds its own `MpvFrameSource` of the motion context and, while a video slide is live, of the regular video context (`IVideoFrames`), and takes the motion opacity from `MotionBackgroundService.VideoOpacityNow`.
+- **The projector window's layers and `MainFrameRenderer` are two copies of the same stack.** A layer added to `ProjectorWindow.axaml` (or a slide type that draws through an Avalonia view, as video does) does not appear on NDI until it is added to `MainFrameRenderer` too.
+
+**Lyrics (lower third) output**
 
 - `Rendering`: `LowerThirdLayout` (built where the slide changes, immutable), `LowerThirdTransition` (clock-based fade, thread-safe), `LowerThirdRenderer` (draws, and converts to straight alpha for NDI).
 - `Core/Render/Ndi/`: `LowerThirdNdiOutput` (render thread; `ProjectorWindow` calls `Show`), `LowerThirdPreview` (the Designer's Captions tab, same drawer). `AvaloniaNDI/NdiSender` wraps one NDI source.
 - Text is not shaped or kerned: fallback fonts cover CJK and Korean, but Arabic and Indic scripts would not join.
-- Stop it (`ProjectorWindow.DisposeNdiOutputs`) before windows close at exit: closing an `NDISendContainer` tears down the NDI library for the whole process.
+
+**Both**
+
+- Stop them (`ProjectorWindow.DisposeNdiOutputs`) at exit before mpv is disposed: they read its frames on their own threads.
 - `SlideRenderer`'s image cache disposes evicted bitmaps, so use them only under their `BitmapLease` (draws happen on several threads).
 
 ### Slide type switch — one shared copy: `SlideSpecResolver.Resolve`
@@ -84,7 +95,7 @@ When code **reuses/mutates an existing runtime slide instance** across a regener
 ### Who does what: one player, many views
 
 - `MotionBackgroundPlayer` (no UI) creates, starts, cross-fades, stops and disposes the motion `MpvContext`, and holds its frame source so that it renders whether or not anything shows it. It publishes through `MotionBackgroundService`.
-- `MotionBackgroundService` holds what is to be shown: `ActiveContext`, `VideoOpacity` (where the fade is heading) and `VideoOpacityNow` (clock-based, any thread, for step 4 NDI), plus the `IsTransitioning` gate the slide canvases wait on.
+- `MotionBackgroundService` holds what is to be shown: `ActiveContext`, `VideoOpacity` (where the fade is heading) and `VideoOpacityNow` (clock-based, any thread, for the main NDI output), plus the `IsTransitioning` gate the slide canvases wait on.
 - `MotionBackgroundObserver` is the view (projector, stage display, and inside the layer): it applies `ActiveContext` and `VideoOpacity`, nothing else. Its Opacity transition must match `MotionFade`.
 - `MotionBackgroundLayer` (in `LivePane.axaml`, MainWindow, always open) is the **only** driver: it owns the player and tells it the active item's video and speed. Only one must exist.
 
@@ -94,7 +105,7 @@ When code **reuses/mutates an existing runtime slide instance** across a regener
 
 - `MpvFrameSource.Acquire(context)` / `Release()`: one source per context, counted. The last release stops rendering, which also sends `Command("stop")`.
 - **Critical**: the first `Acquire` calls `StartSoftwareRendering`, which stops whatever the context is playing. Acquire before `loadfile`.
-- `CopyLatest` is safe from any thread (step 4 NDI output can use it). `FrameReady` is raised on the render thread: no mpv calls there.
+- `CopyLatest` is safe from any thread (the main NDI output uses it). `FrameReady` is raised on the render thread: no mpv calls there.
 - `SoftwareVideoView` holds a source per view and shares one `WriteableBitmap` per source.
 - `MpvContext.SoftwareRender` and `StopRendering` share a lock, so disposing a context while its source is rendering is safe (shutdown does this).
 

@@ -192,8 +192,8 @@ namespace HandsLiftedApp.Core
         {
             IsShuttingDown = true;
 
-            // Before the windows close: the lyrics output must stop before the main one tears the NDI library down,
-            // and a projector window that was never shown is not closed at all.
+            // Before the windows close and before mpv is disposed: the NDI outputs read its frames on threads of their
+            // own, and a projector window that was never shown is not closed at all.
             MainViewModel?.ProjectorWindow?.DisposeNdiOutputs();
 
             try

@@ -12,7 +12,6 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:app="clr-namespace:HandsLiftedApp.Core"
     xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
-    xmlns:avaloniaNdi="clr-namespace:AvaloniaNDI;assembly=AvaloniaNDI"
     xmlns:converters="clr-namespace:HandsLiftedApp.Core.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -55,20 +54,16 @@
         </ContextMenu>
     </Window.ContextMenu>
     <Grid>
+        <!--  MainNdiOutput composes these same layers itself; it does not capture this window.  -->
         <Viewbox>
-            <avaloniaNdi:NDISendContainer
+            <Grid
+                Background="Black"
                 Height="1080"
-                NdiHeight="1080"
-                NdiName="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.NdiMainOutputName}"
-                NdiWidth="1920"
-                Width="1920"
-                x:Name="NdiMainContainer">
-                <Grid Background="Black">
-                    <motionBg:MotionBackgroundObserver />
-                    <skia:SlideCanvas x:Name="MainSlideCanvas" />
-                    <videoLayer:VideoLayerRenderer DataContext="{Binding Playlist.ActiveSlide}" />
-                </Grid>
-            </avaloniaNdi:NDISendContainer>
+                Width="1920">
+                <motionBg:MotionBackgroundObserver />
+                <skia:SlideCanvas x:Name="MainSlideCanvas" />
+                <videoLayer:VideoLayerRenderer DataContext="{Binding Playlist.ActiveSlide}" />
+            </Grid>
         </Viewbox>
 
         <Grid x:Name="ControlsOverlay">
