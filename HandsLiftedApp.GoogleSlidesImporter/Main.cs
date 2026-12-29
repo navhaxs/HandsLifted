@@ -146,6 +146,10 @@ namespace HandsLiftedApp.Importer.GoogleSlides
                         if (d.Status == Google.Apis.Download.DownloadStatus.Failed)
                         {
                             Debug.Print(d.Exception.Message);
+                            // Do not write an empty PDF over a good copy: surface the failure (the Google API
+                            // exception, when there is one, is mapped to a friendly message above).
+                            if (d.Exception is GoogleApiException) throw d.Exception;
+                            throw new ImportFailureException("Could not download the presentation from Google.", d.Exception);
                         }
 
                         Directory.CreateDirectory(task.OutputDirectory);
@@ -170,7 +174,7 @@ namespace HandsLiftedApp.Importer.GoogleSlides
 
                     return stats;
                 }
-                catch (TokenExpiredImportException)
+                catch (ImportFailureException)
                 {
                     throw;
                 }
@@ -183,9 +187,17 @@ namespace HandsLiftedApp.Importer.GoogleSlides
                     }
                     // fails for pptx / non-native Slides files, among other precondition failures
                     string? apiMessage = e.Error?.Errors?.FirstOrDefault()?.Message ?? e.Error?.Message;
-                    throw new ImportFailureException(string.IsNullOrWhiteSpace(apiMessage)
-                        ? "Google Slides import failed."
-                        : apiMessage);
+                    string friendly = e.HttpStatusCode switch
+                    {
+                        System.Net.HttpStatusCode.NotFound =>
+                            "Google could not find this presentation. Check the link, and that it has not been deleted.",
+                        System.Net.HttpStatusCode.Forbidden =>
+                            "This Google account is not allowed to open this presentation. Ask the owner to share it with you.",
+                        System.Net.HttpStatusCode.TooManyRequests =>
+                            "Google is limiting requests right now. Wait a minute and try again.",
+                        _ => string.IsNullOrWhiteSpace(apiMessage) ? "Google Slides import failed." : apiMessage,
+                    };
+                    throw new ImportFailureException(friendly, e);
                 }
                 catch (TokenResponseException e)
                 {
@@ -195,7 +207,7 @@ namespace HandsLiftedApp.Importer.GoogleSlides
                 catch (Exception e)
                 {
                     Log.Warning(e, "[GoogleSlidesImport] Unhandled exception type {ExceptionType}", e.GetType().FullName);
-                    throw new ImportFailureException();
+                    throw ImportFailureException.FromException(e);
                 }
             }
         }
