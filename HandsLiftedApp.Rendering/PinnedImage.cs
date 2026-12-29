@@ -62,7 +62,7 @@ public static class PinnedImage
         }
 
         var stamp = RenderServices.Assets.GetStamp(path);
-        var decoded = SlideRenderer.DecodeScaled(path, MaxWidth, MaxHeight);
+        var decoded = SlideRenderer.DecodeScaled(path, MaxWidth, MaxHeight, fit: true);
         if (decoded == null) return;
 
         lock (Gate)
@@ -150,7 +150,7 @@ public static class PinnedImage
                 if (_livePath != path || known == stamp) return;
             }
 
-            var decoded = SlideRenderer.DecodeScaled(path, MaxWidth, MaxHeight);
+            var decoded = SlideRenderer.DecodeScaled(path, MaxWidth, MaxHeight, fit: true);
             if (decoded == null) return; // unreadable / half written: keep the old one, try again next check
 
             lock (Gate)

@@ -108,6 +108,55 @@ public class SlideRendererTests
         }
     }
 
+    [TestMethod]
+    public void DecodeScaled_StretchesToTheRequestedSize_UnlessFit()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hl-fit-{Guid.NewGuid():N}.png");
+        try
+        {
+            using (var source = Checkerboard(40, 30))
+            using (var data = source.Encode(SKEncodedImageFormat.Png, 100))
+                File.WriteAllBytes(path, data.ToArray());
+
+            using var stretched = SlideRenderer.DecodeScaled(path, 192, 108);
+            using var fitted = SlideRenderer.DecodeScaled(path, 192, 108, fit: true);
+
+            Assert.AreEqual((192, 108), (stretched!.Width, stretched.Height));
+            Assert.AreEqual((144, 108), (fitted!.Width, fitted.Height));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void ImageBackground_SameFileStretchedThenFitted_KeepsAspectRatio()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hl-both-{Guid.NewGuid():N}.png");
+        try
+        {
+            using (var red = SolidBitmap(SKColors.Red))
+            using (var data = red.Encode(SKEncodedImageFormat.Png, 100))
+                File.WriteAllBytes(path, data.ToArray());
+
+            SlideRenderSpec Spec(bool fit) =>
+                new(new ImageBackground(path, SKColors.Black, 1f, fit), Array.Empty<RenderElement>());
+
+            using var stretched = SlideRenderer.RenderToSKBitmap(Spec(false), 200, 100);
+            using var fitted = SlideRenderer.RenderToSKBitmap(Spec(true), 200, 100);
+
+            // A cache shared between the two would hand the stretched copy to the fitted draw: no bars.
+            Assert.AreEqual(255, stretched.GetPixel(20, 50).Red);
+            Assert.AreEqual(0, fitted.GetPixel(20, 50).Red);
+            Assert.AreEqual(255, fitted.GetPixel(100, 50).Red);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // ── Drawing small (live preview) ───────────────────────────────────────────
 
     private static SKBitmap Checkerboard(int width, int height)

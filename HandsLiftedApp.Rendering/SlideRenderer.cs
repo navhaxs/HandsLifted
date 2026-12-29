@@ -12,52 +12,55 @@ public static class SlideRenderer
 {
     // ── Image bitmap cache ─────────────────────────────────────────────────────
     // Avoids re-decoding the same image from disk on every frame during transitions.
-    // Cache is keyed by file path. LRU eviction (CacheOrder: front = least-recently-used,
+    // Cache is keyed by file path and fit mode (the two are pre-scaled differently). LRU eviction (CacheOrder: front = least-recently-used,
     // back = most-recently-used), max 24 entries so a media group can be scrubbed back
     // and forth without thrashing. Cache owns the bitmaps and disposes evicted ones.
 
     private static readonly object CacheLock = new();
-    private static readonly Dictionary<string, SKBitmap> BitmapCache = new(24);
-    private static readonly LinkedList<string> CacheOrder = new();
-    private static readonly Dictionary<string, LinkedListNode<string>> CacheNodes = new(24);
+    private static readonly Dictionary<(string Path, bool Fit), SKBitmap> BitmapCache = new(24);
+    private static readonly LinkedList<(string Path, bool Fit)> CacheOrder = new();
+    private static readonly Dictionary<(string Path, bool Fit), LinkedListNode<(string Path, bool Fit)>> CacheNodes = new(24);
     private const int MaxCacheEntries = 24;
 
-    // Must be called under CacheLock. Marks filePath as most-recently-used.
-    private static void TouchCacheEntry(string filePath)
+    // Must be called under CacheLock. Marks the entry as most-recently-used.
+    private static void TouchCacheEntry((string Path, bool Fit) key)
     {
-        if (CacheNodes.TryGetValue(filePath, out var node))
+        if (CacheNodes.TryGetValue(key, out var node))
         {
             CacheOrder.Remove(node);
             CacheOrder.AddLast(node);
         }
     }
 
-    /// <param name="maxWidth">If &gt; 0 and decoded image exceeds this, scale down (preload only).</param>
-    /// <param name="maxHeight">If &gt; 0 and decoded image exceeds this, scale down (preload only).</param>
-    private static SKBitmap? LoadCachedBitmap(string filePath, int maxWidth = 0, int maxHeight = 0)
+    /// <param name="fit">How the image will be drawn: see <see cref="ImageBackground"/>.</param>
+    /// <param name="maxWidth">With <paramref name="maxHeight"/>, the slide size to pre-scale to (see <see cref="DecodeScaled"/>).</param>
+    private static SKBitmap? LoadCachedBitmap(string filePath, bool fit, int maxWidth, int maxHeight)
     {
+        var key = (filePath, fit);
         lock (CacheLock)
         {
-            if (PinnedImage.TryGetLive(filePath) is { } pinned)
+            // The pinned image is the logo, which is pre-scaled to fit.
+            if (fit && PinnedImage.TryGetLive(filePath) is { } pinned)
             {
                 return pinned;
             }
 
-            if (BitmapCache.TryGetValue(filePath, out var cached))
+            if (BitmapCache.TryGetValue(key, out var cached))
             {
-                TouchCacheEntry(filePath);
+                TouchCacheEntry(key);
                 return cached;
             }
         }
 
-        var decoded = DecodeScaled(filePath, maxWidth, maxHeight);
+        var decoded = DecodeScaled(filePath, maxWidth, maxHeight, fit);
         if (decoded == null) return null;
 
-        return AddToCache(filePath, decoded);
+        return AddToCache(key, decoded);
     }
 
     // Decode outside any lock — expensive operation
-    internal static SKBitmap? DecodeScaled(string filePath, int maxWidth, int maxHeight)
+    // With a max size: fit = the largest size inside it that keeps the aspect ratio, otherwise exactly that size.
+    internal static SKBitmap? DecodeScaled(string filePath, int maxWidth, int maxHeight, bool fit = false)
     {
         SKBitmap? decoded = null;
         try
@@ -79,19 +82,16 @@ public static class SlideRenderer
                 return null;
             }
 
-            // Scale to the target size, up or down — moves per-frame scaling cost to preload. The image is
-            // stretched to the full slide when drawn anyway, and resampling it on every frame is slow on a CPU canvas.
-            if (maxWidth > 0 && maxHeight > 0 &&
-                (decoded.Width != maxWidth || decoded.Height != maxHeight))
+            // Scale to the size it is drawn at, up or down — moves per-frame scaling cost to preload, as resampling
+            // on every frame is slow on a CPU canvas.
+            var (width, height) = fit && maxWidth > 0 && maxHeight > 0
+                ? FitSize(decoded, maxWidth, maxHeight)
+                : (maxWidth, maxHeight);
+            if (width > 0 && height > 0 && (decoded.Width != width || decoded.Height != height))
             {
-                Log.Verbose("[SlideRenderer] Pre-scaling {W}x{H} → {MaxW}x{MaxH}: {Path}",
-                    decoded.Width, decoded.Height, maxWidth, maxHeight, filePath);
-                // Keep the aspect ratio: shrink to fit inside the target, never squash to it.
-                var ratio = Math.Min(maxWidth / (double)decoded.Width, maxHeight / (double)decoded.Height);
-                var info = new SKImageInfo(
-                    Math.Max(1, (int)Math.Round(decoded.Width * ratio)),
-                    Math.Max(1, (int)Math.Round(decoded.Height * ratio)),
-                    decoded.ColorType, decoded.AlphaType);
+                Log.Verbose("[SlideRenderer] Pre-scaling {W}x{H} → {NewW}x{NewH}: {Path}",
+                    decoded.Width, decoded.Height, width, height, filePath);
+                var info = new SKImageInfo(width, height, decoded.ColorType, decoded.AlphaType);
                 var scaled = decoded.Resize(info, SKFilterQuality.High);
                 decoded.Dispose();
                 decoded = scaled;
@@ -114,15 +114,15 @@ public static class SlideRenderer
         return decoded;
     }
 
-    private static SKBitmap AddToCache(string filePath, SKBitmap decoded)
+    private static SKBitmap AddToCache((string Path, bool Fit) key, SKBitmap decoded)
     {
         lock (CacheLock)
         {
             // Another thread may have populated it while we decoded outside the lock
-            if (BitmapCache.TryGetValue(filePath, out var race))
+            if (BitmapCache.TryGetValue(key, out var race))
             {
                 decoded.Dispose();
-                TouchCacheEntry(filePath);
+                TouchCacheEntry(key);
                 return race;
             }
 
@@ -135,8 +135,8 @@ public static class SlideRenderer
                     evicted.Dispose();
             }
 
-            BitmapCache[filePath] = decoded;
-            CacheNodes[filePath] = CacheOrder.AddLast(filePath);
+            BitmapCache[key] = decoded;
+            CacheNodes[key] = CacheOrder.AddLast(key);
             return decoded;
         }
     }
@@ -147,13 +147,13 @@ public static class SlideRenderer
     /// Warms the bitmap cache for an image-backed spec.
     /// Call from a background thread before starting a transition to avoid
     /// first-frame decode stutter on the render thread.
-    /// Images larger than <paramref name="maxWidth"/>×<paramref name="maxHeight"/> are scaled
-    /// down at preload time so per-frame drawing is a cheap 1:1 blit instead of a full-res downscale.
+    /// Images are scaled to their size on a <paramref name="maxWidth"/>×<paramref name="maxHeight"/> slide at
+    /// preload time so per-frame drawing is a cheap 1:1 blit instead of a full-res resample.
     /// </summary>
     public static void Preload(SlideRenderSpec? spec, int maxWidth = 1920, int maxHeight = 1080)
     {
         if (spec?.Background is ImageBackground img && !string.IsNullOrWhiteSpace(img.FilePath))
-            LoadCachedBitmap(img.FilePath, maxWidth, maxHeight);
+            LoadCachedBitmap(img.FilePath, img.Fit, maxWidth, maxHeight);
     }
 
     // ── Draw entry point ───────────────────────────────────────────────────────
@@ -312,7 +312,7 @@ public static class SlideRenderer
         {
             case ImageBackground img when !string.IsNullOrWhiteSpace(img.FilePath):
             {
-                var source = LoadCachedBitmap(img.FilePath, logicalWidth, logicalHeight); // owned by the cache: never dispose
+                var source = LoadCachedBitmap(img.FilePath, img.Fit, logicalWidth, logicalHeight); // owned by the cache: never dispose
                 if (source != null)
                 {
                     var (w, h) = img.Fit ? FitSize(source, pixelWidth, pixelHeight) : (pixelWidth, pixelHeight);
@@ -376,7 +376,7 @@ public static class SlideRenderer
                 }
 
                 // A missing/undecodable file (null bitmap) still draws the back colour.
-                DrawBitmapLayer(canvas, LoadCachedBitmap(img.FilePath, width, height), img.BackColor, img.Opacity,
+                DrawBitmapLayer(canvas, LoadCachedBitmap(img.FilePath, img.Fit, width, height), img.BackColor, img.Opacity,
                     alpha, width, height, img.Fit);
                 break;
 
