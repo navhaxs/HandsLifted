@@ -125,12 +125,12 @@ namespace HandsLiftedApp.Importer.GoogleSlides
             catch (GoogleApiException e)
             {
                 Console.WriteLine(e.Message);
-                throw new ImportFailureException();
+                throw new ImportFailureException(e.Error?.Message ?? "", e);
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
-                throw new ImportFailureException();
+                throw ImportFailureException.FromException(e);
             }
         }
 
