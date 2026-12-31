@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Xml.Serialization;
 using HandsLiftedApp.Data.Data.Models.Slides;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.Models.SlideElement;
 
 namespace HandsLiftedApp.Core.Views.Editors;
@@ -118,7 +119,13 @@ public static class SlideElementCommands
 
     public static TextElement AddText(CustomSlide slide)
     {
-        var element = new TextElement { Text = "Text", Width = DefaultTextWidth, Height = DefaultTextHeight };
+        // No fill: the model's purple default matches a new slide's colour, so it only showed once a theme changed it.
+        // Set here rather than on the model, so that loading existing slides is unaffected.
+        var element = new TextElement
+        {
+            Text = "Text", Width = DefaultTextWidth, Height = DefaultTextHeight,
+            BackgroundArgb = ArgbColor.Transparent
+        };
         AddCentred(slide, element);
         return element;
     }

@@ -206,6 +206,15 @@ public class SlideElementCommandsTests
     });
 
     [TestMethod]
+    public Task AddText_HasNoFill() => DispatcherTestThread.Run(() =>
+    {
+        var el = SlideElementCommands.AddText(new CustomSlide());
+
+        Assert.AreEqual(HandsLiftedApp.Data.Data.Models.Types.ArgbColor.Transparent, el.BackgroundArgb);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task AddImage_IsCentredAndFrontmost() => DispatcherTestThread.Run(() =>
     {
         var slide = new CustomSlide();
