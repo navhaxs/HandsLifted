@@ -48,6 +48,28 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         public static bool IsOpen(Guid blockId) => Open_.ContainsKey(blockId);
 
+        /// <summary>
+        /// Edits are saved to the library file by themselves (debounced); this writes right now and says where the
+        /// file is, so it is clear the block already lives in the library.
+        /// </summary>
+        private void SaveButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (DataContext is not SlideBlockEditorViewModel vm) return;
+            Globals.Instance.SlideBlockIndex.SaveNow(vm.Block.UUID);
+            var path = Globals.Instance.SlideBlockIndex.FilePathOf(vm.Block.UUID);
+            SaveStatus.Text = path == null ? "Not in a library" : $"Saved to library: {System.IO.Path.GetFileName(path)}";
+        }
+
+        protected override void OnDataContextChanged(EventArgs e)
+        {
+            base.OnDataContextChanged(e);
+            if (DataContext is SlideBlockEditorViewModel vm)
+            {
+                var path = Globals.Instance.SlideBlockIndex.FilePathOf(vm.Block.UUID);
+                SaveStatus.Text = path == null ? "" : $"Saves automatically to: {System.IO.Path.GetFileName(path)}";
+            }
+        }
+
         private void UndoButton_OnClick(object? sender, RoutedEventArgs e) =>
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Undo();
 

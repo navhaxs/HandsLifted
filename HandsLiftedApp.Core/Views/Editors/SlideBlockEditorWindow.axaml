@@ -15,6 +15,8 @@
         <Border DockPanel.Dock="Top" Name="Banner" Background="#33808080" Padding="8,4">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                    <TextBlock Name="SaveStatus" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,6,0" />
+                    <Button Name="SaveButton" Content="Save" Focusable="False" Click="SaveButton_OnClick" />
                     <Button Name="UndoButton" Content="Undo" Focusable="False" Click="UndoButton_OnClick" />
                     <Button Name="RedoButton" Content="Redo" Focusable="False" Click="RedoButton_OnClick" />
                 </StackPanel>

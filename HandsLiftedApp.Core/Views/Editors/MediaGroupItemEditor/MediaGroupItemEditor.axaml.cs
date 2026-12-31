@@ -36,6 +36,10 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
         {
             InitializeComponent();
             SetupDnd();
+            // Import / Export (a MediaGroupItem file) and GenerateSlides mean nothing for a library slide block,
+            // which saves itself: they would only suggest a second, separate way of saving.
+            DataContextChanged += (_, _) =>
+                LegacyToolbar.IsVisible = DataContext is not Core.Models.RuntimeData.Items.SlideBlockEditingInstance;
         }
 
         private void SetupDnd()

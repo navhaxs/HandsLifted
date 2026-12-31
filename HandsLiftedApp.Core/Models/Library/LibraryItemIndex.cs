@@ -82,6 +82,9 @@ namespace HandsLiftedApp.Core.Models.Library
         /// its file/directory bookkeeping is refreshed, so in-flight edits keep pointing at the one
         /// object actually being edited/rendered rather than a content-equal re-parsed copy.
         /// </summary>
+        /// <summary>The library file an item is saved to, or null if it is not registered.</summary>
+        public string? FilePathOf(Guid id) => _byId.TryGetValue(id, out var entry) ? entry.FilePath : null;
+
         public void Register(T item, string filePath, string libraryDirectory)
         {
             if (_byId.TryGetValue(item.UUID, out var existing))

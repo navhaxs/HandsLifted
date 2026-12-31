@@ -19,7 +19,7 @@
     </Design.DataContext>
     <DockPanel>
         
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" x:Name="LegacyToolbar">
             <Button Click="LoadButton_OnClick">
                 <DockPanel>
                     <TextBlock Text="Import" DockPanel.Dock="Bottom" />
