@@ -14,6 +14,8 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Core.Render.Skia;
+using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Views.Editors
 {
@@ -84,13 +86,15 @@ namespace HandsLiftedApp.Core.Views.Editors
         /// <summary>
         /// Gives <paramref name="box"/> the element's look and box, matching <c>CustomSlideTextLayout</c>: wrap width
         /// = element width, zero padding, line height = (int)(font size x em), vertical Stretch drawn as Top.
+        /// With autofit on, the size fits <paramref name="typedText"/> (the element's own text when null).
         /// </summary>
-        public static void ApplyStyle(TextBox box, TextElement el)
+        public static void ApplyStyle(TextBox box, TextElement el, string? typedText = null)
         {
             box.FontFamily = string.IsNullOrWhiteSpace(el.FontFamilyAsText)
                 ? FontFamily.Default
                 : new FontFamily(el.FontFamilyAsText);
-            box.FontSize = el.FontSize;
+            var size = DrawnFontSize(el, typedText ?? el.Text ?? "");
+            box.FontSize = size;
             box.FontWeight = el.FontWeight.ToAvalonia();
             box.FontStyle = el.Italic ? FontStyle.Italic : FontStyle.Normal;
             // Underline is not shown while typing: Avalonia's TextBox/TextPresenter have no TextDecorations.
@@ -112,14 +116,14 @@ namespace HandsLiftedApp.Core.Views.Editors
                 _ => VerticalAlignment.Top, // Top, and Stretch (the Skia layout draws Stretch from the top)
             };
             box.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            var lineHeight = LineHeightOf(el);
+            var lineHeight = el.FontSize > 0 ? LineHeightOf(el) * size / el.FontSize : LineHeightOf(el);
             box.LineHeight = lineHeight;
 
             // No padding, except one correction: when the line height is taller than the font's own, Avalonia puts
             // half the extra space above each line's text, while the Skia layout puts the baseline one ascent below
             // the line top. Shift the text area up by that much (same height, so all three vertical alignments
             // stay put) so the text does not drop when editing starts.
-            var shift = HalfLeadingShift(box, el.FontSize, lineHeight);
+            var shift = HalfLeadingShift(box, size, lineHeight);
             box.Padding = new Thickness(0, -shift, 0, shift);
             box.BorderThickness = new Thickness(0);
             box.TextWrapping = TextWrapping.Wrap;
@@ -150,6 +154,18 @@ namespace HandsLiftedApp.Core.Views.Editors
             {
                 return 0; // no font system (e.g. design time): no correction
             }
+        }
+
+        // The size the slide draws the text at. LineHeight is set here because the model's updates asynchronously and
+        // autofit measures with it.
+        private static double DrawnFontSize(TextElement el, string text)
+        {
+            if (!el.AutofitEnabled) return el.FontSize;
+
+            var snapshot = el.ToSnapshot() with { Text = text, LineHeight = (int)(el.FontSize * el.LineHeightEm) };
+            using var font = HandsLiftedApp.Rendering.Builders.CustomSlideTextLayout.CreateFont(snapshot);
+            using var typeface = font.Typeface;
+            return font.Size;
         }
 
         // Same value as TextElement.LineHeight (which updates asynchronously), and the same fallback as the layout.
@@ -234,7 +250,9 @@ namespace HandsLiftedApp.Core.Views.Editors
                 or nameof(TextElement.FontWeight) or nameof(TextElement.IsBold) or nameof(TextElement.Italic)
                 or nameof(TextElement.Underline) or nameof(TextElement.TextAlignment)
                 or nameof(TextElement.VerticalAlignment) or nameof(TextElement.ForegroundArgb)
-                or nameof(TextElement.BackgroundArgb) or nameof(TextElement.LineHeightEm)))
+                or nameof(TextElement.BackgroundArgb) or nameof(TextElement.LineHeightEm)
+                or nameof(TextElement.ShadowEnabled) or nameof(TextElement.AutofitEnabled)
+                or nameof(TextElement.AutofitMinFontSizeRatio)))
                 return;
 
             if (!Dispatcher.UIThread.CheckAccess())
@@ -244,12 +262,20 @@ namespace HandsLiftedApp.Core.Views.Editors
             }
 
             if (sender is not TextElement el || !ReferenceEquals(el, Element)) return;
-            ApplyStyle(this, el);
+            ApplyStyle(this, el, Text ?? "");
             ElementChanged?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>Raised after the edited element changed and the box was restyled (e.g. so its host can move it).</summary>
         public event EventHandler? ElementChanged;
+
+        // With autofit the size depends on what has been typed so far.
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property == TextProperty && Element is { AutofitEnabled: true } el)
+                ApplyStyle(this, el, Text ?? "");
+        }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
