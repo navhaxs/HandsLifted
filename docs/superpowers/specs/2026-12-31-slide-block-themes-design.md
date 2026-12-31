@@ -47,6 +47,9 @@ is derived when needed, not saved until edited:
 | First slide | Slide layout, its Body box shortened below a default Header box |
 | Slide | Stanza, else Following slides |
 
+Scripture derived from a saved Slide layout keeps 80 px side margins while that layout's Body box is at its
+default position; a moved or resized box is used as it is.
+
 Changing type deletes nothing.
 
 ## Theme model
@@ -70,7 +73,8 @@ A theme loaded without layouts has them built from its old values, so it looks t
 | First slide (scripture) | Header at the top, Body below it | as above |
 
 A General theme gets only the Slide layout. The old values stay in the saved file unchanged, so an older app
-version can still open it, but does not see later layout edits.
+version can still open it, but does not see layout edits and drops the layouts if it saves the theme. This is
+accepted: all machines are updated together.
 
 The song title keeps its rule that a bottom-aligned title never overlaps the copyright text.
 
