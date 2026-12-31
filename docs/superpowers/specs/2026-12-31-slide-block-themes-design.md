@@ -1,6 +1,6 @@
 # Themes as slide layouts: design
 
-2026-12-31. Status: draft, awaiting approval. Replaces the earlier draft ("theme text box" settings).
+2026-12-31. Status: approved; stages 1-3 implemented, the reflow editor (stage 4) still to be designed. Replaces the earlier draft ("theme text box" settings).
 
 ## Goal
 
