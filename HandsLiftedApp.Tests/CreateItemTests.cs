@@ -99,5 +99,12 @@ public class CreateItemTests
         var result = CreateItem.GenerateItem(path);
 
         Assert.IsNull(result);
+}
+
+    [TestMethod]
+    public void GenerateItem_UpperCasePresentationExtensions_AreAccepted()
+    {
+        Assert.IsNotNull(HandsLiftedApp.Core.CreateItem.GenerateItem(@"C:\x\Notes.PDF"));
+        Assert.IsNotNull(HandsLiftedApp.Core.CreateItem.GenerateItem(@"C:\x\Sermon.PPTX"));
     }
 }

@@ -211,6 +211,57 @@ namespace HandsLiftedApp.Tests.Models.Library
         }
 
         [TestMethod]
+        public async Task SlowFolder_DoesNotHoldBackTheOthers()
+        {
+            Touch(Folder("slow"), "slow.jpg");
+            Touch(Folder("fast"), "fast.jpg");
+            using var release = new ManualResetEventSlim();
+            var libraries = new[] { Media("Slow", Folder("slow")), Media("Fast", Folder("fast")) };
+            var search = new GlobalLibrarySearch(() => libraries, (root, excluded) =>
+            {
+                if (root.EndsWith("slow")) release.Wait(TimeSpan.FromSeconds(10));
+                return MediaFileScanner.Scan(root, excluded);
+            });
+
+            var refresh = search.RefreshAsync();
+            for (var i = 0; i < 300 && search.Search("jpg").Count == 0; i++) await Task.Delay(10);
+
+            CollectionAssert.AreEqual(new[] { "fast.jpg" }, Titles(search.Search("jpg")));
+            Assert.IsTrue(search.IsScanning);
+            release.Set();
+            await refresh;
+            CollectionAssert.AreEqual(new[] { "fast.jpg", "slow.jpg" }, Titles(search.Search("jpg")));
+        }
+
+        [TestMethod]
+        public async Task FilesThatCannotBeAdded_AreNotListed()
+        {
+            Touch(Folder("m"), "deck.odp");
+            var search = Service(Media("M", Folder("m")));
+            await search.RefreshAsync();
+
+            Assert.AreEqual(0, search.Search("deck").Count);
+        }
+
+        [TestMethod]
+        public void ObserveChanges_FollowsAReplacedLibrarySet()
+        {
+            IReadOnlyList<Lib> libraries = new[] { Media("Old", Folder("old")) };
+            var replaced = new System.Reactive.Subjects.Subject<System.Reactive.Unit>();
+            var search = new GlobalLibrarySearch(() => libraries, librariesReplaced: replaced);
+            var signals = 0;
+            using var subscription = search.ObserveChanges().Subscribe(_ => signals++);
+
+            var fresh = Media("New", Folder("new"));
+            libraries = new[] { fresh };
+            replaced.OnNext(System.Reactive.Unit.Default);
+            signals = 0;
+            fresh.Items.Add(new LibraryItem { FullFilePath = Path.Combine(_root, "new", "a.jpg") });
+
+            Assert.AreEqual(1, signals);
+        }
+
+        [TestMethod]
         public async Task LibrariesChangedDuringScan_DiscardsStaleResult()
         {
             Touch(Folder("old"), "old.jpg");

@@ -88,7 +88,14 @@ namespace HandsLiftedApp.Core.ViewModels.Search
             private set => this.RaiseAndSetIfChanged(ref _hasNoResults, value);
         }
 
-        /// <summary>Rescans the media folders, e.g. after a listed file turned out to be gone.</summary>
+        /// <summary>A chosen result's file is gone: re-read whatever listed it.</summary>
+        public void Forget(GlobalSearchResult missing)
+        {
+            _search.Forget(missing);
+            Update(fromUser: false);
+        }
+
+        /// <summary>Rescans the media folders.</summary>
         public void Refresh()
         {
             _ = _search.RefreshAsync();
@@ -97,6 +104,8 @@ namespace HandsLiftedApp.Core.ViewModels.Search
 
         private void Clear()
         {
+            // An emptied box ends the search: the next one looks at the folders again (a box may live for hours).
+            _scanRequested = false;
             _searched = false;
             SelectedResult = null;
             Results = Array.Empty<GlobalSearchResult>();

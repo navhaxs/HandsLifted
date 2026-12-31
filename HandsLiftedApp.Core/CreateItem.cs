@@ -48,7 +48,8 @@ namespace HandsLiftedApp.Core
                 //     FilenameUtils.ReplaceInvalidChars(fileName) + "_" + now.ToString("yyyy-MM-dd-HH-mm-ss"));
                 // Directory.CreateDirectory(targetDirectory);
 
-                if (fileName.EndsWith(".pptx") || fileName.EndsWith(".ppt"))
+                if (fileName.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.EndsWith(".ppt", StringComparison.OrdinalIgnoreCase))
                 {
                     PowerPointPresentationItem slidesGroup =
                         new PowerPointPresentationItem()
@@ -56,7 +57,7 @@ namespace HandsLiftedApp.Core
                     // slidesGroup._Sync();
                     return slidesGroup;
                 }
-                else if (filePath.EndsWith(".pdf"))
+                else if (filePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
                 {
                     PDFSlidesGroupItem mediaGroupItem = new PDFSlidesGroupItem()
                         { Title = fileName, SourcePresentationFile = filePath };
@@ -178,8 +179,8 @@ namespace HandsLiftedApp.Core
                 return mediaGroupItem;
                 // return SongImporter.createSongItemFromTxtFile(filePath);
             }
-            else if (Constants.SUPPORTED_PDF.Any(x => filename.EndsWith(x)) ||
-                     Constants.SUPPORTED_POWERPOINT.Any(x => filename.EndsWith(x)))
+            else if (Constants.SUPPORTED_PDF.Any(x => filename.EndsWith(x, StringComparison.OrdinalIgnoreCase)) ||
+                     Constants.SUPPORTED_POWERPOINT.Any(x => filename.EndsWith(x, StringComparison.OrdinalIgnoreCase)))
             {
                 return CreatePresentationItem(filename);
             }

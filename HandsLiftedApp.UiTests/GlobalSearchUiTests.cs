@@ -8,6 +8,7 @@ using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.Library.Config;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
+using HandsLiftedApp.Core.ViewModels.Search;
 using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Core.Views.Search;
 using HandsLiftedApp.Data.Models.Items;
@@ -161,6 +162,21 @@ public class GlobalSearchUiTests
 
         Assert.AreEqual(0, dialog.ItemCount);
         Assert.IsTrue(dialog.IsOpen);
+        Assert.IsTrue(WaitFor(() => dialog.AddButton("Confession Song") == null), "the stale row stayed listed");
         dialog.Window.Close();
+    });
+
+    [TestMethod]
+    public Task ListRefresh_WhileARowHasFocus_KeepsKeyboardWorking() => HeadlessSession.Run(() =>
+    {
+        var dialog = OpenAndType("confession");
+        dialog.Press(Key.Down, PhysicalKey.ArrowDown);
+
+        File.WriteAllBytes(Path.Combine(_root, "media", "May", "confession-2.png"), new byte[] { 1 });
+        ((GlobalSearchViewModel)dialog.Window.Find<GlobalSearchResultsView>()!.DataContext!).Refresh();
+        Assert.IsTrue(WaitFor(() => dialog.AddButton("confession-2.png") != null), "the list never refreshed");
+        dialog.Press(Key.Enter, PhysicalKey.Enter);
+
+        Assert.IsTrue(WaitFor(() => dialog.ItemCount == 1), "Enter stopped working after the refresh");
     });
 }

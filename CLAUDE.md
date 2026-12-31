@@ -388,7 +388,8 @@ A **slide block** is a media group saved as a library file (`*.slideblock.xml`, 
 - **Three pieces, host-agnostic.** `GlobalLibrarySearch` (Core `Models/Library`, one per app via `LibraryViewModel.GlobalSearch`, no UI types) searches every library; `GlobalSearchViewModel` holds one search box's state; `GlobalSearchResultsView` lists results and raises `ResultChosen`. The Add Item Find tab (`StartView`) is the only host so far: it owns the search box and Escape/Down keys, and decides what choosing a result does. A second host (e.g. MainView) creates its own view model over the same service.
 - **Media files** are listed at any depth into memory on the first search (`MediaFileScanner`, off the UI thread), kept for the app's life and rescanned on the first search of each view model. `Search` itself never touches the disk. `Media/Pasted` under Home is skipped. Songs and slide blocks come from their libraries' own lists.
 - A library's own search (library pane, Add Item results page) is unchanged and still top-level only for media.
-- A listed file may be gone by the time it is chosen: hosts check `File.Exists` and call `Refresh()`.
+- A listed file may be gone by the time it is chosen: hosts check `File.Exists` and call `Forget(result)`.
+- A long-lived host needs no reset: emptying the box makes the next search rescan, and the service follows `LibraryViewModel.Libraries` being rebuilt.
 - A `ListBox` handles Enter itself: act on it from a tunnelling `KeyDown` handler.
 
 ## Key file locations

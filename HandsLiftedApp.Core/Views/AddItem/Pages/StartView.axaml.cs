@@ -116,7 +116,7 @@ namespace HandsLiftedApp.Core.Views.AddItem.Pages
             // Listed from memory: the file may have gone since.
             if (!File.Exists(result.FullPath))
             {
-                vm.Search.Refresh();
+                vm.Search.Forget(result);
                 return;
             }
 

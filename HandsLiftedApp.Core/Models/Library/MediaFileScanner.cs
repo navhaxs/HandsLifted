@@ -41,7 +41,10 @@ namespace HandsLiftedApp.Core.Models.Library
                 foreach (var file in folder.EnumerateFiles())
                 {
                     if (file.Attributes.HasFlag(FileAttributes.Hidden)) continue;
-                    if (KindOf(file.Extension.TrimStart('.')) is { } kind)
+                    var extension = file.Extension.TrimStart('.');
+                    // Supported by the libraries, but nothing can turn one into a playlist item.
+                    if (extension.Equals("odp", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (KindOf(extension) is { } kind)
                         files.Add(new MediaFile(file.FullName, file.Name, relative, kind));
                 }
 

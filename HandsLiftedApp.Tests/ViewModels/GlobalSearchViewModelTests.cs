@@ -80,6 +80,21 @@ namespace HandsLiftedApp.Tests.ViewModels
         });
 
         [TestMethod]
+        public Task TypingAgainAfterClearingTheBox_Rescans() => DispatcherTestThread.Run(async () =>
+        {
+            Touch("talk1.jpg");
+            using var vm = new GlobalSearchViewModel(Service());
+            vm.SearchTerm = "talk";
+            await WaitFor(() => vm.Results.Count == 1 && !vm.IsScanning, "first results");
+
+            vm.SearchTerm = "";
+            Touch("talk2.jpg");
+            vm.SearchTerm = "talk";
+
+            await WaitFor(() => vm.Results.Count == 2, "the new file");
+        });
+
+        [TestMethod]
         public Task NewViewModel_AnswersFromCache_ThenRescans() => DispatcherTestThread.Run(async () =>
         {
             Touch("talk1.jpg");

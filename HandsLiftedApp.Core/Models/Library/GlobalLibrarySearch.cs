@@ -25,15 +25,18 @@ namespace HandsLiftedApp.Core.Models.Library
 
         private readonly Func<IReadOnlyList<Library>> _libraries;
         private readonly Func<string, string?, IReadOnlyList<MediaFile>> _scan;
+        private readonly IObservable<Unit> _librariesReplaced;
         private readonly Subject<Unit> _scanned = new();
         private Cache? _cache;
         private Task? _refresh;
 
         public GlobalLibrarySearch(Func<IReadOnlyList<Library>> libraries,
-            Func<string, string?, IReadOnlyList<MediaFile>>? scan = null)
+            Func<string, string?, IReadOnlyList<MediaFile>>? scan = null,
+            IObservable<Unit>? librariesReplaced = null)
         {
             _libraries = libraries;
             _scan = scan ?? MediaFileScanner.Scan;
+            _librariesReplaced = librariesReplaced ?? Observable.Empty<Unit>();
         }
 
         public bool IsScanning { get; private set; }
@@ -54,19 +57,8 @@ namespace HandsLiftedApp.Core.Models.Library
             try
             {
                 // Scan again if the library setup changed while we were scanning.
-                while (true)
+                while (!await TryScanAsync())
                 {
-                    var media = MediaLibraries();
-                    var signature = Signature(media);
-                    var folders = media.Select(l => (Key: Key(l), l.Config.Directory, l.IsHome)).ToList();
-                    var files = await Task.Run(() => folders
-                        .GroupBy(f => f.Key)
-                        .ToDictionary(g => g.Key, g => _scan(g.First().Directory,
-                            g.First().IsHome ? PortableAssetCopier.PastedSubfolder : null)));
-                    if (signature != Signature(MediaLibraries())) continue;
-
-                    _cache = new Cache(signature, files);
-                    break;
                 }
             }
             catch (Exception ex)
@@ -78,6 +70,70 @@ namespace HandsLiftedApp.Core.Models.Library
                 IsScanning = false;
                 _scanned.OnNext(Unit.Default);
             }
+        }
+
+        // Folders are scanned side by side and each is published as it finishes, so a slow or unreachable
+        // drive does not hold back the others. False when the library setup changed part way through.
+        private async Task<bool> TryScanAsync()
+        {
+            var media = MediaLibraries();
+            var signature = Signature(media);
+            var pending = media.GroupBy(Key).Select(g =>
+            {
+                var (key, directory, isHome) = (g.Key, g.First().Config.Directory, g.First().IsHome);
+                return Task.Run(() => (Key: key, Files: ScanFolder(directory, isHome)));
+            }).ToList();
+
+            if (pending.Count == 0) _cache = new Cache(signature, new Dictionary<string, IReadOnlyList<MediaFile>>());
+
+            while (pending.Count > 0)
+            {
+                var done = await Task.WhenAny(pending);
+                pending.Remove(done);
+                if (signature != Signature(MediaLibraries())) return false;
+
+                var (key, files) = await done;
+                if (files == null) continue;
+
+                // A folder still being rescanned keeps its previous list until the new one lands.
+                var merged = _cache?.Signature == signature
+                    ? new Dictionary<string, IReadOnlyList<MediaFile>>(_cache.Files)
+                    : new Dictionary<string, IReadOnlyList<MediaFile>>();
+                merged[key] = files;
+                _cache = new Cache(signature, merged);
+                if (pending.Count > 0) _scanned.OnNext(Unit.Default);
+            }
+
+            return signature == Signature(MediaLibraries());
+        }
+
+        private IReadOnlyList<MediaFile>? ScanFolder(string directory, bool isHome)
+        {
+            try
+            {
+                return _scan(directory, isHome ? PortableAssetCopier.PastedSubfolder : null);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Global search: could not scan [{Directory}]", directory);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// A listed file turned out to be gone: re-reads whatever listed it (the song or slide block library,
+        /// otherwise the media folders).
+        /// </summary>
+        public void Forget(GlobalSearchResult missing)
+        {
+            var owners = _libraries()
+                .Where(l => l is SongLibrary or SlideBlockLibrary)
+                .Where(l => l.Items.Any(i => string.Equals(i.FullFilePath, missing.FullPath,
+                    StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (owners.Count == 0) _ = RefreshAsync();
+            foreach (var library in owners) library.TriggerRefresh();
         }
 
         public IReadOnlyList<GlobalSearchResult> Search(string? term)
@@ -128,11 +184,17 @@ namespace HandsLiftedApp.Core.Models.Library
                 .ToList();
         }
 
-        /// <summary>Signals when results may differ: a scan finished, a song index became ready, a list changed.</summary>
-        public IObservable<Unit> ObserveChanges()
+        /// <summary>Signals when results may differ: a scan progressed, a song index became ready, a list changed.</summary>
+        public IObservable<Unit> ObserveChanges() => _librariesReplaced
+            .StartWith(Unit.Default)
+            .Select(_ => LibraryChanges(_libraries()))
+            .Switch()
+            .Merge(_scanned);
+
+        private static IObservable<Unit> LibraryChanges(IReadOnlyList<Library> libraries)
         {
-            var sources = new List<IObservable<Unit>> { _scanned };
-            foreach (var library in _libraries())
+            var sources = new List<IObservable<Unit>>();
+            foreach (var library in libraries)
             {
                 sources.Add(Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
                         h => library.Items.CollectionChanged += h, h => library.Items.CollectionChanged -= h)

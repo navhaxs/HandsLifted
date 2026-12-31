@@ -227,7 +227,8 @@ namespace HandsLiftedApp.Core.ViewModels
         private GlobalLibrarySearch? _globalSearch;
 
         /// <summary>Search across every library. One per app, so its media file list is shared by all hosts.</summary>
-        public GlobalLibrarySearch GlobalSearch => _globalSearch ??= new GlobalLibrarySearch(() => Libraries);
+        public GlobalLibrarySearch GlobalSearch => _globalSearch ??= new GlobalLibrarySearch(() => Libraries,
+            librariesReplaced: this.WhenAnyValue(x => x.Libraries).Skip(1).Select(_ => Unit.Default));
 
         // Called by the Setup window's library table after every live edit (add/remove/field change).
         public void PersistLibraries()
