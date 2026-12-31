@@ -11,7 +11,9 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Slides;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Core.Services;
 
 namespace HandsLiftedApp.Core.Views.Editors
 {
@@ -72,6 +74,9 @@ namespace HandsLiftedApp.Core.Views.Editors
         /// <summary>The user picked a role for the selected box (element, wanted role).</summary>
         public event Action<TextElement, TextRole>? RoleChangeRequested;
 
+        /// <summary>The user picked a font weight for the selected box (element, wanted weight).</summary>
+        public event Action<TextElement, SlideFontWeight>? WeightChangeRequested;
+
         private static List<string>? _systemFontFamilies;
 
         // The font box's items: the system fonts (filled on Loaded) plus, at the top, the selected element's own font
@@ -87,6 +92,7 @@ namespace HandsLiftedApp.Core.Views.Editors
             InitializeComponent();
             FontComboBox.ItemsSource = _fontItems;
             BuildRoleList();
+            ((Flyout)WeightButton.Flyout!).Opening += (_, _) => BuildWeightList();
             SyncSections();
         }
 
@@ -202,6 +208,7 @@ namespace HandsLiftedApp.Core.Views.Editors
                 if (_fontElement != null) _fontElement.PropertyChanged += FontElement_OnPropertyChanged;
             }
             SyncFontBox();
+            SyncWeight();
         }
 
         // the element's font can change elsewhere (undo, the code tab): show it
@@ -212,6 +219,70 @@ namespace HandsLiftedApp.Core.Views.Editors
                 SyncFontBox();
             if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(TextElement.Role))
                 SyncRole();
+            if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(TextElement.FontWeight))
+                SyncWeight();
+        }
+
+        // ---------------- weight list ----------------
+        // Like the role list, not bound: each pick is run by the host as one undo step.
+
+        // only these can be saved in a slide (XmlSerializer writes the SlideFontWeight name)
+        private static readonly (int Value, string Name)[] NamedWeights =
+        {
+            (100, "Thin"), (200, "Extra Light"), (300, "Light"), (350, "Semi Light"), (400, "Regular"), (500, "Medium"),
+            (600, "Semi Bold"), (700, "Bold"), (800, "Extra Bold"), (900, "Black"), (950, "Extra Black"),
+        };
+
+        private static int Nearest(int weight) => NamedWeights.MinBy(w => Math.Abs(w.Value - weight)).Value;
+
+        /// <summary>
+        /// The weights to offer: those of the font, plus the box's own so that it is never silently changed. A font
+        /// with no known weights (not installed) offers Regular and Bold.
+        /// </summary>
+        internal static IReadOnlyList<int> WeightOptions(IEnumerable<int> fontWeights, int current)
+        {
+            var weights = fontWeights.Select(Nearest).ToList();
+            if (weights.Count == 0) weights = new List<int> { 400, 700 };
+            return weights.Append(current).Distinct().OrderBy(w => w).ToList();
+        }
+
+        private void BuildWeightList()
+        {
+            WeightList.Children.Clear();
+            if (_fontElement == null) return;
+
+            var current = (int)_fontElement.FontWeight;
+            var ofFont = FontCatalog.Weights(_fontElement.FontFamilyAsText).Select(Nearest).ToHashSet();
+            foreach (var weight in WeightOptions(ofFont, current))
+            {
+                var name = $"{NamedWeights.Single(w => w.Value == weight).Name} ({weight})";
+                var item = new RadioButton
+                {
+                    Classes = { "editorToggle" },
+                    Content = ofFont.Count > 0 && !ofFont.Contains(weight) ? $"{name}, not in this font" : name,
+                    Tag = (SlideFontWeight)weight,
+                    IsChecked = weight == current,
+                    Focusable = false,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                };
+                item.Click += WeightItem_OnClick;
+                WeightList.Children.Add(item);
+            }
+        }
+
+        private void SyncWeight()
+        {
+            var weight = (int)(_fontElement?.FontWeight ?? SlideFontWeight.Normal);
+            WeightLabel.Text = weight.ToString();
+            ToolTip.SetTip(WeightButton, $"Font weight: {NamedWeights.Single(w => w.Value == Nearest(weight)).Name}");
+        }
+
+        private void WeightItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            WeightButton.Flyout?.Hide();
+            if (_fontElement != null && sender is Control { Tag: SlideFontWeight weight }
+                && weight != _fontElement.FontWeight)
+                WeightChangeRequested?.Invoke(_fontElement, weight);
         }
 
         // ---------------- role list ----------------
@@ -283,7 +354,7 @@ namespace HandsLiftedApp.Core.Views.Editors
             {
                 _systemFontsLoaded = true;
                 // installed fonts plus the custom ones from the media library's Fonts folder
-                _systemFontFamilies = HandsLiftedApp.Core.Services.FontCatalog.Families();
+                _systemFontFamilies = FontCatalog.Families();
 
                 _syncingFont = true;
                 try

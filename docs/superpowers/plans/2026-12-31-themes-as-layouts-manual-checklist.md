@@ -18,6 +18,10 @@ Designer
 11. Export a theme with layouts and a picture, import it again. (not done: file dialog)
 12. Docked designer (main window, "Designer" button) at the church machine's screen size: the editor is usable. (not done; see note below)
 
+Font weight
+20. On a theme layout and on a custom slide, pick a weight from the toolbar's weight button while typing in a box: typing carries on, Bold follows, each pick is one Undo.
+21. Pick a weight with a font from the media library's Fonts folder: only its weights (and the box's own) are listed. (not done)
+
 Output
 13. A reading uses the saved First slide and Following slides boxes, also after "Set as default for Scripture" on an existing reading. Done (thumbnails).
 14. A long scripture header shrinks into its box. Done (thumbnails).

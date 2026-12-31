@@ -47,6 +47,21 @@ public class CustomSlideToolbarTests
     }
 
     [TestMethod]
+    public void WeightOptions_AreTheFontsWeights_AndTheCurrentOne()
+    {
+        // 250 has no name a slide file could hold, so it is offered as the nearest one
+        CollectionAssert.AreEqual(new[] { 200, 300, 400, 700 },
+            CustomSlideToolbar.WeightOptions(new[] { 700, 400, 250, 200 }, 300).ToArray());
+    }
+
+    [TestMethod]
+    public void WeightOptions_OfAnUnknownFont_OfferRegularBoldAndTheCurrentOne()
+    {
+        CollectionAssert.AreEqual(new[] { 400, 500, 700 },
+            CustomSlideToolbar.WeightOptions(System.Array.Empty<int>(), 500).ToArray());
+    }
+
+    [TestMethod]
     public Task TextSelected_ShowsTextSection_HidesImageSection() => DispatcherTestThread.Run(() =>
     {
         var text = new TextElement { Text = "Hi" };

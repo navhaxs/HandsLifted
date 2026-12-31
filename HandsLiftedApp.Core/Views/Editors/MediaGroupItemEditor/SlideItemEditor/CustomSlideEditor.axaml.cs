@@ -182,6 +182,12 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
                 using (_activeHistory?.BeginBatch("Format Text"))
                     SlideElementCommands.SetRole(slide, element, role);
             };
+            Toolbar.WeightChangeRequested += (element, weight) =>
+            {
+                // inline editing stays open; a batch of its own keeps quick picks as separate undo steps
+                using (_activeHistory?.BeginBatch("Change Font Weight"))
+                    element.FontWeight = weight;
+            };
             Toolbar.ChangeBackgroundGraphicRequested += (_, _) => ChangeSlideBgGraphic_OnClick(Toolbar, new RoutedEventArgs());
         }
 

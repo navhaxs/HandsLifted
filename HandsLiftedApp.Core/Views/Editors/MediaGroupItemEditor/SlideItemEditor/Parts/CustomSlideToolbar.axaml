@@ -188,6 +188,19 @@
             </StackPanel>
 
             <StackPanel Classes="toolbarGroup">
+                <!-- Font weight. A button with a list rather than a ComboBox, which would take focus and end inline
+                     editing. The list is built when opened, from the box's font (CustomSlideToolbar.BuildWeightList). -->
+                <Button Name="WeightButton" Classes="toolbarButton" Focusable="False" Padding="2 6">
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom" ShowMode="Transient">
+                            <StackPanel Name="WeightList" Spacing="2" MinWidth="150" />
+                        </Flyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Name="WeightLabel" MinWidth="24" TextAlignment="Center" VerticalAlignment="Center" />
+                        <avalonia:MaterialIcon Kind="MenuDown" Width="10" />
+                    </StackPanel>
+                </Button>
                 <ToggleButton Name="BoldToggle" Classes="editorToggle" Focusable="False"
                               ToolTip.Tip="Bold" IsChecked="{Binding IsBold}">
                     <avalonia:MaterialIcon Kind="FormatBold" />

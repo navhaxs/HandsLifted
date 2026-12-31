@@ -267,6 +267,33 @@ public class ThemeDesignerUiTests
         });
     }
 
+    [TestMethod]
+    public async Task PickingAWeightInALayout_SavesItAsOneUndoStep()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var song = Theme("Worship", SlideThemeType.SongTheme);
+            using var host = Open(song);
+            host.ClickTab("Stanza");
+            host.Layers.SelectedItem = host.Box(TextRole.Body);
+            UiTestHelpers.Settle();
+
+            var button = host.Toolbar.FindControl<Button>("WeightButton")!;
+            button.BringIntoView();
+            UiTestHelpers.Settle();
+            host.Window.Click(button);
+            host.Toolbar.FindControl<StackPanel>("WeightList")!.Children.OfType<RadioButton>()
+                .Single(i => (SlideFontWeight)i.Tag! == SlideFontWeight.Bold).ClickInPopup();
+
+            Assert.IsNotNull(song.StanzaLayout, "the pick did not save the layout");
+            Assert.AreEqual(SlideFontWeight.Bold, ((TextElement)song.StanzaLayout.SlideElements.Single()).FontWeight);
+
+            host.Window.Click(host.Get<Button>("UndoButton"));
+            await WaitFor(() => song.LayoutsXml == null, "undo");
+            Assert.IsFalse(host.Get<Button>("UndoButton").IsEnabled, "one pick is one step");
+        });
+    }
+
     private static string[] Lines(SlideRenderSpec spec) => spec.Elements.Select(e => e switch
     {
         TextLineElement t => t.Text,

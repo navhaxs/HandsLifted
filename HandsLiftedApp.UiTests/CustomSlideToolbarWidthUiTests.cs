@@ -21,7 +21,7 @@ public class CustomSlideToolbarWidthUiTests
     // everything in the text section, plus the common buttons before it
     private static readonly string[] Controls =
     {
-        "UndoButton", "AddTextButton", "DeleteButton", "FontComboBox", "FontSizeBox", "BoldToggle", "UnderlineToggle",
+        "UndoButton", "AddTextButton", "DeleteButton", "FontComboBox", "FontSizeBox", "WeightButton", "BoldToggle", "UnderlineToggle",
         "AlignLeftToggle", "AlignBottomToggle", "TextColourPicker", "BoxFillPicker", "RoleButton", "ShadowToggle",
         "ShadowSettingsButton", "AutofitToggle", "LineHeightBox",
     };
