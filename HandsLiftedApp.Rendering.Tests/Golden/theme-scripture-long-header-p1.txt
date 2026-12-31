@@ -1,8 +1,114 @@
 SolidBackground { Color = #ff14213d }
 95,80,1825,220.4 117/117/117/117/117/117/117/117/117 The Gospel According to John,
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 700 width 5 Upright
+    run [The] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [Gospel] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [According] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [to] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [John,] size 117 baseline 0
 173,220.4,1747,360.8 117/117/117/117/117/117/117 Chapter Three, Verses 16-21
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 700 width 5 Upright
+    run [Chapter] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [Three,] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [Verses] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [16-21] size 117 baseline 0
 118.5,380.8,1801.5,488.8 54/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 16For God so loved the world, that he gave
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [16] size 54 baseline -31.5
+    run [For] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [God] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [so] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [loved] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [world,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [that] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [he] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [gave] size 90 baseline 0
 107,488.8,1813,596.8 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 his only born Son, that whoever believes in
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [his] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [only] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [born] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [Son,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [that] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [whoever] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [believes] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [in] size 90 baseline 0
 101.5,596.8,1818.5,704.8 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 him should not perish, but have eternal life.
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [him] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [should] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [not] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [perish,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [but] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [have] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [eternal] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [life.] size 90 baseline 0
 93.5,704.8,1826.5,812.8 54/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 17For God didn’t send his Son into the world
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [17] size 54 baseline -31.5
+    run [For] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [God] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [didn’t] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [send] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [his] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [Son] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [into] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [world] size 90 baseline 0
 92,812.8,1828,920.8 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 to judge the world, but that the world should
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [to] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [judge] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [world,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [but] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [that] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [world] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [should] size 90 baseline 0

@@ -11,6 +11,7 @@ using HandsLiftedApp.Rendering;
 using HandsLiftedApp.Rendering.Tests;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkiaSharp;
 using SongTitleBuilder = HandsLiftedApp.Rendering.Builders.SongTitleSlideSpecBuilder;
 
 namespace HandsLiftedApp.Tests.Render.Skia;
@@ -209,8 +210,38 @@ public class ThemeCharacterizationTests
                 _ => (e.GetType().Name, ""),
             };
             sb.AppendLine(FormattableString.Invariant($"{b.Left:0.##},{b.Top:0.##},{b.Right:0.##},{b.Bottom:0.##} {size} {text}"));
+            DumpStyle(sb, e);
         }
         return sb.ToString().ReplaceLineEndings("\n");
+    }
+
+    // Everything besides position, size and text that changes what SlideRenderer draws. The elements carry no alignment:
+    // it shows in Bounds. The background's values are all in its record ToString().
+    private static void DumpStyle(StringBuilder sb, RenderElement element)
+    {
+        switch (element)
+        {
+            case TextLineElement t:
+                sb.AppendLine(Style(t.Color, t.Shadow, t.Typeface));
+                break;
+            case MultiRunTextLineElement m:
+                sb.AppendLine(Style(m.Color, m.Shadow, m.Typeface));
+                foreach (var r in m.Runs)
+                    sb.AppendLine(FormattableString.Invariant($"    run [{r.Text}] size {r.FontSize:0.##} baseline {r.BaselineOffsetY:0.##}"));
+                break;
+            default:
+                Assert.Fail($"Dump does not describe {element.GetType().Name}");
+                break;
+        }
+    }
+
+    private static string Style(SKColor colour, DropShadowSpec? shadow, SKTypeface typeface)
+    {
+        var shadowText = shadow == null
+            ? "none"
+            : FormattableString.Invariant($"{shadow.OffsetX:0.##},{shadow.OffsetY:0.##} blur {shadow.BlurRadius:0.##} {shadow.Color}");
+        return FormattableString.Invariant(
+            $"  colour {colour} shadow {shadowText} font {typeface.FamilyName} weight {typeface.FontWeight} width {typeface.FontWidth} {typeface.FontSlant}");
     }
 
     private static void Check(string name, SlideRenderSpec spec)

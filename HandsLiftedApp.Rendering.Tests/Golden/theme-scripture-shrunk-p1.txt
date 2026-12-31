@@ -1,9 +1,134 @@
 SolidBackground { Color = #ff14213d }
 612,80,1308,217.28 114.4/114.4/114.4 John 3:16-20
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 700 width 5 Upright
+    run [John] size 114.4 baseline 0
+    run [ ] size 114.4 baseline 0
+    run [3:16-20] size 114.4 baseline 0
 139.5,237.28,1780.5,342.88 52.8/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 16For God so loved the world, that he gave
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [16] size 52.8 baseline -30.8
+    run [For] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [God] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [so] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [loved] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [world,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [that] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [he] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [gave] size 88 baseline 0
 126,342.88,1794,448.48 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 his only born Son, that whoever believes in
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [his] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [only] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [born] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [Son,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [that] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [whoever] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [believes] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [in] size 88 baseline 0
 122,448.48,1798,554.08 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 him should not perish, but have eternal life.
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [him] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [should] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [not] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [perish,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [but] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [have] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [eternal] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [life.] size 88 baseline 0
 113,554.08,1807,659.68 52.8/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 17For God didn’t send his Son into the world
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [17] size 52.8 baseline -30.8
+    run [For] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [God] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [didn’t] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [send] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [his] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [Son] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [into] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [world] size 88 baseline 0
 111.5,659.68,1808.5,765.28 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 to judge the world, but that the world should
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [to] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [judge] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [world,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [but] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [that] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [world] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [should] size 88 baseline 0
 115.5,765.28,1804.5,870.88 88/88/88/88/88/88/88/88/52.8/88/88/88/88/88/88/88 be saved through him. 18He who believes in
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [be] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [saved] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [through] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [him.] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [18] size 52.8 baseline -30.8
+    run [He] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [who] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [believes] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [in] size 88 baseline 0
 148.5,870.88,1771.5,976.48 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 him is not judged. He who doesn’t believe
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [him] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [is] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [not] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [judged.] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [He] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [who] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [doesn’t] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [believe] size 88 baseline 0

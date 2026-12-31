@@ -1,4 +1,7 @@
 SolidBackground { Color = #ff14213d }
 140,640,1780,760 100 Come Thou Fount of Every Blessing,
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
 196.5,760,1723.5,880 100 Tune My Heart to Sing Thy Grace;
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
 222.5,880,1697.5,1000 100 Streams of Mercy Never Ceasing
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
