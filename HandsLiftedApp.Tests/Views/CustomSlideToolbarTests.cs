@@ -289,6 +289,22 @@ public class CustomSlideToolbarTests
     });
 
     [TestMethod]
+    public Task ShadowFlyout_WritesTheSelectedElement() => DispatcherTestThread.Run(() =>
+    {
+        var text = new TextElement();
+        var toolbar = CreateToolbar(text);
+
+        Named<ColorPicker>(toolbar, "ShadowColourPicker").Color = Colors.Red;
+        Named<HandsLiftedApp.Controls.NumericSliderBox>(toolbar, "ShadowOffsetXBox").Text = "-7";
+        Named<HandsLiftedApp.Controls.NumericSliderBox>(toolbar, "ShadowBlurBox").Text = "3";
+
+        Assert.AreEqual(ArgbColor.Parse("#ff0000"), text.ShadowArgb);
+        Assert.AreEqual(-7M, text.ShadowOffsetX);
+        Assert.AreEqual(3M, text.ShadowBlurRadius);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task DeleteButton_RaisesDeleteRequested() => DispatcherTestThread.Run(() =>
     {
         var toolbar = CreateToolbar(new TextElement());
