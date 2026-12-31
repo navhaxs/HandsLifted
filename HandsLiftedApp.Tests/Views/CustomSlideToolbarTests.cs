@@ -239,6 +239,56 @@ public class CustomSlideToolbarTests
     });
 
     [TestMethod]
+    public Task StyleToggles_ShownForText_AndChangeTheElement() => DispatcherTestThread.Run(() =>
+    {
+        var text = new TextElement { Text = "Hi" };
+        var toolbar = CreateToolbar(text);
+        toolbar.BodyChangeRequested += (element, body) => SlideElementCommands.SetBody(toolbar.Slide!, element, body);
+
+        foreach (var name in new[] { "BodyToggle", "ShadowToggle", "ShadowSettingsButton", "AutofitToggle" })
+            Assert.IsTrue(IsShown(toolbar, name), name);
+
+        Named<ToggleButton>(toolbar, "BodyToggle").IsChecked = true;
+        Named<ToggleButton>(toolbar, "ShadowToggle").IsChecked = true;
+        Named<ToggleButton>(toolbar, "AutofitToggle").IsChecked = true;
+        Assert.AreEqual(TextRole.Body, text.Role);
+        Assert.IsTrue(text.ShadowEnabled);
+        Assert.IsTrue(text.AutofitEnabled);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task BodyToggle_FollowsSelectionAndRole_WithoutRequestingChanges() => DispatcherTestThread.Run(() =>
+    {
+        var body = new TextElement { Role = TextRole.Body };
+        var toolbar = CreateToolbar(body);
+        var other = new TextElement();
+        toolbar.Slide!.SlideElements.Add(other);
+        var requests = 0;
+        toolbar.BodyChangeRequested += (_, _) => requests++;
+        var toggle = Named<ToggleButton>(toolbar, "BodyToggle");
+
+        Assert.AreEqual(true, toggle.IsChecked);
+        toolbar.SelectedElement = other;
+        Assert.AreEqual(false, toggle.IsChecked);
+        toolbar.SelectedElement = body;
+        body.Role = TextRole.None; // e.g. undo
+        Assert.AreEqual(false, toggle.IsChecked);
+
+        Assert.AreEqual(0, requests);
+        Assert.AreEqual(TextRole.None, other.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task NothingSelected_ShowsBackgroundOpacity() => DispatcherTestThread.Run(() =>
+    {
+        var toolbar = CreateToolbar();
+        Assert.IsTrue(IsShown(toolbar, "BackgroundOpacityBox"));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task DeleteButton_RaisesDeleteRequested() => DispatcherTestThread.Run(() =>
     {
         var toolbar = CreateToolbar(new TextElement());

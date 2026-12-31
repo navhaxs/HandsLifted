@@ -142,6 +142,14 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             {
                 if (SelectedElement is ImageElement image) await RunLoggedAsync("fit image", () => FitImageAsync(image));
             };
+            Toolbar.BodyChangeRequested += (element, body) =>
+            {
+                if (DataContext is not CustomSlide slide) return;
+                CommitInlineEdit();
+                // marking one box unmarks the previous one: one undo step
+                using (_activeHistory?.BeginBatch("Format Text"))
+                    SlideElementCommands.SetBody(slide, element, body);
+            };
             Toolbar.ChangeBackgroundGraphicRequested += (_, _) => ChangeSlideBgGraphic_OnClick(Toolbar, new RoutedEventArgs());
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Xml.Serialization;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.SlideElement;
@@ -29,11 +30,22 @@ public static class SlideElementCommands
             copy = serializer.Deserialize(reader) as SlideElement;
         }
         if (copy == null) return null;
+        // a slide has at most one box per role
+        if (copy is TextElement text) text.Role = TextRole.None;
 
         copy.X = Math.Max(0, Math.Min(source.X + DuplicateOffset, slide.SlideWidth - copy.Width));
         copy.Y = Math.Max(0, Math.Min(source.Y + DuplicateOffset, slide.SlideHeight - copy.Height));
         slide.SlideElements.Insert(index, copy);
         return copy;
+    }
+
+    /// <summary>Marks (or unmarks) a slide's body box; a slide has at most one.</summary>
+    public static void SetBody(CustomSlide slide, TextElement element, bool body)
+    {
+        if (body)
+            foreach (var other in slide.SlideElements.OfType<TextElement>())
+                if (!ReferenceEquals(other, element) && other.Role == TextRole.Body) other.Role = TextRole.None;
+        element.Role = body ? TextRole.Body : TextRole.None;
     }
 
     public static bool Delete(CustomSlide slide, SlideElement? element)

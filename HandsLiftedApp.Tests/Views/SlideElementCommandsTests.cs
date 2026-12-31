@@ -30,6 +30,41 @@ public class SlideElementCommandsTests
     });
 
     [TestMethod]
+    public Task SetBody_LeavesAtMostOneBodyBox() => DispatcherTestThread.Run(() =>
+    {
+        var slide = new CustomSlide();
+        var a = new TextElement { Role = TextRole.Body };
+        var b = new TextElement();
+        var title = new TextElement { Role = TextRole.Title };
+        slide.SlideElements.Add(a);
+        slide.SlideElements.Add(b);
+        slide.SlideElements.Add(title);
+
+        SlideElementCommands.SetBody(slide, b, true);
+        Assert.AreEqual(TextRole.None, a.Role);
+        Assert.AreEqual(TextRole.Body, b.Role);
+        Assert.AreEqual(TextRole.Title, title.Role);
+
+        SlideElementCommands.SetBody(slide, b, false);
+        Assert.AreEqual(TextRole.None, b.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Duplicate_DropsTheRole() => DispatcherTestThread.Run(() =>
+    {
+        var slide = new CustomSlide();
+        var src = new TextElement { Role = TextRole.Body };
+        slide.SlideElements.Add(src);
+
+        var copy = (TextElement)SlideElementCommands.Duplicate(slide, src)!;
+
+        Assert.AreEqual(TextRole.None, copy.Role);
+        Assert.AreEqual(TextRole.Body, src.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task Duplicate_ClampsInsideSlide() => DispatcherTestThread.Run(() =>
     {
         var slide = new CustomSlide();

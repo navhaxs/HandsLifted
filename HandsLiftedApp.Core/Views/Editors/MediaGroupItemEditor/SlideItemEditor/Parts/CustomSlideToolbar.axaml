@@ -211,6 +211,53 @@
             </StackPanel>
 
             <StackPanel Classes="toolbarGroup">
+                <!-- not bound: see SyncBodyToggle in the code-behind -->
+                <ToggleButton Name="BodyToggle" Classes="editorToggle" Focusable="False"
+                              ToolTip.Tip="Body text (used by themes)"
+                              IsCheckedChanged="BodyToggle_OnIsCheckedChanged">
+                    <avalonia:MaterialIcon Kind="TextBoxOutline" />
+                </ToggleButton>
+                <ToggleButton Name="ShadowToggle" Classes="editorToggle" Focusable="False"
+                              ToolTip.Tip="Drop shadow" IsChecked="{Binding ShadowEnabled}">
+                    <avalonia:MaterialIcon Kind="BoxShadow" />
+                </ToggleButton>
+                <Button Name="ShadowSettingsButton" Classes="toolbarButton" Focusable="False"
+                        MinWidth="18" Padding="0 6" ToolTip.Tip="Shadow settings">
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom">
+                            <!-- DataContext = the selected TextElement, set from code -->
+                            <Grid Name="ShadowSettingsPanel" ColumnDefinitions="Auto,Auto"
+                                  RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                                <TextBlock Classes="toolbarLabel" Text="Offset X" />
+                                <controls:NumericSliderBox Name="ShadowOffsetXBox" Grid.Column="1"
+                                                           TextBoxMinWidth="56"
+                                                           Text="{Binding ShadowOffsetX}"
+                                                           Minimum="-100" Maximum="100" TickFrequency="1" />
+                                <TextBlock Classes="toolbarLabel" Grid.Row="1" Text="Offset Y" />
+                                <controls:NumericSliderBox Name="ShadowOffsetYBox" Grid.Row="1" Grid.Column="1"
+                                                           TextBoxMinWidth="56"
+                                                           Text="{Binding ShadowOffsetY}"
+                                                           Minimum="-100" Maximum="100" TickFrequency="1" />
+                                <TextBlock Classes="toolbarLabel" Grid.Row="2" Text="Blur" />
+                                <controls:NumericSliderBox Name="ShadowBlurBox" Grid.Row="2" Grid.Column="1"
+                                                           TextBoxMinWidth="56"
+                                                           Text="{Binding ShadowBlurRadius}"
+                                                           Minimum="0" Maximum="100" TickFrequency="1" />
+                                <TextBlock Classes="toolbarLabel" Grid.Row="3" Text="Colour" />
+                                <ColorPicker Name="ShadowColourPicker" Grid.Row="3" Grid.Column="1"
+                                             Color="{Binding ShadowArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}" />
+                            </Grid>
+                        </Flyout>
+                    </Button.Flyout>
+                    <avalonia:MaterialIcon Kind="MenuDown" />
+                </Button>
+                <ToggleButton Name="AutofitToggle" Classes="editorToggle" Focusable="False"
+                              ToolTip.Tip="Shrink to fit the box" IsChecked="{Binding AutofitEnabled}">
+                    <avalonia:MaterialIcon Kind="FitToPageOutline" />
+                </ToggleButton>
+            </StackPanel>
+
+            <StackPanel Classes="toolbarGroup">
                 <avalonia:MaterialIcon Classes="toolbarLabel" Kind="FormatLineSpacing" ToolTip.Tip="Line height" />
                 <controls:NumericSliderBox Name="LineHeightBox"
                                            ToolTip.Tip="Line height"
@@ -252,6 +299,13 @@
                     <TextBlock Text="Graphic..." VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
+            <TextBlock Classes="toolbarLabel" Text="Opacity" Margin="8 0 4 0" />
+            <controls:NumericSliderBox Name="BackgroundOpacityBox"
+                                       ToolTip.Tip="Background graphic opacity"
+                                       VerticalAlignment="Center"
+                                       TextBoxMinWidth="44"
+                                       Text="{Binding BackgroundOpacity}"
+                                       Minimum="0" Maximum="100" TickFrequency="1" />
         </StackPanel>
     </WrapPanel>
 </UserControl>

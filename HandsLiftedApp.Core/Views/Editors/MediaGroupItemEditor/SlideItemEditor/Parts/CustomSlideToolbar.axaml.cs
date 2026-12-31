@@ -52,6 +52,9 @@ namespace HandsLiftedApp.Core.Views.Editors
         public event EventHandler? RedoRequested;
         public event EventHandler? ChangeBackgroundGraphicRequested;
 
+        /// <summary>The user switched the selected box's "body text" mark (element, wanted state).</summary>
+        public event Action<TextElement, bool>? BodyChangeRequested;
+
         private static List<string>? _systemFontFamilies;
 
         // The font box's items: the system fonts (filled on Loaded) plus, at the top, the selected element's own font
@@ -61,6 +64,7 @@ namespace HandsLiftedApp.Core.Views.Editors
         private string? _extraFont;
         private bool _syncingFont;
         private TextElement? _fontElement;
+        private bool _syncingBody;
 
         public CustomSlideToolbar()
         {
@@ -109,7 +113,9 @@ namespace HandsLiftedApp.Core.Views.Editors
             TextSection.DataContext = null;
             TextSection.DataContext = text;
             TextSection.IsVisible = text != null;
+            ShadowSettingsPanel.DataContext = text; // flyout content lives in its own popup
             WatchFontOf(text);
+            SyncBodyToggle();
 
             ImageSection.DataContext = image;
             ImageSection.IsVisible = image != null;
@@ -143,6 +149,30 @@ namespace HandsLiftedApp.Core.Views.Editors
             if (string.IsNullOrEmpty(e.PropertyName)
                 || e.PropertyName == nameof(TextElement.FontFamilyAsText))
                 SyncFontBox();
+            if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(TextElement.Role))
+                SyncBodyToggle();
+        }
+
+        // ---------------- body toggle ----------------
+        // Not bound: marking one box unmarks another, which the host has to run as one undo step.
+
+        private void SyncBodyToggle()
+        {
+            _syncingBody = true;
+            try
+            {
+                BodyToggle.IsChecked = _fontElement?.Role == TextRole.Body;
+            }
+            finally
+            {
+                _syncingBody = false;
+            }
+        }
+
+        private void BodyToggle_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
+        {
+            if (_syncingBody || _fontElement == null) return;
+            BodyChangeRequested?.Invoke(_fontElement, BodyToggle.IsChecked == true);
         }
 
         private void SyncFontBox()
