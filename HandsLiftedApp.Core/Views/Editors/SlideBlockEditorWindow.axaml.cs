@@ -89,7 +89,7 @@ namespace HandsLiftedApp.Core.Views.Editors
         private void RedoButton_OnClick(object? sender, RoutedEventArgs e) =>
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Redo();
 
-        private const string NoThemes = "No themes in this playlist";
+        internal const string NoThemes = "No themes in this playlist";
 
         // the playlist's themes, under the same group titles as the theme pickers
         private void ApplyThemeFlyout_OnOpening(object? sender, EventArgs e)

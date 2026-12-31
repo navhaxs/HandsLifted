@@ -54,7 +54,7 @@
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
                             <Setter Property="ContextMenu">
-                                <ContextMenu>
+                                <ContextMenu Opened="SlideMenu_OnOpened">
                                     <MenuItem Header="Duplicate" Click="Duplicate_OnClick">
                                         <MenuItem.Icon>
                                             <avalonia:MaterialIcon Foreground="#888888" Kind="ContentCopy" />
@@ -73,6 +73,12 @@
                                     <MenuItem Header="Move Down" Click="MoveDownItem_OnClick">
                                         <MenuItem.Icon>
                                             <avalonia:MaterialIcon Foreground="#888888" Kind="ArrowRight" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <!-- library slide blocks only; filled when the menu opens -->
+                                    <MenuItem Header="Apply layout" Tag="ApplyLayout">
+                                        <MenuItem.Icon>
+                                            <avalonia:MaterialIcon Foreground="#888888" Kind="PaletteOutline" />
                                         </MenuItem.Icon>
                                     </MenuItem>
                                 </ContextMenu>

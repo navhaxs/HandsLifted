@@ -280,6 +280,139 @@ public class SlideBlockEditorUiTests
             window.Close();
         }));
 
+    private static ListBox Strip(Window window) => window.GetVisualDescendants().OfType<MediaGroupItemEditor>().First()
+        .FindControl<ListBox>("Thumbstrip")!;
+
+    // the menu lives in a popup: everything in it is reached and clicked there
+    private static ContextMenu OpenSlideMenu(Window window, int index)
+    {
+        var item = (ListBoxItem)Strip(window).ContainerFromIndex(index)!;
+        window.RightClick(item);
+        var menu = item.ContextMenu!;
+        Assert.IsTrue(menu.IsOpen, "a right-click did not open the slide menu");
+        return menu;
+    }
+
+    private static MenuItem? ApplyLayoutItem(ContextMenu menu) =>
+        menu.Items.OfType<MenuItem>().SingleOrDefault(m => Equals(m.Header, "Apply layout"));
+
+    private static bool OnScreen(MenuItem item) =>
+        TopLevel.GetTopLevel(item) != null && item.IsEffectivelyVisible && item.Bounds is { Width: > 0, Height: > 0 };
+
+    private static List<MenuItem> OpenSubMenu(MenuItem parent)
+    {
+        parent.ClickInPopup();
+        Assert.IsTrue(parent.IsSubMenuOpen, $"'{parent.Header}' did not open a submenu");
+        var children = Enumerable.Range(0, parent.ItemCount).Select(i => parent.ContainerFromIndex(i) as MenuItem).ToList();
+        Assert.IsTrue(children.Count > 0 && children.All(c => c != null && OnScreen(c)),
+            $"the submenu of '{parent.Header}' does not show its items");
+        return children.Select(c => c!).ToList();
+    }
+
+    private static MenuItem Named(IEnumerable<MenuItem> items, string header) =>
+        items.Single(m => Equals(m.Header, header));
+
+    private static void PickLayout(Window window, int slide, string theme, string layout)
+    {
+        var apply = ApplyLayoutItem(OpenSlideMenu(window, slide))!;
+        Assert.IsTrue(OnScreen(apply), "Apply layout is not shown");
+        var themes = OpenSubMenu(apply);
+        Named(OpenSubMenu(Named(themes, theme)), layout).ClickInPopup();
+        UiTestHelpers.Settle();
+    }
+
+    private static CustomSlide Slide(SlideBlockItem block, int index) =>
+        ((MediaGroupItem.SlideItem)block.Items[index]).SlideData;
+
+    [TestMethod]
+    public Task ApplyLayout_FromASlidesMenu_ChangesOnlyThatSlide() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+            var vm = (SlideBlockEditorViewModel)window.DataContext!;
+            var status = window.FindControl<TextBlock>("ApplyStatus")!;
+
+            var menu = OpenSlideMenu(window, 1);
+            Assert.AreSame(block.Items[1], menu.DataContext, "the menu is not about the right-clicked slide");
+            var apply = ApplyLayoutItem(menu)!;
+            var themes = OpenSubMenu(apply);
+            var names = themes.Select(m => (string)m.Header!).ToList();
+            CollectionAssert.IsSubsetOf(new[] { "Lower band", "Hymns", "Readings" }, names);
+            Assert.IsTrue(names.IndexOf("Lower band") < names.IndexOf("Hymns"), "themes are in group order");
+            Assert.IsTrue(names.IndexOf("Hymns") < names.IndexOf("Readings"));
+            CollectionAssert.AreEqual(new[] { "Slide" },
+                OpenSubMenu(Named(themes, "Lower band")).Select(m => (string)m.Header!).ToArray());
+            var layouts = OpenSubMenu(Named(themes, "Hymns"));
+            CollectionAssert.AreEqual(new[] { "Song title", "Stanza" },
+                layouts.Select(m => (string)m.Header!).ToArray());
+            window.Screenshot("slide-block-apply-layout-menu");
+
+            Named(layouts, "Song title").ClickInPopup();
+            UiTestHelpers.Settle();
+
+            Assert.IsFalse(menu.IsOpen, "the menu stayed open");
+            Assert.AreEqual("Applied to 1 slide", status.Text);
+            var changed = Slide(block, 1).SlideElements.OfType<TextElement>().ToList();
+            Assert.AreEqual("Line 2", changed.Single(t => t.Role == TextRole.Title).Text);
+            Assert.IsTrue(changed.Single(t => t.Role == TextRole.Copyright).FromTheme);
+            var untouched = Slide(block, 0).SlideElements.OfType<TextElement>().Single();
+            Assert.AreEqual((TextRole.None, 20, 20), (untouched.Role, untouched.X, untouched.Y));
+            LetSlidesRender();
+            window.Screenshot("slide-block-apply-layout-applied");
+
+            // straight after applying, without clicking anywhere
+            window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+            UiTestHelpers.Settle();
+            var restored = Slide(block, 1).SlideElements.OfType<TextElement>().Single();
+            Assert.AreEqual((TextRole.None, 20, 20), (restored.Role, restored.X, restored.Y),
+                "Ctrl+Z did not undo the apply");
+            Assert.IsFalse(vm.UndoStack.CanUndo);
+
+            // the menu is rebuilt, not added to, the next time
+            PickLayout(window, 0, "Lower band", "Slide");
+            Assert.IsTrue(Moved(block, 0));
+            Assert.IsFalse(Moved(block, 1));
+            window.Close();
+        }));
+
+    [TestMethod]
+    public Task ApplyLayout_IsHiddenOnAMediaSlide() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            block.Items.Add(new MediaGroupItem.MediaItem { SourceMediaFilePath = Path.Combine(dir, "photo.png") });
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+
+            var menu = OpenSlideMenu(window, 2);
+            Assert.IsFalse(ApplyLayoutItem(menu)!.IsVisible, "a media slide has no layout to apply");
+            menu.Close();
+
+            menu = OpenSlideMenu(window, 0);
+            Assert.IsTrue(ApplyLayoutItem(menu)!.IsVisible, "hidden for good after a media slide");
+            menu.Close();
+            window.Close();
+        }));
+
+    [TestMethod]
+    public Task ApplyLayout_IsHiddenInAPlaylistGroupEditor() => HeadlessSession.Run(() =>
+        WithThemes((_, _) =>
+        {
+            var playlist = Globals.Instance.MainViewModel!.Playlist;
+            var group = new HandsLiftedApp.Core.Models.RuntimeData.Items.MediaGroupItemInstance(playlist) { Title = "G" };
+            group.Items.Add(new MediaGroupItem.SlideItem { SlideData = new CustomSlide() });
+            var window = new GenericContentEditorWindow { DataContext = group };
+            window.Show();
+            UiTestHelpers.Settle();
+
+            var menu = OpenSlideMenu(window, 0);
+            Assert.IsFalse(ApplyLayoutItem(menu)!.IsVisible);
+            menu.Close();
+            window.Close();
+        }));
+
     // Nothing in this window replaces the slide list today (the group editor's Import is hidden for a block). If
     // something ever does, the history is about slides that are gone: undo would appear to do nothing.
     [TestMethod]

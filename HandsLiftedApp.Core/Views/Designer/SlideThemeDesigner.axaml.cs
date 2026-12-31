@@ -213,7 +213,7 @@ namespace HandsLiftedApp.Core.Views.Designer
         private bool _refreshPending;
         private bool _syncingTabs;
 
-        private static string TabHeader(ThemeLayoutKind kind) => kind switch
+        internal static string TabHeader(ThemeLayoutKind kind) => kind switch
         {
             ThemeLayoutKind.SongTitle => "Song title",
             ThemeLayoutKind.Stanza => "Stanza",

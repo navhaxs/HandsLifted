@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml;
@@ -13,9 +14,12 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Undo;
+using HandsLiftedApp.Core.Views.Designer;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
 using ReactiveUI;
 using Serilog;
 
@@ -349,6 +353,40 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
                         "Duplicate Slide", regenerate: false);
                 }
             }
+        }
+
+        // Any layout of any of the playlist's themes, onto the right-clicked slide.
+        private void SlideMenu_OnOpened(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not ContextMenu menu) return;
+            var parent = menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "ApplyLayout"));
+            if (parent == null) return;
+
+            // One menu is shared by every thumbnail: its DataContext is the slide it was opened on. That is only
+            // so once it is open; during Opening it is still the previous one's (or null).
+            var slide = (menu.DataContext as MediaGroupItem.SlideItem)?.SlideData;
+            var window = TopLevel.GetTopLevel(this) as SlideBlockEditorWindow;
+            parent.IsVisible = window != null && slide != null;
+            if (window == null || slide == null) return;
+
+            var themes = Globals.Instance.MainViewModel?.Playlist?.Designs.ToList() ?? new List<BaseSlideTheme>();
+            parent.Items.Clear();
+            foreach (var theme in ThemePickerItems.GroupOrder.SelectMany(type => themes.Where(t => t.Type == type)))
+            {
+                // a single underscore in a header marks an access key
+                var themeItem = new MenuItem { Header = theme.Name.Replace("_", "__") };
+                foreach (var kind in ThemeLayoutDrafts.KindsOf(theme.Type))
+                {
+                    var item = new MenuItem { Header = SlideThemeDesigner.TabHeader(kind) };
+                    item.Click += (_, _) => window.ApplyTheme(theme, kind, new[] { slide });
+                    themeItem.Items.Add(item);
+                }
+
+                parent.Items.Add(themeItem);
+            }
+
+            if (parent.Items.Count == 0)
+                parent.Items.Add(new MenuItem { Header = SlideBlockEditorWindow.NoThemes, IsEnabled = false });
         }
 
         private void RemoveItem_OnClick(object? sender, RoutedEventArgs e)
