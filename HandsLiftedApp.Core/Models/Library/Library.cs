@@ -149,7 +149,8 @@ namespace HandsLiftedApp.Core.Models.Library
         {
             var name = Path.GetFileNameWithoutExtension(path);
             const string blockSuffix = ".slideblock";
-            return name.EndsWith(blockSuffix, StringComparison.OrdinalIgnoreCase)
+            // a LibraryItem exists briefly with no path yet: keep the old null-in, null-out behaviour
+            return name != null && name.EndsWith(blockSuffix, StringComparison.OrdinalIgnoreCase)
                 ? name[..^blockSuffix.Length]
                 : name;
         }

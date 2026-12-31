@@ -72,6 +72,7 @@ namespace HandsLiftedApp.Tests.Models.Library
             Assert.AreEqual("Welcome", LibraryItem.TitleFromPath(@"C:\B\Welcome.slideblock.xml"));
             Assert.AreEqual("Amazing Grace", LibraryItem.TitleFromPath(@"C:\S\Amazing Grace.xml"));
             Assert.AreEqual("My.song", LibraryItem.TitleFromPath(@"C:\S\My.song.xml"));
+            Assert.IsNull(LibraryItem.TitleFromPath(null!));
         }
 
         [TestMethod]
