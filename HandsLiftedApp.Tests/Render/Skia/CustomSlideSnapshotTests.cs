@@ -34,6 +34,7 @@ public class CustomSlideSnapshotTests
         {
             BackgroundArgb = ArgbColor.Parse("#112233"),
             BackgroundGraphicFilePath = "bg.png",
+            BackgroundOpacity = 40,
         };
         slide.SlideElements.Add(new TextElement
         {
@@ -49,6 +50,7 @@ public class CustomSlideSnapshotTests
 
         Assert.AreEqual(new SKColor(0x11, 0x22, 0x33), snap.Background);
         Assert.AreEqual("bg.png", snap.BackgroundGraphicPath);
+        Assert.AreEqual(40, snap.BackgroundOpacity);
         Assert.AreEqual(2, snap.Elements.Count);
         var text = (TextElementSnapshot)snap.Elements[0];
         Assert.AreEqual("Face", text.FontFamily);

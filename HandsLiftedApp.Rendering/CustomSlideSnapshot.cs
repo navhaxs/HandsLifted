@@ -9,10 +9,12 @@ namespace HandsLiftedApp.Rendering;
 /// A custom slide as plain values for <c>CustomSlideDrawer</c>. <see cref="Elements"/> is in z-order: index 0 is
 /// frontmost, so the drawer paints last to first. A snapshot is taken at draw time and not held across edits.
 /// </summary>
+/// <param name="BackgroundOpacity">How strongly the background graphic shows over the background colour, 0-100.</param>
 public sealed record CustomSlideSnapshot(
     SKColor Background,
     string? BackgroundGraphicPath,
-    IReadOnlyList<ElementSnapshot> Elements);
+    IReadOnlyList<ElementSnapshot> Elements,
+    int BackgroundOpacity = 100);
 
 /// <summary>Position and size are in 1920x1080 slide pixels.</summary>
 public abstract record ElementSnapshot(int X, int Y, int Width, int Height);

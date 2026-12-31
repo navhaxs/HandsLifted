@@ -34,18 +34,16 @@ public static class CustomSlideDrawer
 
     private static void DrawBackground(SKCanvas canvas, CustomSlideSnapshot slide)
     {
-        if (!string.IsNullOrWhiteSpace(slide.BackgroundGraphicPath))
-        {
-            var bmp = SlideImageCache.Get(slide.BackgroundGraphicPath);
-            if (bmp != null)
-            {
-                canvas.DrawBitmap(bmp, new SKRect(0, 0, CanvasWidth, CanvasHeight));
-                return;
-            }
-        }
+        using var colour = new SKPaint { Color = slide.Background };
+        canvas.DrawRect(0, 0, CanvasWidth, CanvasHeight, colour);
 
-        using var bgPaint = new SKPaint { Color = slide.Background };
-        canvas.DrawRect(0, 0, CanvasWidth, CanvasHeight, bgPaint);
+        if (string.IsNullOrWhiteSpace(slide.BackgroundGraphicPath)) return;
+        var bmp = SlideImageCache.Get(slide.BackgroundGraphicPath);
+        if (bmp == null) return;
+
+        byte alpha = (byte)Math.Round(255 * Math.Clamp(slide.BackgroundOpacity, 0, 100) / 100f);
+        using var paint = new SKPaint { Color = SKColors.White.WithAlpha(alpha) };
+        canvas.DrawBitmap(bmp, new SKRect(0, 0, CanvasWidth, CanvasHeight), paint);
     }
 
     private static void DrawImage(SKCanvas canvas, ImageElementSnapshot el)

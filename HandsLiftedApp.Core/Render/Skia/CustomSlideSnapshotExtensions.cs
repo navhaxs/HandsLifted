@@ -13,7 +13,8 @@ public static class CustomSlideSnapshotExtensions
     public static CustomSlideSnapshot ToSnapshot(this CustomSlideModel slide) => new(
         Background: ThemeSnapshotExtensions.ToSkColor(slide.BackgroundArgb),
         BackgroundGraphicPath: slide.BackgroundGraphicFilePath,
-        Elements: slide.SlideElements.Select(ToSnapshot).ToArray());
+        Elements: slide.SlideElements.Select(ToSnapshot).ToArray(),
+        BackgroundOpacity: slide.BackgroundOpacity);
 
     public static ElementSnapshot ToSnapshot(this SlideElement element) => element switch
     {

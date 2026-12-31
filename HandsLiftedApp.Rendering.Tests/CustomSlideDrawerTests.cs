@@ -79,6 +79,35 @@ public class CustomSlideDrawerTests
     }
 
     [TestMethod]
+    public void BackgroundOpacity_BlendsTheGraphicOverTheColour()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"white-{Guid.NewGuid():N}.png");
+        using (var white = new SKBitmap(4, 4))
+        {
+            white.Erase(SKColors.White);
+            using var data = white.Encode(SKEncodedImageFormat.Png, 100);
+            using var file = File.Create(path);
+            data.SaveTo(file);
+        }
+        try
+        {
+            var slide = new CustomSlideSnapshot(SKColors.Black, path, Array.Empty<ElementSnapshot>());
+
+            using var half = Render(slide with { BackgroundOpacity = 50 });
+            using var none = Render(slide with { Background = Bg, BackgroundOpacity = 0 });
+            using var full = Render(slide);
+
+            Assert.IsTrue(half.GetPixel(10, 10).Red is >= 126 and <= 129, $"red {half.GetPixel(10, 10).Red}");
+            Assert.AreEqual(Bg, none.GetPixel(10, 10));
+            Assert.AreEqual(SKColors.White, full.GetPixel(10, 10));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void ElementZeroIsFrontmost()
     {
         var front = Text("", 100, 100, 400, 400) with { Background = new SKColor(0, 255, 0) };
