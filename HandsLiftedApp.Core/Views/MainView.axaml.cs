@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using HandsLiftedApp.Core.Controller;
@@ -30,6 +31,9 @@ public partial class MainView : UserControl
             window.KeyDown += MainWindow_KeyDown;
         };
 
+        // handledEventsToo: GridSplitter (a Thumb) may mark pointer events handled while dragging.
+        LibrarySplitter.AddHandler(InputElement.DoubleTappedEvent, LibrarySplitter_DoubleTapped, handledEventsToo: true);
+
         LibraryToggleButton.Click += (object? sender, RoutedEventArgs e) =>
         {
             if (this.DataContext is MainViewModel vm)
@@ -54,6 +58,31 @@ public partial class MainView : UserControl
             LibraryToggleButton.IsChecked = false;
             TransitionsToggleButton.IsChecked = false;
         };
+    }
+
+    // Double-click the library splitter: shortcut to a library pane 60% of the view's height.
+    private const double LibraryShortcutFraction = 0.6;
+
+    private void LibrarySplitter_DoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (!isLibraryVisible)
+        {
+            return;
+        }
+
+        var rows = DockedLibraryWrapper.RowDefinitions;
+        double total = DockedLibraryWrapper.Bounds.Height;
+        double fixedRows = rows[1].Height.Value + rows[3].Height.Value;
+        // Keep the content row at its MinHeight, or the grid would overflow.
+        double maxLibrary = Math.Max(0, total - fixedRows - rows[0].MinHeight);
+        double target = Math.Min(total * LibraryShortcutFraction, maxLibrary);
+        if (target <= 0)
+        {
+            return;
+        }
+
+        rows[2].Height = new GridLength(target);
+        e.Handled = true;
     }
 
     bool isLibraryVisible = false;

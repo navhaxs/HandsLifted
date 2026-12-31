@@ -484,6 +484,7 @@
             Grid.Row="1"
             HorizontalAlignment="Stretch"
             Margin="0,-6"
+            Name="LibrarySplitter"
             ResizeDirection="Rows"
             ZIndex="9999" />
 
