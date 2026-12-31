@@ -521,6 +521,15 @@ public class MainViewModel : ViewModelBase
                 {
                     if (check.NeedsSync.Result)
                     {
+                        // No link set yet: nothing to sync, and the import would only pop up an
+                        // "invalid link" error. Skip quietly on load.
+                        if (check.Item is GoogleSlidesGroupItemInstance { SourceGooglePresentationId: var gsId }
+                            && string.IsNullOrWhiteSpace(gsId))
+                        {
+                            Log.Debug("Playlist load: skipping Google Slides item with no link set");
+                            continue;
+                        }
+
                         ((IItemSyncable)check.Item).Sync();
                         syncCount++;
                     }
