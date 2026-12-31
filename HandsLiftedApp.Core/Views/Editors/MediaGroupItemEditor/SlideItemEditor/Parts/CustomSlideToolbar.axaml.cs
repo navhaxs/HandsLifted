@@ -5,6 +5,8 @@ using System.ComponentModel;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -141,6 +143,48 @@ namespace HandsLiftedApp.Core.Views.Editors
 
             SlideSection.DataContext = Slide;
             SlideSection.IsVisible = element == null;
+        }
+
+        // ---------------- scrolling ----------------
+
+        private const double ScrollStep = 120;
+
+        // Also raised when the content or the viewport changes size. Whether the arrows show depends on the toolbar's
+        // own width, not the viewport's, which shrinks by the arrows themselves.
+        private void ToolbarScroller_OnScrollChanged(object? sender, ScrollChangedEventArgs e) => SyncScrollArrows();
+
+        protected override void OnSizeChanged(SizeChangedEventArgs e)
+        {
+            base.OnSizeChanged(e);
+            SyncScrollArrows();
+        }
+
+        private void SyncScrollArrows()
+        {
+            var overflows = ToolbarScroller.Extent.Width > Bounds.Width + 0.5;
+            ScrollLeftButton.IsVisible = overflows;
+            ScrollRightButton.IsVisible = overflows;
+            ScrollLeftButton.IsEnabled = ToolbarScroller.Offset.X > 0.5;
+            ScrollRightButton.IsEnabled =
+                ToolbarScroller.Offset.X < ToolbarScroller.Extent.Width - ToolbarScroller.Viewport.Width - 0.5;
+        }
+
+        private bool ScrollBy(double distance)
+        {
+            var max = Math.Max(0, ToolbarScroller.Extent.Width - ToolbarScroller.Viewport.Width);
+            var x = Math.Clamp(ToolbarScroller.Offset.X + distance, 0, max);
+            if (x == ToolbarScroller.Offset.X) return false;
+            ToolbarScroller.Offset = new Vector(x, 0);
+            return true;
+        }
+
+        private void ScrollLeftButton_OnClick(object? sender, RoutedEventArgs e) => ScrollBy(-ScrollStep);
+        private void ScrollRightButton_OnClick(object? sender, RoutedEventArgs e) => ScrollBy(ScrollStep);
+
+        private void RootPanel_OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+        {
+            var delta = e.Delta.X != 0 ? e.Delta.X : e.Delta.Y;
+            if (ScrollBy(-delta * ScrollStep / 2)) e.Handled = true;
         }
 
         // ---------------- font box ----------------

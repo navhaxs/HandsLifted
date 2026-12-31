@@ -51,7 +51,25 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
 
-        <!-- one group of related controls; the groups wrap onto new lines when the window is narrow -->
+        <!-- the arrows shown when the toolbar is wider than the editor -->
+        <Style Selector="RepeatButton.scrollArrow">
+            <Setter Property="Background" Value="#40808080" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="RepeatButton.scrollArrow avalonia|MaterialIcon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+        </Style>
+        <Style Selector="RepeatButton.scrollArrow:disabled avalonia|MaterialIcon">
+            <Setter Property="Opacity" Value="0.25" />
+        </Style>
+
+        <!-- one group of related controls -->
         <Style Selector="StackPanel.toolbarGroup">
             <Setter Property="Orientation" Value="Horizontal" />
             <Setter Property="Spacing" Value="2" />
@@ -75,8 +93,21 @@
         </Style>
     </UserControl.Styles>
 
-    <WrapPanel Name="RootPanel" Orientation="Horizontal" Margin="4 2"
-                VerticalAlignment="Center">
+    <!--
+        The height is fixed so the canvas below never moves (or re-zooms) as the selection changes. So the groups stay
+        in one row: when it is wider than the editor, the row scrolls (arrows, mouse wheel, keyboard focus).
+    -->
+    <Grid ColumnDefinitions="Auto,*,Auto">
+        <RepeatButton Name="ScrollLeftButton" Classes="scrollArrow" Focusable="False" IsVisible="False"
+                      ToolTip.Tip="More tools" Click="ScrollLeftButton_OnClick">
+            <avalonia:MaterialIcon Kind="ChevronLeft" />
+        </RepeatButton>
+
+        <ScrollViewer Name="ToolbarScroller" Grid.Column="1" Focusable="False"
+                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                      ScrollChanged="ToolbarScroller_OnScrollChanged">
+    <StackPanel Name="RootPanel" Orientation="Horizontal" Margin="4 0" Background="Transparent"
+                VerticalAlignment="Center" PointerWheelChanged="RootPanel_OnPointerWheelChanged">
 
         <!-- always: history -->
         <StackPanel Classes="toolbarGroup">
@@ -129,7 +160,7 @@
         </StackPanel>
 
         <!-- text element: formatting (DataContext = the selected TextElement, set from code) -->
-        <WrapPanel Name="TextSection" Orientation="Horizontal" IsVisible="False"
+        <StackPanel Name="TextSection" Orientation="Horizontal" IsVisible="False"
                    x:DataType="slideElement:TextElement">
 
             <StackPanel Classes="toolbarGroup">
@@ -280,7 +311,7 @@
                                            Text="{Binding LineHeightEm}"
                                            Minimum="0.1" Maximum="3" TickFrequency="0.01" />
             </StackPanel>
-        </WrapPanel>
+        </StackPanel>
 
         <!-- image element -->
         <StackPanel Name="ImageSection" Classes="toolbarGroup" IsVisible="False">
@@ -321,5 +352,12 @@
                                        Text="{Binding BackgroundOpacity}"
                                        Minimum="0" Maximum="100" TickFrequency="1" />
         </StackPanel>
-    </WrapPanel>
+    </StackPanel>
+        </ScrollViewer>
+
+        <RepeatButton Name="ScrollRightButton" Grid.Column="2" Classes="scrollArrow" Focusable="False"
+                      IsVisible="False" ToolTip.Tip="More tools" Click="ScrollRightButton_OnClick">
+            <avalonia:MaterialIcon Kind="ChevronRight" />
+        </RepeatButton>
+    </Grid>
 </UserControl>
