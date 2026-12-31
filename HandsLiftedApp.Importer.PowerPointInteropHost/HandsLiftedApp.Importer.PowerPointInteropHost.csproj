@@ -7,6 +7,7 @@
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <LangVersion>12</LangVersion>
         <UseWindowsForms>true</UseWindowsForms>
+        <Copyright>$(AppCopyright)</Copyright>
     </PropertyGroup>
 
     <ItemGroup>
