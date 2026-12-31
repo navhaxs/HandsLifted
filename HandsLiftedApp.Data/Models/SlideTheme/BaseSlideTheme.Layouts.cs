@@ -125,6 +125,33 @@ namespace HandsLiftedApp.Data.SlideTheme
             }
         }
 
+        /// <summary>
+        /// Sets all five layouts before anything is notified, so that a watcher (the undo history) sees one change.
+        /// </summary>
+        public void SetLayouts(CustomSlide? slide, CustomSlide? songTitle, CustomSlide? stanza,
+            CustomSlide? firstSlide, CustomSlide? followingSlides)
+        {
+            var changed = new List<string>();
+
+            void Assign(ref CustomSlide? field, CustomSlide? value, string propertyName)
+            {
+                if (ReferenceEquals(field, value)) return;
+                field = value;
+                changed.Add(propertyName);
+            }
+
+            Assign(ref _slideLayout, slide, nameof(SlideLayout));
+            Assign(ref _songTitleLayout, songTitle, nameof(SongTitleLayout));
+            Assign(ref _stanzaLayout, stanza, nameof(StanzaLayout));
+            Assign(ref _firstSlideLayout, firstSlide, nameof(FirstSlideLayout));
+            Assign(ref _followingSlidesLayout, followingSlides, nameof(FollowingSlidesLayout));
+            if (changed.Count == 0) return;
+
+            Rewatch();
+            foreach (var propertyName in changed) this.RaisePropertyChanged(propertyName);
+            this.RaisePropertyChanged(LayoutsPropertyName);
+        }
+
         private void SetLayout(ref CustomSlide? field, CustomSlide? value, string propertyName)
         {
             if (ReferenceEquals(field, value)) return;

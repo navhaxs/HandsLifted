@@ -100,8 +100,11 @@ namespace HandsLiftedApp.Core.Undo
         private int _batchDepth;
         private string? _batchDescription;
 
-        /// <summary>Everything changed inside the returned scope becomes ONE step with the given description.</summary>
-        public IDisposable BeginBatch(string description)
+        /// <summary>
+        /// Everything changed inside the returned scope becomes ONE step with the given description (null: named after
+        /// what changed).
+        /// </summary>
+        public IDisposable BeginBatch(string? description)
         {
             if (_batchDepth == 0) _batchDescription = description;
             _batchDepth++;

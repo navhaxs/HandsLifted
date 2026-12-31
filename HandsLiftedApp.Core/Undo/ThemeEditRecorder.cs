@@ -8,6 +8,7 @@ using System.Reactive.Disposables;
 using System.Threading;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Utils;
+using HandsLiftedApp.Core.Views.Designer;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.SlideTheme;
 
@@ -126,7 +127,7 @@ namespace HandsLiftedApp.Core.Undo
 
         private void OnThemeChanged(BaseSlideTheme theme, string? propertyName)
         {
-            if (_stack.IsApplying || _batchDepth > 0) return;
+            if (_stack.IsApplying) return;
 
             // Derived views of other settings (Calculated*, LineHeight) are recalculated asynchronously, possibly
             // on another thread, and never carry a change of their own; reacting to them could only mis-time the
@@ -136,14 +137,20 @@ namespace HandsLiftedApp.Core.Undo
                     || propertyName == nameof(BaseSlideTheme.LineHeight)))
                 return;
 
-            Flush(theme, null);
+            if (_batchDepth > 0) _changedInBatch.Add(theme);
+            else Flush(theme, null);
         }
 
+        // only the themes a batch touched are compared at its end: a snapshot is not cheap, and there may be many themes
+        private readonly HashSet<BaseSlideTheme> _changedInBatch = new();
         private int _batchDepth;
         private string? _batchDescription;
 
-        /// <summary>Everything changed inside the returned scope becomes ONE step with the given description.</summary>
-        public IDisposable BeginBatch(string description)
+        /// <summary>
+        /// Everything changed inside the returned scope becomes ONE step per theme changed, with the given description
+        /// (null: named after what changed).
+        /// </summary>
+        public IDisposable BeginBatch(string? description)
         {
             if (_batchDepth == 0) _batchDescription = description;
             _batchDepth++;
@@ -152,8 +159,10 @@ namespace HandsLiftedApp.Core.Undo
                 if (--_batchDepth > 0) return;
                 var d = _batchDescription;
                 _batchDescription = null;
+                var changed = _themes.Where(_changedInBatch.Contains).ToList();
+                _changedInBatch.Clear();
                 if (_stack.IsApplying) return;
-                foreach (var theme in _themes) Flush(theme, d);
+                foreach (var theme in changed) Flush(theme, d);
             });
         }
 
@@ -222,9 +231,13 @@ namespace HandsLiftedApp.Core.Undo
             var flat = labels.Count == 1 ? labels[0] : "Edit Theme";
             if (before.LayoutsXml == after.LayoutsXml) return (flat, null);
 
+            // A layout that was not saved before is compared with what the editor showed in its place, so that the edit
+            // which saved it is named, and merges, like any other edit of that box.
             var changed = before.Template.LayoutSlides().Zip(after.Template.LayoutSlides(), (b, a) => (
                     b.Kind,
-                    Before: b.Slide == null ? null : SlideSnapshot.Of(b.Slide),
+                    Before: b.Slide != null ? SlideSnapshot.Of(b.Slide)
+                        : a.Slide != null ? SlideSnapshot.Of(ThemeLayoutDrafts.Pristine(before.Template, b.Kind))
+                        : null,
                     After: a.Slide == null ? null : SlideSnapshot.Of(a.Slide)))
                 .Where(l => !Equals(l.Before, l.After))
                 .ToList();

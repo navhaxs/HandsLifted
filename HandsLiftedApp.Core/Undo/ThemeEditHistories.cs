@@ -7,7 +7,7 @@ using HandsLiftedApp.Data.SlideTheme;
 namespace HandsLiftedApp.Core.Undo
 {
     /// <summary>The theme designer's undo history (one per window): the stack and the recorder that feeds it.</summary>
-    public sealed class ThemeEditHistory : IDisposable
+    public sealed class ThemeEditHistory : ISlideEditHistory, IDisposable
     {
         private readonly ThemeEditRecorder _recorder;
 
@@ -20,6 +20,8 @@ namespace HandsLiftedApp.Core.Undo
 
         public UndoStack Stack { get; }
         public ObservableCollection<BaseSlideTheme> Themes { get; }
+
+        public IDisposable BeginBatch(string? description) => _recorder.BeginBatch(description);
 
         public void Dispose() => _recorder.Dispose();
     }

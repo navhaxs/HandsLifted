@@ -19,10 +19,14 @@ public static class ThemePreviewSpecBuilder
     public const string SampleLyrics =
         "Shine Jesus shine\nFill this land\nWith the Father's glory\nBlaze Spirit blaze\nSet our hearts on fire";
 
-    private const string SampleVerseText =
+    public const string SampleTitle = "Shine Jesus Shine";
+
+    public const string SampleCopyright = "Words and music by Graham Kendrick\n\u00a9 1987 Make Way Music";
+
+    public const string SampleVerseText =
         "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.";
 
-    private const string SampleVerseHeader = "John 3:16";
+    public const string SampleVerseHeader = "John 3:16";
 
     public static SlideRenderSpec Build(BaseSlideTheme? theme)
     {

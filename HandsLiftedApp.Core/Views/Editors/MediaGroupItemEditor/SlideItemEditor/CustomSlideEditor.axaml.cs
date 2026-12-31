@@ -40,6 +40,8 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             ReadClipboardPicture = ReadClipboardPictureFromSystem;
             InitializeComponent();
             VisualEditor.ElementContextMenuFactory = CreateElementContextMenu;
+            VisualEditor.GestureStarted += BeginGesture;
+            VisualEditor.GestureEnded += EndGesture;
 
             if (Design.IsDesignMode)
             {
@@ -75,12 +77,26 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         }
 
         // ---------------- undo/redo ----------------
-        // Each slide keeps its own history for as long as the editor *window* stays open. The histories live in
+        // Unless the host provides another (a theme layout is undone in the theme's history), each slide keeps its own
+        // history for as long as the editor *window* stays open. The histories live in
         // CustomSlideEditHistories, not here: the media group editor rebuilds this control whenever the selected
         // slide changes, so anything held by the control would be lost on a slide switch.
 
-        private CustomSlideEditHistory? _activeHistory;
+        private ISlideEditHistory? _activeHistory;
         private System.ComponentModel.PropertyChangedEventHandler? _activeHistoryHandler;
+
+        private Func<CustomSlide, ISlideEditHistory?>? _historyProvider;
+
+        /// <summary>Where the edits of a slide are undone; null for the slide's own history in this window.</summary>
+        public Func<CustomSlide, ISlideEditHistory?>? HistoryProvider
+        {
+            get => _historyProvider;
+            set
+            {
+                _historyProvider = value;
+                ActivateHistoryForCurrentSlide();
+            }
+        }
 
         private void ActivateHistoryForCurrentSlide()
         {
@@ -90,15 +106,31 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             var window = TopLevel.GetTopLevel(this);
             if (window == null) return;
 
-            var history = CustomSlideEditHistories.Get(window, slide);
+            var history = HistoryProvider != null
+                ? HistoryProvider(slide)
+                : CustomSlideEditHistories.Get(window, slide);
+            if (history == null) return;
             _activeHistory = history;
             _activeHistoryHandler = (_, _) => RefreshUndoButtons();
             history.Stack.PropertyChanged += _activeHistoryHandler;
             RefreshUndoButtons();
         }
 
+        // One handle drag is one undo step, and the history compares states once at its end, not at every pointer move.
+        private IDisposable? _gesture;
+
+        private void BeginGesture() => _gesture ??= _activeHistory?.BeginBatch(null);
+
+        private void EndGesture()
+        {
+            var gesture = _gesture;
+            _gesture = null;
+            gesture?.Dispose();
+        }
+
         private void DeactivateHistory()
         {
+            EndGesture();
             if (_activeHistory != null && _activeHistoryHandler != null)
                 _activeHistory.Stack.PropertyChanged -= _activeHistoryHandler;
             _activeHistory = null;
