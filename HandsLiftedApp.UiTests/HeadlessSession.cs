@@ -20,23 +20,41 @@ public static class HeadlessSession
 {
     public static string DataDir { get; private set; } = "";
     private static HeadlessUnitTestSession? _session;
+    private static Timer? _memoryGuard;
+
+    /// <summary>
+    /// Memory builds up over a run (tools\test.ps1 runs the classes in batches to stay well under this). A runaway
+    /// testhost must not exhaust the machine.
+    /// </summary>
+    private const long MemoryLimitBytes = 3L * 1024 * 1024 * 1024;
 
     [AssemblyInitialize]
     public static void Init(TestContext _)
     {
+        _memoryGuard = new Timer(_ =>
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            if (process.PrivateMemorySize64 > MemoryLimitBytes)
+                Environment.FailFast($"UI tests used over {MemoryLimitBytes >> 30} GB of memory: stopping testhost");
+        }, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(250));
+
         // Redirect all app state away from the user's real %APPDATA%\HandsLifted. Must happen before
         // HandsLiftedApp.Core.Constants is first touched.
         DataDir = Path.Combine(Path.GetTempPath(), "HandsLiftedUiTests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataDir);
         Environment.SetEnvironmentVariable("HANDSLIFTED_DATA_DIR", DataDir);
 
-        _session = HeadlessUnitTestSession.StartNew(typeof(HeadlessEntry));
+        // One application and dispatcher for the whole run. The default (per test) resets Dispatcher.UIThread
+        // between tests, and whichever thread touches it next becomes the UI thread: app work still running on a
+        // background thread then takes it, and the following test fails with "a different thread owns it".
+        _session = HeadlessUnitTestSession.StartNew(typeof(HeadlessEntry), AvaloniaTestIsolationLevel.PerAssembly);
     }
 
     [AssemblyCleanup]
     public static void Cleanup()
     {
         _session?.Dispose();
+        _memoryGuard?.Dispose();
         try { Directory.Delete(DataDir, recursive: true); } catch { /* best effort */ }
     }
 
