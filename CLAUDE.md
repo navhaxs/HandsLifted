@@ -371,6 +371,18 @@ Never run `find` or `grep` via Bash/PowerShell in this repo — Git-Bash `find.e
 - **Headless tests** of these controls use `HandsLiftedApp.Tests/TestSupport/AvaloniaTextRendering.cs`, whose cursor-factory stub is found by reflection on an Avalonia designer-support type: expect it to break on an Avalonia upgrade.
 - Manual click-through list: `docs/superpowers/plans/2026-11-22-custom-slide-editor-manual-checklist.md`.
 
+## Slide blocks (library media groups)
+
+A **slide block** is a media group saved as a library file (`*.slideblock.xml`, root `<SlideBlock>`, `SlideBlockItem : MediaGroupItem`, `LibraryType.SlideBlock`, `SlideBlockLibrary`). Playlists hold a **reference**, never a copy: edit the block once and every playlist shows it (the way songs work).
+
+- **Index.** `LibraryItemIndex<T>` (Core, generic; `SongLibraryIndex` and `SlideBlockIndex` derive) keeps the UUID-keyed live objects, debounced write-through saves, `Changed` / `Registered` / `Removed`. `Globals.SlideBlockIndex` also watches each registered block itself (title, loop, fade, `ContentChanged`, and a custom slide's elements via `NestedSlideWatch`: those nested edits do NOT raise `ContentChanged`), so any edit path is saved without calling `NotifyChanged`. Saves write a rewritten **clone** (`SerializableCopy`), never the live object.
+- **Reference / instance split.** The playlist stores `SlideBlockReference { UUID, SlideBlockId, SlideTransitionDurationMs }`; `SlideBlockItemInstance : MediaGroupItemInstance` resolves it through the index, shares the block's `Items` collection and builds its own slide objects (custom slide data objects are shared, as in any media group). It follows `Changed` / `Registered` / `Removed`; an unresolved or deleted block shows "(Missing slide block)" and recovers when the file comes back. `ItemInstanceFactory` and `HandsLiftedDocXmlSerializer.SerializeItem` need the block arms **before** the `MediaGroupItem` arms (the instance derives from it). A bare `SlideBlockItem` is never a playlist item: add-from-library makes a fresh instance (own UUID) and imports the file into the index if unknown. `MediaGroupItemInstance.ChangesMarkItemModified` is false for it: a block edit never dirties a playlist.
+- **Media paths** in block files are relative to `AppPreferences.MediaLibraryPath` on disk, absolute in memory (same rule as the playlist, `ToRelativePathIfUnderMediaLibrary`); paths outside the library stay absolute.
+- **Editing.** `SlideBlockEditorWindow.Open(block)` (one window per block id) hosts `MediaGroupItemEditor` on a `SlideBlockEditingInstance : IUndoScope` with the window's own `UndoStack`; `GroupSlideEdits.UndoStackOf` picks the scope's stack, else the playlist's. `PlaylistOf` returns null for a `SlideBlockItemInstance` and `PlaylistPropertyRecorder` skips its title/timer, so block edits never enter a playlist's history. Title/loop edits in the window are not undoable. In a playlist, the item's Edit button and the slide-menu Delete/Duplicate/Hide/Change Media/Split all open this window instead of editing in place.
+- **Library UI.** One `LibraryQueryView`: `IsSlideBlockLibrary` switches the button ("New slide block", title prompt reuses `RenameDialog`) and the right pane (`SlideBlockPreview`). Duplicate clones with a new UUID (a copied file would share the id).
+- The existing Import/Export buttons in `MediaGroupItemEditor` (root `MediaGroupItem`, not `SlideBlock`) are unchanged and unrelated.
+- Manual checklist: `docs/superpowers/plans/2026-12-31-slide-block-manual-checklist.md`.
+
 ## Key file locations
 
 | File | Purpose |
