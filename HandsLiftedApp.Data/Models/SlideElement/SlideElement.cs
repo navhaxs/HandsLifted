@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.IO;
 using System.Reactive.Linq;
 using System.Runtime.Serialization;
@@ -29,6 +30,12 @@ namespace HandsLiftedApp.Data.Models.SlideElement
         public int Width { get => _width; set => this.RaiseAndSetIfChanged(ref _width, value); }
         private int _height = 100;
         public int Height { get => _height; set => this.RaiseAndSetIfChanged(ref _height, value); }
+
+        private bool _fromTheme;
+
+        /// <summary>Added by "Apply theme": the next apply replaces it.</summary>
+        [DefaultValue(false)]
+        public bool FromTheme { get => _fromTheme; set => this.RaiseAndSetIfChanged(ref _fromTheme, value); }
     }
 
     /// <summary>Which theme placeholder a text box is. A slide or layout has at most one box per role.</summary>

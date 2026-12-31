@@ -297,6 +297,7 @@ namespace HandsLiftedApp.Core.Undo
         public int Y { get; init; }
         public int Width { get; init; }
         public int Height { get; init; }
+        public bool FromTheme { get; init; }
 
         public abstract string Key { get; }
         public abstract bool AppliesTo(SlideElement element);
@@ -308,6 +309,7 @@ namespace HandsLiftedApp.Core.Undo
             if (element.Y != Y) element.Y = Y;
             if (element.Width != Width) element.Width = Width;
             if (element.Height != Height) element.Height = Height;
+            if (element.FromTheme != FromTheme) element.FromTheme = FromTheme;
         }
 
         public static ElementState Of(SlideElement element) => element switch
@@ -320,9 +322,14 @@ namespace HandsLiftedApp.Core.Undo
                 Background = t.BackgroundArgb, LineHeightEm = t.LineHeightEm,
                 Italic = t.Italic, Underline = t.Underline, Role = t.Role, ShadowEnabled = t.ShadowEnabled,
                 ShadowOffsetX = t.ShadowOffsetX, ShadowOffsetY = t.ShadowOffsetY, ShadowBlurRadius = t.ShadowBlurRadius,
-                Shadow = t.ShadowArgb, AutofitEnabled = t.AutofitEnabled, AutofitMinRatio = t.AutofitMinFontSizeRatio
+                Shadow = t.ShadowArgb, AutofitEnabled = t.AutofitEnabled, AutofitMinRatio = t.AutofitMinFontSizeRatio,
+                FromTheme = t.FromTheme
             },
-            ImageElement i => new ImageState { X = i.X, Y = i.Y, Width = i.Width, Height = i.Height, FilePath = i.FilePath },
+            ImageElement i => new ImageState
+            {
+                X = i.X, Y = i.Y, Width = i.Width, Height = i.Height, FilePath = i.FilePath,
+                FromTheme = i.FromTheme
+            },
             _ => throw new NotSupportedException($"Unknown slide element type {element.GetType().Name}")
         };
 
@@ -383,7 +390,7 @@ namespace HandsLiftedApp.Core.Undo
         public decimal AutofitMinRatio { get; init; }
 
         public override string Key =>
-            $"T|{X}|{Y}|{Width}|{Height}|{Text.Length}:{Text}|{FontFamily}|{(int)FontWeight}|{FontSize}|{TextAlignment}|{VerticalAlignment}|{Foreground}|{Background}|{LineHeightEm}|{Italic}|{Underline}|{Role}|{ShadowEnabled}|{ShadowOffsetX}|{ShadowOffsetY}|{ShadowBlurRadius}|{Shadow}|{AutofitEnabled}|{AutofitMinRatio}";
+            $"T|{X}|{Y}|{Width}|{Height}|{Text.Length}:{Text}|{FontFamily}|{(int)FontWeight}|{FontSize}|{TextAlignment}|{VerticalAlignment}|{Foreground}|{Background}|{LineHeightEm}|{Italic}|{Underline}|{Role}|{ShadowEnabled}|{ShadowOffsetX}|{ShadowOffsetY}|{ShadowBlurRadius}|{Shadow}|{AutofitEnabled}|{AutofitMinRatio}|{FromTheme}";
 
         public override bool AppliesTo(SlideElement element) => element is TextElement;
         public override SlideElement Create()
@@ -423,7 +430,7 @@ namespace HandsLiftedApp.Core.Undo
     {
         public string FilePath { get; init; } = "";
 
-        public override string Key => $"I|{X}|{Y}|{Width}|{Height}|{FilePath.Length}:{FilePath}";
+        public override string Key => $"I|{X}|{Y}|{Width}|{Height}|{FilePath.Length}:{FilePath}|{FromTheme}";
         public override bool AppliesTo(SlideElement element) => element is ImageElement;
         public override SlideElement Create()
         {

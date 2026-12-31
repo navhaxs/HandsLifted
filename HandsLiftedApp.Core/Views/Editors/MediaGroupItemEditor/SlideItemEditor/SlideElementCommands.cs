@@ -30,6 +30,8 @@ public static class SlideElementCommands
             copy = serializer.Deserialize(reader) as SlideElement;
         }
         if (copy == null) return null;
+        // a copy is the user's own: the next "Apply theme" leaves it alone
+        copy.FromTheme = false;
         // a slide has at most one box per role
         if (copy is TextElement text) text.Role = TextRole.None;
 
@@ -45,6 +47,8 @@ public static class SlideElementCommands
         if (role != TextRole.None)
             foreach (var other in slide.SlideElements.OfType<TextElement>())
                 if (!ReferenceEquals(other, element) && other.Role == role) other.Role = TextRole.None;
+        // as is a box they give a role
+        element.FromTheme = false;
         element.Role = role;
     }
 
