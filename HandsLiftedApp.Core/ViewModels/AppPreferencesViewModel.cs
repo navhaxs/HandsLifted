@@ -68,6 +68,19 @@ namespace HandsLiftedApp.Core.ViewModels
                 .ToProperty(this, x => x.LogoBitmap);
         }
         
+        /// <summary>The preferences of an install that has none saved yet.</summary>
+        internal static AppPreferencesViewModel CreateNew(string? dataDirOverride)
+        {
+            var preferences = new AppPreferencesViewModel();
+            if (dataDirOverride != null)
+            {
+                preferences.MediaLibraryPath = Path.Combine(dataDirOverride, "Media");
+                preferences.LibraryPath = Path.Combine(dataDirOverride, "Libraries");
+            }
+
+            return preferences;
+        }
+
         private bool _onTheEdge;
         [DataMember]
         public bool OnTheEdge
