@@ -9,10 +9,15 @@ namespace HandsLiftedApp.Core.Views.Confirmation
     {
         public string? ResultName { get; private set; }
 
-        public RenameDialog(string currentName)
+        /// <param name="heading">Heading and window title; defaults to "Rename".</param>
+        /// <param name="confirmText">Text of the confirm button; defaults to "Rename".</param>
+        public RenameDialog(string currentName, string heading = "Rename", string confirmText = "Rename")
         {
             InitializeComponent();
             NameBox.Text = currentName;
+            Title = heading;
+            HeadingText.Text = heading;
+            ConfirmButton.Content = confirmText;
         }
 
         protected override void OnOpened(EventArgs e)

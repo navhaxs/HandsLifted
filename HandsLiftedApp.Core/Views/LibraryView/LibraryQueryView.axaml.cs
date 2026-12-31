@@ -119,7 +119,7 @@ namespace HandsLiftedApp.Core.Views.LibraryView
             var title = "New slide block";
             if (TopLevel.GetTopLevel(this) is Window parent)
             {
-                var dialog = new RenameDialog(title);
+                var dialog = new RenameDialog(title, "Name the new slide block", "Create");
                 await dialog.ShowDialog(parent);
                 if (dialog.ResultName == null) return;
                 title = dialog.ResultName;
