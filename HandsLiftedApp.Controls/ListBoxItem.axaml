@@ -233,7 +233,6 @@
                         (MainViewModel.SlideMarks) because this project cannot reference Core.
                     -->
                     <MenuItem Command="{Binding $parent[Window].DataContext.EditCustomSlideCommand}"
-                              CommandParameter="{Binding}"
                               Header="Edit...">
                         <MenuItem.IsVisible>
                             <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -242,6 +241,12 @@
                                          Converter="{x:Static BoolConverters.Not}" />
                             </MultiBinding>
                         </MenuItem.IsVisible>
+                        <MenuItem.CommandParameter>
+                            <MultiBinding>
+                                <Binding />
+                                <Binding Path="$parent[ListBox].DataContext" />
+                            </MultiBinding>
+                        </MenuItem.CommandParameter>
                     </MenuItem>
                     <MenuItem Command="{Binding $parent[Window].DataContext.ChangeMediaCommand}"
                               Header="Change Media...">

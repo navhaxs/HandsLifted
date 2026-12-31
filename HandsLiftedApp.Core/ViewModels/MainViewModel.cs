@@ -286,10 +286,30 @@ public class MainViewModel : ViewModelBase
 
         EditCustomSlideCommand = ReactiveCommand.CreateFromTask<object>(async (object x) =>
         {
+            // "Edit..." on a slide opens the editor of the whole group it is in (the same window as the item's Edit
+            // button), not a lone slide editor: the group editor has the slide strip, ordering and Insert Item.
+            if (x is ReadOnlyCollection<object> parameters && parameters.Count > 1)
+            {
+                switch (parameters[1])
+                {
+                    case SlideBlockItemInstance block:
+                        OpenBlockEditorInstead(block);
+                        return;
+                    case MediaGroupItemInstance group:
+                        new GenericContentEditorWindow { DataContext = group }.Show();
+                        return;
+                }
+            }
+
+            // not inside a group we can edit (e.g. a stand-alone custom slide): the single slide editor
             if (x is CustomSlide slide)
             {
                 var window = new CustomSlideEditorWindow { DataContext = slide };
                 window.Show();
+            }
+            else if (x is ReadOnlyCollection<object> p && p.Count > 0 && p[0] is CustomSlide single)
+            {
+                new CustomSlideEditorWindow { DataContext = single }.Show();
             }
         });
 
