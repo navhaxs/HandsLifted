@@ -1,8 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.ViewModels.Editor;
 using HandsLiftedApp.Core.Views.Editors;
+using MediaGroupItemEditor = HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor.MediaGroupItemEditor;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
@@ -42,6 +44,36 @@ public class SlideBlockEditorUiTests
         Globals.Instance.SlideBlockIndex.Register(block, Path.Combine(dir, "Confession.slideblock.xml"), dir);
         return block;
     }
+
+    [TestMethod]
+    public Task SelectItemIn_OpensTheGroupEditorOnTheRequestedSlide() => HeadlessSession.Run(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "SlideBlockEditorUi_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            UiTestHelpers.OpenMainWindow();
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+
+            MediaGroupItemEditor.SelectItemIn(window, 1);
+            UiTestHelpers.Settle();
+
+            var strip = window.GetVisualDescendants().OfType<MediaGroupItemEditor>().First()
+                .FindControl<ListBox>("Thumbstrip")!;
+            Assert.AreEqual(1, strip.SelectedIndex, "the editor did not jump to the second slide");
+
+            MediaGroupItemEditor.SelectItemIn(window, 99);
+            UiTestHelpers.Settle();
+            Assert.AreEqual(1, strip.SelectedIndex, "an out-of-range index must be ignored");
+            window.Close();
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    });
 
     [TestMethod]
     public Task AddingASlideInTheBlockEditor_WritesTheLibraryFile() => HeadlessSession.Run(() =>

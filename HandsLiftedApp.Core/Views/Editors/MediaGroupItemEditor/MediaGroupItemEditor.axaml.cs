@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Undo;
@@ -199,6 +200,33 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
         private void OnThumbstripDragLeave(object? sender, RoutedEventArgs e)
         {
             ClearAdorner();
+        }
+
+        /// <summary>Selects the slide at <paramref name="index"/> in this editor's strip (out of range: ignored).</summary>
+        public void SelectItem(int index)
+        {
+            if (index >= 0 && index < Thumbstrip.ItemCount)
+            {
+                Thumbstrip.SelectedIndex = index;
+                Thumbstrip.ScrollIntoView(index);
+            }
+        }
+
+        /// <summary>
+        /// Selects slide <paramref name="index"/> in the group editor hosted by <paramref name="window"/>. The editor is
+        /// created by the window's content templates, so wait until they have been applied.
+        /// </summary>
+        public static void SelectItemIn(Window window, int index)
+        {
+            if (index < 0) return;
+            void TrySelect()
+            {
+                var editor = window.GetVisualDescendants().OfType<MediaGroupItemEditor>().FirstOrDefault();
+                editor?.SelectItem(index);
+            }
+
+            TrySelect();
+            Avalonia.Threading.Dispatcher.UIThread.Post(TrySelect, Avalonia.Threading.DispatcherPriority.Loaded);
         }
 
         protected override void OnDataContextChanged(EventArgs e)

@@ -27,6 +27,7 @@ using HandsLiftedApp.Core.ViewModels.AddItem;
 using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Core.Views.Editors;
+using MediaGroupItemEditor = HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor.MediaGroupItemEditor;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
@@ -290,13 +291,17 @@ public class MainViewModel : ViewModelBase
             // button), not a lone slide editor: the group editor has the slide strip, ordering and Insert Item.
             if (x is ReadOnlyCollection<object> parameters && parameters.Count > 1)
             {
+                var target = parameters[0] as Slide;
                 switch (parameters[1])
                 {
                     case SlideBlockItemInstance block:
-                        OpenBlockEditorInstead(block);
+                        OpenBlockEditorInstead(block, target == null ? -1 : block.ItemIndexOfSlide(target));
                         return;
                     case MediaGroupItemInstance group:
-                        new GenericContentEditorWindow { DataContext = group }.Show();
+                        var groupWindow = new GenericContentEditorWindow { DataContext = group };
+                        groupWindow.Show();
+                        // open on the slide that was right-clicked
+                        if (target != null) MediaGroupItemEditor.SelectItemIn(groupWindow, group.ItemIndexOfSlide(target));
                         return;
                 }
             }
@@ -961,9 +966,12 @@ public class MainViewModel : ViewModelBase
     /// slide menu (delete, duplicate, hide, change media, split) opens the block's editor instead, where it is visible
     /// to the user as a shared change and has its own undo.
     /// </summary>
-    private static void OpenBlockEditorInstead(SlideBlockItemInstance instance)
+    private static void OpenBlockEditorInstead(SlideBlockItemInstance instance, int selectItemIndex = -1)
     {
-        if (instance.ResolvedBlock is { } block) SlideBlockEditorWindow.Open(block);
+        if (instance.ResolvedBlock is not { } block) return;
+        var window = SlideBlockEditorWindow.Open(block);
+        // the block editor's strip lists the block's own items, in the same order as the instance's slides
+        MediaGroupItemEditor.SelectItemIn(window, selectItemIndex);
     }
 
     public ReactiveCommand<object, Unit> DeleteSlideCommand { get; }
