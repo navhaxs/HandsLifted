@@ -105,6 +105,11 @@ namespace HandsLiftedApp.Core.Views.Setup
             _setupWindowViewModel.AddSongLibraryRow();
         }
 
+        private void AddSlideBlockLibraryRowButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            _setupWindowViewModel.AddSlideBlockLibraryRow();
+        }
+
         private async void AddScriptureLibraryRowButton_OnClick(object? sender, RoutedEventArgs e)
         {
             var dialog = new AddScriptureTranslationDialog();

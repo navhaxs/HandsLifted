@@ -342,6 +342,15 @@
                                 + Add Song Library
                             </Button>
 
+                            <TextBlock FontWeight="SemiBold" Margin="0,16,0,4" Text="Slide Block Libraries" />
+                            <ItemsControl ItemsSource="{Binding SlideBlockLibraryRows}" ItemTemplate="{StaticResource LibraryRowTemplate}" />
+                            <Button
+                                Click="AddSlideBlockLibraryRowButton_OnClick"
+                                HorizontalAlignment="Left"
+                                Margin="0,4,0,0">
+                                + Add Slide Block Library
+                            </Button>
+
                             <TextBlock FontWeight="SemiBold" Margin="0,16,0,4" Text="Scripture Libraries" />
                             <ItemsControl ItemsSource="{Binding ScriptureLibraryRows}" ItemTemplate="{StaticResource LibraryRowTemplate}" />
                             <Button

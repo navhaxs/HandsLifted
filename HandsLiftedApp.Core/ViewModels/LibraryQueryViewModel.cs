@@ -61,6 +61,9 @@ namespace HandsLiftedApp.Core.ViewModels
         public SongLibrary? ActiveSongLibrary =>
             _libraries.OfType<SongLibrary>().FirstOrDefault();
 
+        public SlideBlockLibrary? ActiveSlideBlockLibrary =>
+            _libraries.OfType<SlideBlockLibrary>().FirstOrDefault();
+
         public LibraryQueryViewModel()
         {
             var sampleItems = new List<LibraryItem>

@@ -159,6 +159,7 @@ namespace HandsLiftedApp.Core.ViewModels
             {
                 LibraryType.Scripture => null,
                 LibraryType.Song => new SongLibrary(libDef, new FileSystemSongLibrarySource(libDef.Directory)),
+                LibraryType.SlideBlock => new SlideBlockLibrary(libDef),
                 _ => new Library(libDef)
             };
 

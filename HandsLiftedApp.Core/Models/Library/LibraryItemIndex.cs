@@ -138,7 +138,8 @@ namespace HandsLiftedApp.Core.Models.Library
         /// Registers content that has no known library file yet (a brand-new item, or inline data
         /// being migrated) by writing it to a new file under libraryDirectory and registering it.
         /// </summary>
-        public void ImportAndCache(T item, string libraryDirectory)
+        /// <returns>The path of the file written.</returns>
+        public string ImportAndCache(T item, string libraryDirectory)
         {
             var fileName = FilenameUtils.ReplaceInvalidChars(
                 string.IsNullOrWhiteSpace(item.Title) ? item.UUID.ToString() : item.Title) + FileExtension;
@@ -148,6 +149,7 @@ namespace HandsLiftedApp.Core.Models.Library
             // Go through Register (not _byId directly) so this path also gets OnRegistering and the
             // existing-object-identity-wins behaviour.
             Register(item, filePath, libraryDirectory);
+            return filePath;
         }
 
         /// <summary>

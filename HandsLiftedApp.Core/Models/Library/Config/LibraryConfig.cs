@@ -4,7 +4,8 @@ using System.Runtime.CompilerServices;
 
 namespace HandsLiftedApp.Core.Models.Library.Config
 {
-    public enum LibraryType { Song, Media, Scripture }
+    // Append only: values are persisted by name today, but never renumber existing members.
+    public enum LibraryType { Song, Media, Scripture, SlideBlock }
 
     public class LibraryConfig
     {

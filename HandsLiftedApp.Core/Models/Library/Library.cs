@@ -140,8 +140,18 @@ namespace HandsLiftedApp.Core.Models.Library
         public LibraryItem()
         {
             _title = this.WhenAnyValue(x => x.FullFilePath)
-                .Select(a => Path.GetFileNameWithoutExtension(a))
+                .Select(TitleFromPath)
                 .ToProperty(this, x => x.Title, out _title);
+        }
+
+        // "Welcome.slideblock.xml" lists as "Welcome" (the block extension is two-part).
+        public static string TitleFromPath(string path)
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            const string blockSuffix = ".slideblock";
+            return name.EndsWith(blockSuffix, StringComparison.OrdinalIgnoreCase)
+                ? name[..^blockSuffix.Length]
+                : name;
         }
 
         private string _fullFilePath;

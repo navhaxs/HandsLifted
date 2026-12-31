@@ -27,6 +27,10 @@ namespace HandsLiftedApp.Core.ViewModels
         public ObservableCollection<LibraryConfig.LibraryDefinition> MediaLibraryRows { get; } = new();
         public ObservableCollection<LibraryConfig.LibraryDefinition> SongLibraryRows { get; } = new();
         public ObservableCollection<LibraryConfig.LibraryDefinition> ScriptureLibraryRows { get; } = new();
+        public ObservableCollection<LibraryConfig.LibraryDefinition> SlideBlockLibraryRows { get; } = new();
+
+        public void AddSlideBlockLibraryRow() =>
+            SlideBlockLibraryRows.Add(new LibraryConfig.LibraryDefinition { Label = "Slide Blocks", Type = LibraryType.SlideBlock });
 
         public void AddMediaLibraryRow() =>
             MediaLibraryRows.Add(new LibraryConfig.LibraryDefinition { Label = "New Library", Type = LibraryType.Media });
@@ -44,7 +48,8 @@ namespace HandsLiftedApp.Core.ViewModels
         {
             if (!MediaLibraryRows.Remove(row))
                 if (!SongLibraryRows.Remove(row))
-                    ScriptureLibraryRows.Remove(row);
+                    if (!SlideBlockLibraryRows.Remove(row))
+                        ScriptureLibraryRows.Remove(row);
         }
 
         private void AttachAutoPersist()
@@ -55,18 +60,19 @@ namespace HandsLiftedApp.Core.ViewModels
                 var target = row.Type switch
                 {
                     LibraryType.Song => SongLibraryRows,
+                    LibraryType.SlideBlock => SlideBlockLibraryRows,
                     LibraryType.Scripture => ScriptureLibraryRows,
                     _ => MediaLibraryRows
                 };
                 target.Add(row);
             }
 
-            foreach (var row in MediaLibraryRows.Concat(SongLibraryRows).Concat(ScriptureLibraryRows))
+            foreach (var row in MediaLibraryRows.Concat(SongLibraryRows).Concat(SlideBlockLibraryRows).Concat(ScriptureLibraryRows))
             {
                 row.PropertyChanged += OnLibraryRowChanged;
             }
 
-            foreach (var rows in new[] { MediaLibraryRows, SongLibraryRows, ScriptureLibraryRows })
+            foreach (var rows in new[] { MediaLibraryRows, SongLibraryRows, SlideBlockLibraryRows, ScriptureLibraryRows })
             {
                 rows.CollectionChanged += (_, e) =>
                 {
@@ -89,7 +95,7 @@ namespace HandsLiftedApp.Core.ViewModels
         {
             var libraryViewModel = Globals.Instance.MainViewModel.LibraryViewModel;
             libraryViewModel.LibraryConfig.LibraryItems = new ObservableCollection<LibraryConfig.LibraryDefinition>(
-                MediaLibraryRows.Concat(SongLibraryRows).Concat(ScriptureLibraryRows));
+                MediaLibraryRows.Concat(SongLibraryRows).Concat(SlideBlockLibraryRows).Concat(ScriptureLibraryRows));
             libraryViewModel.PersistLibraries();
         }
 
