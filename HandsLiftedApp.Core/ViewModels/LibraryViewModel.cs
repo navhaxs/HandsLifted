@@ -147,7 +147,7 @@ namespace HandsLiftedApp.Core.ViewModels
                     Directory = mediaLibraryPath,
                     Type = LibraryType.Media,
                     Icon = "Home"
-                }));
+                }) { IsHome = true });
             }
         }
 
@@ -223,6 +223,11 @@ namespace HandsLiftedApp.Core.ViewModels
                 }
             });
         }
+
+        private GlobalLibrarySearch? _globalSearch;
+
+        /// <summary>Search across every library. One per app, so its media file list is shared by all hosts.</summary>
+        public GlobalLibrarySearch GlobalSearch => _globalSearch ??= new GlobalLibrarySearch(() => Libraries);
 
         // Called by the Setup window's library table after every live edit (add/remove/field change).
         public void PersistLibraries()

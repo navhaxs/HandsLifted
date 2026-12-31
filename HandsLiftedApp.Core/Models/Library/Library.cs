@@ -28,6 +28,9 @@ namespace HandsLiftedApp.Core.Models.Library
 
         public LibraryConfig.LibraryDefinition Config { get; init; }
 
+        /// <summary>The built-in "Home" library over the whole media library folder.</summary>
+        public bool IsHome { get; init; }
+
         private FileSystemWatcher watcher = new FileSystemWatcher();
 
         protected enum ConstructorMode { SkipRefresh }
