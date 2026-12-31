@@ -52,7 +52,7 @@ public class CustomSlideSnapshotTests
         Assert.AreEqual(2, snap.Elements.Count);
         var text = (TextElementSnapshot)snap.Elements[0];
         Assert.AreEqual("Face", text.FontFamily);
-        Assert.IsTrue(text.Bold);
+        Assert.AreEqual(700, text.FontWeight);
         Assert.IsTrue(text.Italic);
         Assert.IsTrue(text.Underline);
         Assert.AreEqual(TextAlign.Right, text.TextAlign);
@@ -66,14 +66,14 @@ public class CustomSlideSnapshotTests
     });
 
     [TestMethod]
-    public Task ToSnapshot_OnlyBoldIsBold_AndUnknownHorizontalAlignmentIsLeft() => DispatcherTestThread.Run(() =>
+    public Task ToSnapshot_KeepsFontWeight_AndUnknownHorizontalAlignmentIsLeft() => DispatcherTestThread.Run(() =>
     {
         var semi = new TextElement { FontWeight = SlideFontWeight.SemiBold, TextAlignment = SlideTextAlignment.Start };
         var normal = new TextElement { FontWeight = SlideFontWeight.Normal, TextAlignment = SlideTextAlignment.Left };
         var center = new TextElement { TextAlignment = SlideTextAlignment.Center };
 
-        Assert.IsFalse(semi.ToSnapshot().Bold);
-        Assert.IsFalse(normal.ToSnapshot().Bold);
+        Assert.AreEqual(600, semi.ToSnapshot().FontWeight);
+        Assert.AreEqual(400, normal.ToSnapshot().FontWeight);
         Assert.AreEqual(TextAlign.Left, semi.ToSnapshot().TextAlign, "Start was laid out at the left edge, unlike theme text");
         Assert.AreEqual(TextAlign.Left, normal.ToSnapshot().TextAlign);
         Assert.AreEqual(TextAlign.Center, center.ToSnapshot().TextAlign);

@@ -12,7 +12,7 @@ public class CustomSlideDrawerTests
     private static readonly SKColor Fill = new(0xff, 0x00, 0x00);
 
     private static TextElementSnapshot Text(string text, int x = 100, int y = 100, int w = 600, int h = 300) => new(
-        x, y, w, h, text, "Arial", Bold: false, Italic: false, Underline: false, FontSize: 60, LineHeight: 72,
+        x, y, w, h, text, "Arial", FontWeight: 400, Italic: false, Underline: false, FontSize: 60, LineHeight: 72,
         TextAlign.Center, VerticalAlign.Center, Foreground: SKColors.White, Background: Fill);
 
     private static SKBitmap Render(CustomSlideSnapshot slide, int? hide = null)

@@ -171,11 +171,11 @@ public class SlideGoldenImageTests
         {
             new TextElementSnapshot(160, 120, 900, 360,
                 "Welcome to church\nThis line is long enough that it has to wrap onto another line",
-                Font, Bold: true, Italic: false, Underline: true, FontSize: 64, LineHeight: 64,
+                Font, FontWeight: 700, Italic: false, Underline: true, FontSize: 64, LineHeight: 64,
                 TextAlign.Left, VerticalAlign.Top, SKColors.White, transparent),
             new ImageElementSnapshot(900, 300, 640, 360, MakeTestImage("custom.png", 640, 360)),
             new TextElementSnapshot(100, 700, 1100, 260, "Centered in a filled box",
-                Font, Bold: false, Italic: true, Underline: false, FontSize: 72, LineHeight: 72,
+                Font, FontWeight: 400, Italic: true, Underline: false, FontSize: 72, LineHeight: 72,
                 TextAlign.Center, VerticalAlign.Center, SKColors.Black, new SKColor(0xed, 0xf2, 0xf4)),
         });
 
@@ -190,7 +190,7 @@ public class SlideGoldenImageTests
         var slide = new CustomSlideSnapshot(SKColors.White, MakeTestImage("custom-bg.png", 960, 540), new ElementSnapshot[]
         {
             new TextElementSnapshot(200, 400, 1500, 200, "Over a picture",
-                Font, Bold: false, Italic: false, Underline: false, FontSize: 96, LineHeight: 96,
+                Font, FontWeight: 400, Italic: false, Underline: false, FontSize: 96, LineHeight: 96,
                 TextAlign.Center, VerticalAlign.Center, SKColors.White, new SKColor(0, 0, 0, 0)),
         });
 

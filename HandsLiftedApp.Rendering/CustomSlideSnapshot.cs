@@ -17,14 +17,14 @@ public sealed record CustomSlideSnapshot(
 /// <summary>Position and size are in 1920x1080 slide pixels.</summary>
 public abstract record ElementSnapshot(int X, int Y, int Width, int Height);
 
-/// <param name="Bold">True only for the Bold weight; every other weight draws as normal (as the editor offers).</param>
+/// <param name="FontWeight">Numeric weight, 100-900.</param>
 /// <param name="LineHeight">Derived pixel line height (<c>FontSize * LineHeightEm</c>); 0 or less means 1.2 x the font size.</param>
 /// <param name="Background">Fill drawn behind the text; fully transparent means none.</param>
 public sealed record TextElementSnapshot(
     int X, int Y, int Width, int Height,
     string Text,
     string FontFamily,
-    bool Bold,
+    int FontWeight,
     bool Italic,
     bool Underline,
     int FontSize,

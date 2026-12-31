@@ -27,7 +27,7 @@ public static class CustomSlideSnapshotExtensions
         el.X, el.Y, el.Width, el.Height,
         Text: el.Text,
         FontFamily: el.FontFamilyAsText,
-        Bold: el.FontWeight == SlideFontWeight.Bold,
+        FontWeight: (int)el.FontWeight,
         Italic: el.Italic,
         Underline: el.Underline,
         FontSize: el.FontSize,

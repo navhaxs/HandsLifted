@@ -13,8 +13,7 @@ public static class CustomSlideTextLayout
     /// </summary>
     public static SKFont CreateFont(TextElementSnapshot el)
     {
-        int weight = (int)(el.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal);
-        var typeface = RenderServices.Fonts.Get(el.FontFamily, weight, el.Italic);
+        var typeface = RenderServices.Fonts.Get(el.FontFamily, el.FontWeight, el.Italic);
         return new SKFont(typeface, el.FontSize)
         {
             Edging = SKFontEdging.SubpixelAntialias,
