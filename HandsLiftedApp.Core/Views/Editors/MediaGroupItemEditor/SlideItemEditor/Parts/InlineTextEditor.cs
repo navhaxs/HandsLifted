@@ -98,6 +98,12 @@ namespace HandsLiftedApp.Core.Views.Editors
             box.FontWeight = el.FontWeight.ToAvalonia();
             box.FontStyle = el.Italic ? FontStyle.Italic : FontStyle.Normal;
             // Underline is not shown while typing: Avalonia's TextBox/TextPresenter have no TextDecorations.
+            // The slide draws text unshaped, so no ligatures or kerning here either: with them a line can be wider in
+            // the box than on the slide, and one that just fits would wrap while typing.
+            box.FontFeatures = new FontFeatureCollection
+            {
+                FontFeature.Parse("-liga"), FontFeature.Parse("-clig"), FontFeature.Parse("-kern"),
+            };
 
             var foreground = new SolidColorBrush(el.ForegroundArgb.ToAvalonia());
             box.Foreground = foreground;
