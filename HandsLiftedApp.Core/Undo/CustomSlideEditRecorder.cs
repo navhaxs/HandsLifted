@@ -200,7 +200,9 @@ namespace HandsLiftedApp.Core.Undo
         public void Do() => _write(_after);
         public void Undo() => _write(_before);
 
-        private static bool IsGeometry(string d) => d is "Move Element" or "Resize Element";
+        internal static bool IsGeometry(string d) => d is "Move Element" or "Resize Element";
+
+        internal static bool IsMergeable(string d) => Mergeable.Contains(d);
 
         public bool TryMerge(IUndoableAction next)
         {

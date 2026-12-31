@@ -1,3 +1,5 @@
+using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using System;
 using System.IO;
 using System.Linq;
@@ -291,5 +293,40 @@ public class SlideThemeLibraryTests
         Assert.AreEqual(0, lib.Themes.Count, "new folder is empty");
         var reloadedOld = NewInitialized().Themes.Single();
         Assert.AreEqual(theme.FontSize, reloadedOld.FontSize, "pending edit must land in the old folder");
+    }
+
+    [TestMethod]
+    public void LayoutImagePaths_AreStoredRelative_LoadedAbsolute_AndNotRewrittenUnedited()
+    {
+        var background = Path.Combine(_media, "Images", "bg.png");
+        var picture = Path.Combine(_media, "Images", "logo.png");
+        var outside = Path.Combine(_root, "outside.png");
+        var layout = new CustomSlide { BackgroundGraphicFilePath = background };
+        layout.SlideElements.Add(new ImageElement { FilePath = picture });
+        layout.SlideElements.Add(new ImageElement { FilePath = outside });
+
+        var lib = NewInitialized();
+        var theme = new BaseSlideTheme { Name = "Art", StanzaLayout = layout };
+        lib.Themes.Add(theme);
+        lib.SaveNow(theme.Id);
+
+        var file = Path.Combine(_dir, "Art.xml");
+        var xml = File.ReadAllText(file);
+        Assert.IsFalse(xml.Contains(background), xml);
+        Assert.IsFalse(xml.Contains(picture), xml);
+        Assert.IsTrue(xml.Contains(outside), xml);
+        Assert.AreEqual(background, layout.BackgroundGraphicFilePath, "saving must not touch the live theme");
+        Assert.AreEqual(picture, ((ImageElement)layout.SlideElements[0]).FilePath);
+
+        var written = File.GetLastWriteTimeUtc(file) - TimeSpan.FromMinutes(5);
+        File.SetLastWriteTimeUtc(file, written);
+        var lib2 = NewInitialized();
+        var loaded = lib2.Themes.Single().StanzaLayout!;
+        Assert.AreEqual(background, loaded.BackgroundGraphicFilePath);
+        Assert.AreEqual(picture, ((ImageElement)loaded.SlideElements[0]).FilePath);
+        Assert.AreEqual(outside, ((ImageElement)loaded.SlideElements[1]).FilePath);
+
+        lib2.FlushPendingSaves();
+        Assert.AreEqual(written, File.GetLastWriteTimeUtc(file));
     }
 }

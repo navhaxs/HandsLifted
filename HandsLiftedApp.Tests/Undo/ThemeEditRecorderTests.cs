@@ -1,3 +1,5 @@
+using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using System;
 using System.Threading.Tasks;
 using HandsLiftedApp.Tests.TestSupport;
@@ -305,6 +307,99 @@ public class ThemeEditRecorderTests
             DefaultThemeKind.SongMotionBackground => prefs.DefaultSongMotionThemeId,
             _ => prefs.DefaultScriptureThemeId,
         });
+        return Task.CompletedTask;
+    });
+
+    // ---------------- layouts ----------------
+
+    private static CustomSlide Stanza()
+    {
+        var slide = new CustomSlide();
+        slide.SlideElements.Add(new TextElement { Role = TextRole.Body, Text = "one", X = 50, Y = 80 });
+        slide.SlideElements.Add(new TextElement { Text = "fixed", X = 5, Y = 6 });
+        return slide;
+    }
+
+    private static TextElement Box(BaseSlideTheme theme, int index = 0) =>
+        (TextElement)theme.StanzaLayout!.SlideElements[index];
+
+    [TestMethod]
+    public Task ALayoutEdit_IsOneStep_NamedByWhatChanged() => DispatcherTestThread.Run(() =>
+    {
+        var (themes, stack, recorder) = Open();
+        var layout = Stanza();
+        themes[1].StanzaLayout = layout;
+        Assert.AreEqual("Undo Edit Layout", stack.UndoMenuText);
+        stack.Clear();
+
+        Box(themes[1]).Text = "two";
+        Assert.AreEqual("Undo Edit Text", stack.UndoMenuText);
+        Box(themes[1]).X = 90;
+        Assert.AreEqual("Undo Move Element", stack.UndoMenuText);
+
+        stack.Undo();
+        Assert.AreEqual(50, Box(themes[1]).X);
+        Assert.AreEqual("two", Box(themes[1]).Text);
+        stack.Undo();
+        Assert.AreEqual("one", Box(themes[1]).Text);
+        Assert.IsFalse(stack.CanUndo);
+        Assert.AreSame(layout, themes[1].StanzaLayout, "an open editor holds on to the layout");
+
+        stack.Redo();
+        Assert.AreEqual("two", Box(themes[1]).Text);
+        recorder.Dispose();
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task UndoingTheFirstLayout_RemovesIt() => DispatcherTestThread.Run(() =>
+    {
+        var (themes, stack, recorder) = Open();
+
+        using (recorder.BeginBatch("Move Element"))
+        {
+            themes[1].StanzaLayout = Stanza();
+            using (recorder.BeginBatch("inner")) Box(themes[1]).X = 90;
+            Assert.IsFalse(stack.CanUndo);
+        }
+
+        Assert.AreEqual("Undo Move Element", stack.UndoMenuText);
+        stack.Undo();
+        Assert.IsNull(themes[1].StanzaLayout);
+        Assert.IsFalse(stack.CanUndo);
+        stack.Redo();
+        Assert.AreEqual(90, Box(themes[1]).X);
+        recorder.Dispose();
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task LayoutSteps_MergeOnlyForTheSameBoxOfTheSameLayout() => DispatcherTestThread.Run(() =>
+    {
+        var clock = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+        var (themes, stack, recorder) = Open(() => clock);
+        themes[1].StanzaLayout = Stanza();
+        themes[1].SlideLayout = Stanza();
+        stack.Clear();
+
+        // a corner drag: position and size, one property at a time
+        Box(themes[1]).X = 60;
+        Box(themes[1]).Width = 300;
+        Box(themes[1]).X = 70;
+        Assert.AreEqual("Undo Resize Element", stack.UndoMenuText);
+        // another box, then the same box of another layout
+        Box(themes[1], 1).X = 60;
+        ((TextElement)themes[1].SlideLayout!.SlideElements[1]).X = 70;
+        // two added elements are two steps
+        themes[1].StanzaLayout!.SlideElements.Add(new TextElement());
+        themes[1].StanzaLayout!.SlideElements.Add(new TextElement());
+
+        var steps = 0;
+        for (; stack.CanUndo; steps++) stack.Undo();
+        Assert.AreEqual(5, steps);
+        Assert.AreEqual(50, Box(themes[1]).X);
+        Assert.AreEqual(2, themes[1].StanzaLayout!.SlideElements.Count);
+        recorder.Dispose();
         return Task.CompletedTask;
     });
 }

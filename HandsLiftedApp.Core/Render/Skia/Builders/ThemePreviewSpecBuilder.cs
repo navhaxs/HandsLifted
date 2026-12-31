@@ -29,12 +29,9 @@ public static class ThemePreviewSpecBuilder
         if (theme == null)
             return new SlideRenderSpec(new SolidBackground(SKColors.Black), Array.Empty<RenderElement>());
 
-        var spec = theme.Type == SlideThemeType.ScriptureTheme
+        return theme.Type == SlideThemeType.ScriptureTheme
             ? BuildScripture(theme)
             : BuildSong(theme);
-
-        // Colour/image only, whatever the slide instance resolved: the motion video itself is not drawn.
-        return spec with { Background = ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground: false) };
     }
 
     // Both use the pure spec-builder overloads: a runtime slide instance would subscribe itself to the theme (a leak that

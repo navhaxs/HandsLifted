@@ -185,14 +185,7 @@ namespace HandsLiftedApp.Core.Models.Library
                         yield return (() => media.SourceMediaFilePath, v => media.SourceMediaFilePath = v);
                         break;
                     case MediaGroupItem.SlideItem slideItem:
-                        var slide = slideItem.SlideData;
-                        yield return (() => slide.BackgroundGraphicFilePath, v => slide.BackgroundGraphicFilePath = v);
-                        foreach (var image in slide.SlideElements.OfType<ImageElement>())
-                        {
-                            var element = image;
-                            yield return (() => element.FilePath, v => element.FilePath = v ?? "");
-                        }
-
+                        foreach (var slot in CustomSlidePaths.Slots(slideItem.SlideData)) yield return slot;
                         break;
                 }
             }

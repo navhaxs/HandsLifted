@@ -1,3 +1,5 @@
+using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using Avalonia.Media;
 using Avalonia.Threading;
 using HandsLiftedApp.Core.Render.Skia;
@@ -88,6 +90,54 @@ public class ThemeSnapshotTests
     public Task DisabledDropShadow_MapsToNull() => DispatcherTestThread.Run(() =>
     {
         Assert.IsNull(Theme(t => t.DropShadowEnabled = false).ToSnapshot().Shadow);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task SavedLayout_MapsPlaceholdersAndArtInDrawOrder() => DispatcherTestThread.Run(() =>
+    {
+        var layout = new CustomSlide
+        {
+            BackgroundArgb = ArgbColor.Parse("#102030"), BackgroundOpacity = 60, BackgroundGraphicFilePath = "bg.png",
+        };
+        // list order: index 0 is frontmost
+        layout.SlideElements.Add(new TextElement
+        {
+            Role = TextRole.Body, Text = "sample", X = 10, Y = 20, Width = 300, Height = 400, FontSize = 55,
+            LineHeightEm = 1.5M, TextAlignment = SlideTextAlignment.Justify, FontFamilyAsText = "Arial",
+            AutofitEnabled = true, AutofitMinFontSizeRatio = 0.6M,
+        });
+        layout.SlideElements.Add(new TextElement { Role = TextRole.Body, Text = "second body", FontSize = 40, LineHeightEm = 1.2M });
+        layout.SlideElements.Add(new ImageElement { FilePath = "logo.png", X = 1, Y = 2, Width = 30, Height = 40 });
+
+        // not settled: the box line height must not come from the asynchronous TextElement.LineHeight
+        var snap = new BaseSlideTheme { StanzaLayout = layout }.ToSnapshot();
+
+        var set = snap.Layouts!;
+        Assert.IsNull(set.Slide);
+        Assert.IsNull(set.SongTitle);
+        Assert.IsNull(set.FirstSlide);
+        Assert.IsNull(set.FollowingSlides);
+        var stanza = set.Stanza!;
+        Assert.AreEqual(new SKColor(0x10, 0x20, 0x30), stanza.BackgroundColor);
+        Assert.AreEqual(60, stanza.BackgroundOpacity);
+        Assert.AreEqual("bg.png", stanza.BackgroundGraphicPath);
+
+        Assert.AreEqual(3, stanza.Items.Count);
+        Assert.AreEqual("logo.png", ((ImageElementSnapshot)((ArtItem)stanza.Items[0]).Element).FilePath);
+        var second = (TextElementSnapshot)((ArtItem)stanza.Items[1]).Element;
+        Assert.AreEqual("second body", second.Text);
+        Assert.AreEqual(48, second.LineHeight);
+
+        var body = (PlaceholderItem)stanza.Items[2];
+        Assert.AreEqual(PlaceholderRole.Body, body.Role);
+        Assert.AreEqual(SKRect.Create(10, 20, 300, 400), body.Rect);
+        Assert.AreEqual(55f, body.FontSize);
+        Assert.AreEqual(1.5f, body.LineHeightEm);
+        Assert.AreEqual(82, body.Style.LineHeight);
+        Assert.AreEqual(TextAlign.Center, body.Style.TextAlign);
+        Assert.AreEqual(0.6f, body.Style.AutofitMinRatio);
+        Assert.AreEqual("", body.Style.Text);
         return Task.CompletedTask;
     });
 }

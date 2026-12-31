@@ -1,13 +1,15 @@
 using System;
+using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 using SkiaSharp;
 
 namespace HandsLiftedApp.Core.Models.Library
 {
     /// <summary>
     /// What <see cref="LyricReflow"/> needs to predict how far autofit will shrink a slide: a line-width measurer
-    /// (pixels at the theme's full font size) plus the canvas limits. Mirrors <c>SongSlideSpecBuilder.ComputeAutofitSize</c>.
+    /// (pixels at the theme's full font size) plus the limits of the Stanza Body box. Mirrors <c>SongSlideSpecBuilder.ComputeAutofitSize</c>.
     /// </summary>
     public sealed record ReflowMetrics(
         Func<string, double> MeasureWidth,
@@ -30,19 +32,22 @@ namespace HandsLiftedApp.Core.Models.Library
         /// <summary>Real measurements from the theme's font. A theme without autofit never shrinks, so falls back to <see cref="Default"/>.</summary>
         public static ReflowMetrics FromTheme(BaseSlideTheme theme)
         {
-            if (!theme.AutofitEnabled) return Default;
+            var box = ThemeLayouts.Resolve(theme.ToSnapshot(), ThemeLayoutKind.Stanza).Find(PlaceholderRole.Body);
+            if (box == null || box.Style.AutofitMinRatio <= 0) return Default;
 
             return new ReflowMetrics(
                 line =>
                 {
-                    using var typeface = SongSlideSpecBuilder.GetTypeface(theme);
-                    using var font = new SKFont(typeface, theme.FontSize);
+                    using var typeface = ThemeSnapshot.CreateTypeface(box.Style.FontFamily, box.Style.FontWeight,
+                        box.Style.Italic);
+                    using var font = new SKFont(typeface, box.FontSize);
                     return font.MeasureText(line);
                 },
-                SongSlideSpecBuilder.MaxTextWidth,
-                SongSlideSpecBuilder.MaxTextHeight,
-                theme.FontSize * (double)theme.LineHeightEm,
-                (double)theme.AutofitMinFontSizeRatio);
+                box.Rect.Width,
+                box.Rect.Height,
+                // rounded: the snapshot holds floats
+                Math.Round(box.FontSize * (double)box.LineHeightEm, 4),
+                Math.Round((double)box.Style.AutofitMinRatio, 4));
         }
     }
 }

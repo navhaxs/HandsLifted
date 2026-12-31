@@ -4,7 +4,6 @@
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Rendering;
-using SkiaSharp;
 using Pure = HandsLiftedApp.Rendering.Builders.SongSlideSpecBuilder;
 
 namespace HandsLiftedApp.Core.Render.Skia.Builders;
@@ -25,8 +24,4 @@ public static class SongSlideSpecBuilder
     /// </summary>
     public static SlideRenderSpec Build(string? text, BaseSlideTheme? theme, bool hasMotionBackground) =>
         Pure.Build(text, theme?.ToSnapshot(), hasMotionBackground);
-
-    /// <summary>Fresh typeface for the theme's font (caller disposes). For callers that hold a live theme.</summary>
-    internal static SKTypeface GetTypeface(BaseSlideTheme theme) =>
-        ThemeSnapshot.CreateTypeface(theme.FontFamilyAsText, (int)theme.FontWeight, theme.CalculatedTextFontItalic);
 }
