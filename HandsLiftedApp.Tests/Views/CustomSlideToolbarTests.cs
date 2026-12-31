@@ -243,40 +243,85 @@ public class CustomSlideToolbarTests
     {
         var text = new TextElement { Text = "Hi" };
         var toolbar = CreateToolbar(text);
-        toolbar.BodyChangeRequested += (element, body) => SlideElementCommands.SetBody(toolbar.Slide!, element, body);
 
-        foreach (var name in new[] { "BodyToggle", "ShadowToggle", "ShadowSettingsButton", "AutofitToggle" })
+        foreach (var name in new[] { "RoleButton", "ShadowToggle", "ShadowSettingsButton", "AutofitToggle" })
             Assert.IsTrue(IsShown(toolbar, name), name);
 
-        Named<ToggleButton>(toolbar, "BodyToggle").IsChecked = true;
         Named<ToggleButton>(toolbar, "ShadowToggle").IsChecked = true;
         Named<ToggleButton>(toolbar, "AutofitToggle").IsChecked = true;
-        Assert.AreEqual(TextRole.Body, text.Role);
         Assert.IsTrue(text.ShadowEnabled);
         Assert.IsTrue(text.AutofitEnabled);
         return Task.CompletedTask;
     });
 
+    private static List<RadioButton> RoleItems(CustomSlideToolbar toolbar) =>
+        Named<StackPanel>(toolbar, "RoleList").Children.OfType<RadioButton>().ToList();
+
+    private static List<TextRole> ListedRoles(CustomSlideToolbar toolbar) =>
+        RoleItems(toolbar).Select(i => (TextRole)i.Tag!).ToList();
+
+    private static TextRole? CheckedRole(CustomSlideToolbar toolbar) =>
+        (TextRole?)RoleItems(toolbar).SingleOrDefault(i => i.IsChecked == true)?.Tag;
+
     [TestMethod]
-    public Task BodyToggle_FollowsSelectionAndRole_WithoutRequestingChanges() => DispatcherTestThread.Run(() =>
+    public Task RoleList_ListsOnlyTheAllowedRoles() => DispatcherTestThread.Run(() =>
+    {
+        var toolbar = CreateToolbar(new TextElement());
+
+        // the default is what a slide block offers
+        CollectionAssert.AreEqual(new[] { TextRole.None, TextRole.Body }, ListedRoles(toolbar));
+
+        toolbar.AllowedRoles = new[] { TextRole.None, TextRole.Title, TextRole.Copyright };
+        CollectionAssert.AreEqual(new[] { TextRole.None, TextRole.Title, TextRole.Copyright }, ListedRoles(toolbar));
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar));
+        Assert.IsTrue(RoleItems(toolbar).All(i => !i.Focusable), "a focusable item would end inline editing");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task RoleList_FollowsSelectionAndRole_WithoutRequestingChanges() => DispatcherTestThread.Run(() =>
     {
         var body = new TextElement { Role = TextRole.Body };
         var toolbar = CreateToolbar(body);
         var other = new TextElement();
         toolbar.Slide!.SlideElements.Add(other);
         var requests = 0;
-        toolbar.BodyChangeRequested += (_, _) => requests++;
-        var toggle = Named<ToggleButton>(toolbar, "BodyToggle");
+        toolbar.RoleChangeRequested += (_, _) => requests++;
 
-        Assert.AreEqual(true, toggle.IsChecked);
+        Assert.AreEqual(TextRole.Body, CheckedRole(toolbar));
+        var button = Named<Button>(toolbar, "RoleButton");
+        StringAssert.EndsWith((string)ToolTip.GetTip(button)!, "Body");
+        Assert.IsTrue(button.Classes.Contains("roleSet"));
         toolbar.SelectedElement = other;
-        Assert.AreEqual(false, toggle.IsChecked);
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar));
         toolbar.SelectedElement = body;
         body.Role = TextRole.None; // e.g. undo
-        Assert.AreEqual(false, toggle.IsChecked);
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar));
+        Assert.IsFalse(button.Classes.Contains("roleSet"));
+
+        // a role this toolbar doesn't offer (a box pasted from elsewhere) is still named, with nothing ticked
+        body.Role = TextRole.Header;
+        StringAssert.EndsWith((string)ToolTip.GetTip(button)!, "Header");
+        Assert.IsNull(CheckedRole(toolbar));
 
         Assert.AreEqual(0, requests);
-        Assert.AreEqual(TextRole.None, other.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task RoleList_PickingARole_RequestsIt_AndTheTickStaysWithTheModel() => DispatcherTestThread.Run(() =>
+    {
+        var text = new TextElement();
+        var toolbar = CreateToolbar(text);
+        var requests = new List<(TextElement, TextRole)>();
+        toolbar.RoleChangeRequested += (element, role) => requests.Add((element, role));
+        var item = RoleItems(toolbar).Single(i => (TextRole)i.Tag! == TextRole.Body);
+
+        item.IsChecked = true; // what a real click does before raising Click
+        item.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        CollectionAssert.AreEqual(new[] { (text, TextRole.Body) }, requests);
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar), "nobody changed the model, so the tick goes back");
         return Task.CompletedTask;
     });
 

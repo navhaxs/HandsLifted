@@ -30,6 +30,27 @@ public class SlideElementCommandsTests
     });
 
     [TestMethod]
+    public Task SetRole_MovesTheRoleFromTheOtherBox() => DispatcherTestThread.Run(() =>
+    {
+        var a = new TextElement { Role = TextRole.Title };
+        var b = new TextElement { Role = TextRole.Body };
+        var c = new TextElement();
+        var slide = new CustomSlide();
+        foreach (var e in new[] { a, b, c }) slide.SlideElements.Add(e);
+
+        SlideElementCommands.SetRole(slide, b, TextRole.Title);
+        Assert.AreEqual(TextRole.None, a.Role);
+        Assert.AreEqual(TextRole.Title, b.Role);
+
+        // any number of boxes can have no role
+        c.Role = TextRole.Copyright;
+        SlideElementCommands.SetRole(slide, b, TextRole.None);
+        Assert.AreEqual(TextRole.None, b.Role);
+        Assert.AreEqual(TextRole.Copyright, c.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task SetBody_LeavesAtMostOneBodyBox() => DispatcherTestThread.Run(() =>
     {
         var slide = new CustomSlide();

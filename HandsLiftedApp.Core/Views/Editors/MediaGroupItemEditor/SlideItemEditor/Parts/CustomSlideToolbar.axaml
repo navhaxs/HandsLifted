@@ -45,6 +45,12 @@
             <Setter Property="Opacity" Value="0.4" />
         </Style>
 
+        <!-- the role button while the selected box has a role -->
+        <Style Selector="Button.toolbarButton.roleSet">
+            <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+
         <!-- one group of related controls; the groups wrap onto new lines when the window is narrow -->
         <Style Selector="StackPanel.toolbarGroup">
             <Setter Property="Orientation" Value="Horizontal" />
@@ -211,12 +217,20 @@
             </StackPanel>
 
             <StackPanel Classes="toolbarGroup">
-                <!-- not bound: see SyncBodyToggle in the code-behind -->
-                <ToggleButton Name="BodyToggle" Classes="editorToggle" Focusable="False"
-                              ToolTip.Tip="Body text (used by themes)"
-                              IsCheckedChanged="BodyToggle_OnIsCheckedChanged">
-                    <avalonia:MaterialIcon Kind="TextBoxOutline" />
-                </ToggleButton>
+                <!-- Placeholder role. A button with a list rather than a ComboBox, which would take focus and end
+                     inline editing. Filled and ticked from code (AllowedRoles, SyncRole). Kept narrow: a wider
+                     text section wraps out of sight sooner. -->
+                <Button Name="RoleButton" Classes="toolbarButton" Focusable="False" Padding="2 6">
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom" ShowMode="Transient">
+                            <StackPanel Name="RoleList" Spacing="2" MinWidth="110" />
+                        </Flyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal">
+                        <avalonia:MaterialIcon Kind="TextBoxOutline" />
+                        <avalonia:MaterialIcon Kind="MenuDown" Width="10" />
+                    </StackPanel>
+                </Button>
                 <ToggleButton Name="ShadowToggle" Classes="editorToggle" Focusable="False"
                               ToolTip.Tip="Drop shadow" IsChecked="{Binding ShadowEnabled}">
                     <avalonia:MaterialIcon Kind="BoxShadow" />

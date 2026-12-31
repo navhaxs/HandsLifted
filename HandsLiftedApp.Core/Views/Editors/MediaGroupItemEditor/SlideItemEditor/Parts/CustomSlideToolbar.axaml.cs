@@ -6,6 +6,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.SlideElement;
@@ -25,6 +26,20 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         public static readonly StyledProperty<CustomSlide?> SlideProperty =
             AvaloniaProperty.Register<CustomSlideToolbar, CustomSlide?>(nameof(Slide));
+
+        public static readonly StyledProperty<IReadOnlyList<TextRole>> AllowedRolesProperty =
+            AvaloniaProperty.Register<CustomSlideToolbar, IReadOnlyList<TextRole>>(nameof(AllowedRoles),
+                new[] { TextRole.None, TextRole.Body });
+
+        /// <summary>
+        /// The roles the role list offers. The default suits slides and slide blocks; a theme editor sets the roles
+        /// of the layout being edited.
+        /// </summary>
+        public IReadOnlyList<TextRole> AllowedRoles
+        {
+            get => GetValue(AllowedRolesProperty);
+            set => SetValue(AllowedRolesProperty, value);
+        }
 
         /// <summary>The element being edited, or null when nothing is selected (the slide section shows).</summary>
         public SlideElement? SelectedElement
@@ -52,8 +67,8 @@ namespace HandsLiftedApp.Core.Views.Editors
         public event EventHandler? RedoRequested;
         public event EventHandler? ChangeBackgroundGraphicRequested;
 
-        /// <summary>The user switched the selected box's "body text" mark (element, wanted state).</summary>
-        public event Action<TextElement, bool>? BodyChangeRequested;
+        /// <summary>The user picked a role for the selected box (element, wanted role).</summary>
+        public event Action<TextElement, TextRole>? RoleChangeRequested;
 
         private static List<string>? _systemFontFamilies;
 
@@ -64,12 +79,12 @@ namespace HandsLiftedApp.Core.Views.Editors
         private string? _extraFont;
         private bool _syncingFont;
         private TextElement? _fontElement;
-        private bool _syncingBody;
 
         public CustomSlideToolbar()
         {
             InitializeComponent();
             FontComboBox.ItemsSource = _fontItems;
+            BuildRoleList();
             SyncSections();
         }
 
@@ -99,6 +114,8 @@ namespace HandsLiftedApp.Core.Views.Editors
             base.OnPropertyChanged(change);
             if (change.Property == SelectedElementProperty || change.Property == SlideProperty)
                 SyncSections();
+            else if (change.Property == AllowedRolesProperty)
+                BuildRoleList();
         }
 
         // Section DataContexts are set here rather than through element-name path bindings, which go stale when the
@@ -115,7 +132,7 @@ namespace HandsLiftedApp.Core.Views.Editors
             TextSection.IsVisible = text != null;
             ShadowSettingsPanel.DataContext = text; // flyout content lives in its own popup
             WatchFontOf(text);
-            SyncBodyToggle();
+            SyncRole();
 
             ImageSection.DataContext = image;
             ImageSection.IsVisible = image != null;
@@ -150,29 +167,46 @@ namespace HandsLiftedApp.Core.Views.Editors
                 || e.PropertyName == nameof(TextElement.FontFamilyAsText))
                 SyncFontBox();
             if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(TextElement.Role))
-                SyncBodyToggle();
+                SyncRole();
         }
 
-        // ---------------- body toggle ----------------
-        // Not bound: marking one box unmarks another, which the host has to run as one undo step.
+        // ---------------- role list ----------------
+        // Not bound: giving one box a role takes it from another, which the host has to run as one undo step.
 
-        private void SyncBodyToggle()
+        private void BuildRoleList()
         {
-            _syncingBody = true;
-            try
+            RoleList.Children.Clear();
+            foreach (var role in AllowedRoles)
             {
-                BodyToggle.IsChecked = _fontElement?.Role == TextRole.Body;
+                var item = new RadioButton
+                {
+                    Classes = { "editorToggle" },
+                    Content = role.ToString(),
+                    Tag = role,
+                    Focusable = false,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                };
+                item.Click += RoleItem_OnClick;
+                RoleList.Children.Add(item);
             }
-            finally
-            {
-                _syncingBody = false;
-            }
+            SyncRole();
         }
 
-        private void BodyToggle_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
+        private void SyncRole()
         {
-            if (_syncingBody || _fontElement == null) return;
-            BodyChangeRequested?.Invoke(_fontElement, BodyToggle.IsChecked == true);
+            var role = _fontElement?.Role ?? TextRole.None;
+            RoleButton.Classes.Set("roleSet", role != TextRole.None);
+            ToolTip.SetTip(RoleButton, $"Placeholder role (used by themes): {role}");
+            foreach (var item in RoleList.Children.OfType<RadioButton>())
+                item.IsChecked = item.Tag is TextRole offered && offered == role;
+        }
+
+        private void RoleItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            RoleButton.Flyout?.Hide();
+            if (_fontElement != null && sender is Control { Tag: TextRole role } && role != _fontElement.Role)
+                RoleChangeRequested?.Invoke(_fontElement, role);
+            SyncRole(); // the click ticked the item; the model has the last word
         }
 
         private void SyncFontBox()

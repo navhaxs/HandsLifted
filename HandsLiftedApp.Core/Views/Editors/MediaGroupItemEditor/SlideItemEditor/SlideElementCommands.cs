@@ -39,14 +39,18 @@ public static class SlideElementCommands
         return copy;
     }
 
-    /// <summary>Marks (or unmarks) a slide's body box; a slide has at most one.</summary>
-    public static void SetBody(CustomSlide slide, TextElement element, bool body)
+    /// <summary>Gives a box a placeholder role, taking it from any other box: a slide has at most one box per role.</summary>
+    public static void SetRole(CustomSlide slide, TextElement element, TextRole role)
     {
-        if (body)
+        if (role != TextRole.None)
             foreach (var other in slide.SlideElements.OfType<TextElement>())
-                if (!ReferenceEquals(other, element) && other.Role == TextRole.Body) other.Role = TextRole.None;
-        element.Role = body ? TextRole.Body : TextRole.None;
+                if (!ReferenceEquals(other, element) && other.Role == role) other.Role = TextRole.None;
+        element.Role = role;
     }
+
+    /// <summary>Marks (or unmarks) a slide's body box.</summary>
+    public static void SetBody(CustomSlide slide, TextElement element, bool body) =>
+        SetRole(slide, element, body ? TextRole.Body : TextRole.None);
 
     public static bool Delete(CustomSlide slide, SlideElement? element)
         => element != null && slide.SlideElements.Remove(element);
