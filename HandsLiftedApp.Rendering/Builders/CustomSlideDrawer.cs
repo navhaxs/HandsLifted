@@ -19,16 +19,20 @@ public static class CustomSlideDrawer
         DrawBackground(canvas, slide);
 
         for (int i = slide.Elements.Count - 1; i >= 0; i--)
+            DrawElement(canvas, slide.Elements[i], hidden: hideTextOfIndex == i);
+    }
+
+    /// <summary>One element on its own. <paramref name="hidden"/> skips a text element's glyphs.</summary>
+    internal static void DrawElement(SKCanvas canvas, ElementSnapshot element, bool hidden = false)
+    {
+        switch (element)
         {
-            switch (slide.Elements[i])
-            {
-                case ImageElementSnapshot img:
-                    DrawImage(canvas, img);
-                    break;
-                case TextElementSnapshot txt:
-                    DrawText(canvas, txt, hidden: hideTextOfIndex == i);
-                    break;
-            }
+            case ImageElementSnapshot img:
+                DrawImage(canvas, img);
+                break;
+            case TextElementSnapshot txt:
+                DrawText(canvas, txt, hidden);
+                break;
         }
     }
 
@@ -76,10 +80,6 @@ public static class CustomSlideDrawer
             using var paint = new SKPaint { IsAntialias = true, Color = el.Foreground };
             ShadowPaint.Apply(paint, el.Shadow, 1f);
 
-            font.GetFontMetrics(out var metrics);
-            float underlineThickness = metrics.UnderlineThickness is { } t && t > 0 ? t : font.Size * 0.08f;
-            float underlineOffset = metrics.UnderlinePosition is { } p ? p : font.Size * 0.1f;
-
             canvas.Save();
             var clip = new SKRect(el.X, el.Y, el.X + el.Width, el.Y + el.Height);
             if (el.Shadow is { } s)
@@ -93,11 +93,8 @@ public static class CustomSlideDrawer
             foreach (var line in lines)
             {
                 canvas.DrawText(line.Text, line.X, line.Baseline, font, paint);
-                if (el.Underline && line.Width > 0)
-                {
-                    float top = line.Baseline + underlineOffset;
-                    canvas.DrawRect(line.X, top, line.Width, underlineThickness, paint);
-                }
+                if (el.Underline)
+                    UnderlinePaint.Draw(canvas, font, line.X, line.Baseline, line.Width, paint);
             }
             canvas.Restore();
         }
