@@ -45,6 +45,28 @@ namespace HandsLiftedApp.Tests.Models.Library
         }
 
         [TestMethod]
+        public void Unregister_RemovesEntryAndRaisesRemoved()
+        {
+            var index = new SongLibraryIndex();
+            var song = new SongItem { Title = "Gone" };
+            index.Register(song, Path.Combine(_libraryDir, "Gone.xml"), _libraryDir);
+            var removed = new System.Collections.Generic.List<Guid>();
+            using var sub = index.Removed.Subscribe(removed.Add);
+
+            Assert.IsTrue(index.Unregister(song.UUID));
+
+            Assert.IsNull(index.Resolve(song.UUID));
+            CollectionAssert.AreEqual(new[] { song.UUID }, removed);
+        }
+
+        [TestMethod]
+        public void Unregister_UnknownId_ReturnsFalse()
+        {
+            var index = new SongLibraryIndex();
+            Assert.IsFalse(index.Unregister(Guid.NewGuid()));
+        }
+
+        [TestMethod]
         public void Register_ThenResolve_ReturnsSameObject()
         {
             var index = new SongLibraryIndex();
