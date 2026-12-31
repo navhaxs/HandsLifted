@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
@@ -46,8 +47,18 @@ namespace HandsLiftedApp.Core.Models.Library
                 ? Observable.Return(0)
                 : indexStates.CombineLatest().Select(flags => flags.Count(ready => ready));
 
+            // A library's file list changing (new item, delete, rename, Refresh) re-runs the search too. Refresh
+            // clears and refills Items, so wait for the burst to settle before searching.
+            var listChanges = libraries
+                .Select(l => Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                        h => l.Items.CollectionChanged += h, h => l.Items.CollectionChanged -= h)
+                    .Select(_ => 0))
+                .Merge()
+                .Throttle(Debounce)
+                .StartWith(0);
+
             return terms
-                .CombineLatest(indexChanges, (term, _) => term)
+                .CombineLatest(indexChanges, listChanges, (term, _, _) => term)
                 .Select(term => Observable.FromAsync(ct => Task.Run(() => Run(libraries, term), ct)))
                 .Switch();
         }
