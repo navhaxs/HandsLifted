@@ -14,12 +14,36 @@ public static class CustomSlideTextLayout
     public static SKFont CreateFont(TextElementSnapshot el)
     {
         var typeface = RenderServices.Fonts.Get(el.FontFamily, el.FontWeight, el.Italic);
-        return new SKFont(typeface, el.FontSize)
-        {
-            Edging = SKFontEdging.SubpixelAntialias,
-            Subpixel = true,
-        };
+        return NewFont(typeface, FitFontSize(el, typeface));
     }
+
+    // Fitting measures with the same settings as drawing, so a line that fits does not then wrap.
+    private static SKFont NewFont(SKTypeface typeface, float size) => new(typeface, size)
+    {
+        Edging = SKFontEdging.SubpixelAntialias,
+        Subpixel = true,
+    };
+
+    /// <summary>The size the element's text is drawn at: its own, or shrunk (never below the autofit minimum) until the
+    /// typed lines fit the box without wrapping, as song slides do.</summary>
+    public static float FitFontSize(TextElementSnapshot el, SKTypeface typeface)
+    {
+        if (el.AutofitMinRatio <= 0 || el.FontSize <= 0 || string.IsNullOrEmpty(el.Text)) return el.FontSize;
+
+        float floor = el.FontSize * Math.Min(1f, el.AutofitMinRatio);
+        var lines = el.Text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        for (float size = el.FontSize; size > floor; size -= 4f)
+        {
+            if (lines.Length * LineHeightAt(el, size) > el.Height) continue;
+            using var font = NewFont(typeface, size);
+            if (Array.TrueForAll(lines, l => font.MeasureText(l) <= el.Width)) return size;
+        }
+        return floor;
+    }
+
+    // The element's line height, scaled with the text when autofit has shrunk it.
+    private static float LineHeightAt(TextElementSnapshot el, float size) =>
+        el.LineHeight > 0 && el.FontSize > 0 ? el.LineHeight * size / el.FontSize : size * 1.2f;
 
     public static IReadOnlyList<LayoutLine> Layout(TextElementSnapshot el, SKFont font)
     {
@@ -30,7 +54,7 @@ public static class CustomSlideTextLayout
         float ascent = -metrics.Ascent; // ascent is negative in Skia
 
         var wrapped = WrapText(el.Text, font, el.Width);
-        float lineHeight = el.LineHeight > 0 ? el.LineHeight : el.FontSize * 1.2f;
+        float lineHeight = LineHeightAt(el, font.Size);
         float totalTextHeight = wrapped.Count * lineHeight;
 
         float startY = el.VerticalAlign switch

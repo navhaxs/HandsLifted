@@ -79,8 +79,8 @@ public static class CustomSlideDrawer
             ShadowPaint.Apply(paint, el.Shadow, 1f);
 
             font.GetFontMetrics(out var metrics);
-            float underlineThickness = metrics.UnderlineThickness is { } t && t > 0 ? t : el.FontSize * 0.08f;
-            float underlineOffset = metrics.UnderlinePosition is { } p ? p : el.FontSize * 0.1f;
+            float underlineThickness = metrics.UnderlineThickness is { } t && t > 0 ? t : font.Size * 0.08f;
+            float underlineOffset = metrics.UnderlinePosition is { } p ? p : font.Size * 0.1f;
 
             canvas.Save();
             var clip = new SKRect(el.X, el.Y, el.X + el.Width, el.Y + el.Height);

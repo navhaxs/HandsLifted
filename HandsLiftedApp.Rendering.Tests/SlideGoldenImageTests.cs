@@ -212,6 +212,21 @@ public class SlideGoldenImageTests
         Check("custom-slide-shadow", CustomSlideSpecBuilder.Build(slide)!);
     }
 
+    [TestMethod]
+    public void CustomSlide_Autofit()
+    {
+        // The filled box shows where the text has to fit: 120 px text shrunk so neither line wraps.
+        var slide = new CustomSlideSnapshot(new SKColor(0x2b, 0x2d, 0x42), null, new ElementSnapshot[]
+        {
+            new TextElementSnapshot(460, 340, 1000, 400, "Autofit shrinks this long first line\nand keeps the second",
+                Font, FontWeight: 400, Italic: false, Underline: true, FontSize: 120, LineHeight: 144,
+                TextAlign.Center, VerticalAlign.Center, SKColors.White, new SKColor(0x8d, 0x99, 0xae),
+                AutofitMinRatio: 0.3f),
+        });
+
+        Check("custom-slide-autofit", CustomSlideSpecBuilder.Build(slide)!);
+    }
+
     // ── Transition (cross-fade of text lines) and thumbnails ──────────────────
 
     [TestMethod]

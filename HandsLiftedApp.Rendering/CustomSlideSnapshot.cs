@@ -20,6 +20,7 @@ public abstract record ElementSnapshot(int X, int Y, int Width, int Height);
 /// <param name="FontWeight">Numeric weight, 100-900.</param>
 /// <param name="LineHeight">Derived pixel line height (<c>FontSize * LineHeightEm</c>); 0 or less means 1.2 x the font size.</param>
 /// <param name="Background">Fill drawn behind the text; fully transparent means none.</param>
+/// <param name="AutofitMinRatio">Smallest size autofit may shrink to, as a fraction of <c>FontSize</c>; 0 or less means off.</param>
 public sealed record TextElementSnapshot(
     int X, int Y, int Width, int Height,
     string Text,
@@ -33,7 +34,8 @@ public sealed record TextElementSnapshot(
     VerticalAlign VerticalAlign,
     SKColor Foreground,
     SKColor Background,
-    DropShadowSpec? Shadow = null) : ElementSnapshot(X, Y, Width, Height);
+    DropShadowSpec? Shadow = null,
+    float AutofitMinRatio = 0) : ElementSnapshot(X, Y, Width, Height);
 
 public sealed record ImageElementSnapshot(int X, int Y, int Width, int Height, string FilePath)
     : ElementSnapshot(X, Y, Width, Height);

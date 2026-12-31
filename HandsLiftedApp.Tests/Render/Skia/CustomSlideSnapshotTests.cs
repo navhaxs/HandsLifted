@@ -95,6 +95,17 @@ public class CustomSlideSnapshotTests
     });
 
     [TestMethod]
+    public Task ToSnapshot_MapsAutofitRatioOnlyWhenEnabled() => DispatcherTestThread.Run(() =>
+    {
+        var el = new TextElement { AutofitMinFontSizeRatio = 0.7M };
+
+        Assert.AreEqual(0f, el.ToSnapshot().AutofitMinRatio);
+        el.AutofitEnabled = true;
+        Assert.AreEqual(0.7f, el.ToSnapshot().AutofitMinRatio);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task ModelDraw_HideTextOf_MatchesSnapshotDraw() => DispatcherTestThread.Run(() =>
     {
         var slide = new CustomSlideModel { BackgroundArgb = ArgbColor.Parse("#112233") };
