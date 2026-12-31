@@ -81,6 +81,20 @@ public class CustomSlideSnapshotTests
     });
 
     [TestMethod]
+    public Task ToSnapshot_MapsShadowOnlyWhenEnabled() => DispatcherTestThread.Run(() =>
+    {
+        var el = new TextElement
+        {
+            ShadowOffsetX = 3, ShadowOffsetY = 4, ShadowBlurRadius = 5, ShadowArgb = ArgbColor.Parse("#ff0000"),
+        };
+
+        Assert.IsNull(el.ToSnapshot().Shadow);
+        el.ShadowEnabled = true;
+        Assert.AreEqual(new DropShadowSpec(3, 4, 5, SKColors.Red), el.ToSnapshot().Shadow);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task ModelDraw_HideTextOf_MatchesSnapshotDraw() => DispatcherTestThread.Run(() =>
     {
         var slide = new CustomSlideModel { BackgroundArgb = ArgbColor.Parse("#112233") };

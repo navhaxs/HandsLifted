@@ -470,17 +470,7 @@ public static class SlideRenderer
         using var paint = new SKPaint { IsAntialias = true };
         paint.Color = element.Color.WithAlpha((byte)(element.Color.Alpha * alpha));
 
-        if (element.Shadow is { } shadow)
-        {
-            // BlurRadius → Gaussian sigma: sigma = blurRadius / 2
-            float sigma = shadow.BlurRadius / 2f;
-            paint.ImageFilter = SKImageFilter.CreateDropShadow(
-                shadow.OffsetX,
-                shadow.OffsetY,
-                sigma,
-                sigma,
-                shadow.Color.WithAlpha((byte)(shadow.Color.Alpha * alpha)));
-        }
+        ShadowPaint.Apply(paint, element.Shadow, alpha);
 
         canvas.DrawText(element.Text, element.Bounds.Left, baselineY, font, paint);
     }
@@ -507,13 +497,7 @@ public static class SlideRenderer
         using var paint = new SKPaint { IsAntialias = true };
         paint.Color = element.Color.WithAlpha((byte)(element.Color.Alpha * alpha));
 
-        if (element.Shadow is { } shadow)
-        {
-            float sigma = shadow.BlurRadius / 2f;
-            paint.ImageFilter = SKImageFilter.CreateDropShadow(
-                shadow.OffsetX, shadow.OffsetY, sigma, sigma,
-                shadow.Color.WithAlpha((byte)(shadow.Color.Alpha * alpha)));
-        }
+        ShadowPaint.Apply(paint, element.Shadow, alpha);
 
         float x = element.Bounds.Left;
         foreach (var run in element.Runs)

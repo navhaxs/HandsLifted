@@ -35,7 +35,11 @@ public static class CustomSlideSnapshotExtensions
         TextAlign: ToTextAlign(el.TextAlignment),
         VerticalAlign: ThemeSnapshotExtensions.ToVerticalAlign(el.VerticalAlignment),
         Foreground: ThemeSnapshotExtensions.ToSkColor(el.ForegroundArgb),
-        Background: ThemeSnapshotExtensions.ToSkColor(el.BackgroundArgb));
+        Background: ThemeSnapshotExtensions.ToSkColor(el.BackgroundArgb),
+        Shadow: el.ShadowEnabled
+            ? new DropShadowSpec((float)el.ShadowOffsetX, (float)el.ShadowOffsetY, (float)el.ShadowBlurRadius,
+                ThemeSnapshotExtensions.ToSkColor(el.ShadowArgb))
+            : null);
 
     // Custom text laid out anything but Center/Right/Justify (Left, and Avalonia's Start/End) at the left edge. The theme
     // builders centre those instead, so this is deliberately not ThemeSnapshotExtensions.ToTextAlign.

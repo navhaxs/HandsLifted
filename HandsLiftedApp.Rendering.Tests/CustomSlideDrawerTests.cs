@@ -64,6 +64,21 @@ public class CustomSlideDrawerTests
     }
 
     [TestMethod]
+    public void Shadow_DrawsBeyondTheGlyphs_AndIsNotCutAtTheBoxEdge()
+    {
+        var clear = new SKColor(0, 0, 0, 0);
+        var el = Text("Shadow", 100, 100, 600, 80) with
+        {
+            Background = clear, VerticalAlign = VerticalAlign.Top,
+            Shadow = new DropShadowSpec(0, 60, 0, SKColors.Red),
+        };
+
+        using var bmp = Render(new CustomSlideSnapshot(Bg, null, new ElementSnapshot[] { el }));
+
+        Assert.IsTrue(CountNot(bmp, 100, 185, 600, 50, Bg) > 0, "the shadow is visible below the box");
+    }
+
+    [TestMethod]
     public void ElementZeroIsFrontmost()
     {
         var front = Text("", 100, 100, 400, 400) with { Background = new SKColor(0, 255, 0) };

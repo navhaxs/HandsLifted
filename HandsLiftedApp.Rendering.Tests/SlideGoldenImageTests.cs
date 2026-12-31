@@ -197,6 +197,21 @@ public class SlideGoldenImageTests
         Check("custom-slide-image-bg", CustomSlideSpecBuilder.Build(slide)!);
     }
 
+    [TestMethod]
+    public void CustomSlide_Shadow()
+    {
+        // A light background so the black shadow is visible.
+        var slide = new CustomSlideSnapshot(new SKColor(0x8d, 0x99, 0xae), null, new ElementSnapshot[]
+        {
+            new TextElementSnapshot(160, 400, 1600, 220, "Drop shadow",
+                Font, FontWeight: 700, Italic: false, Underline: false, FontSize: 180, LineHeight: 216,
+                TextAlign.Center, VerticalAlign.Center, SKColors.White, new SKColor(0, 0, 0, 0),
+                Shadow: new DropShadowSpec(5, 8, 20, SKColors.Black)),
+        });
+
+        Check("custom-slide-shadow", CustomSlideSpecBuilder.Build(slide)!);
+    }
+
     // ── Transition (cross-fade of text lines) and thumbnails ──────────────────
 
     [TestMethod]

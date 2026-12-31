@@ -76,13 +76,22 @@ public static class CustomSlideDrawer
         {
             var lines = CustomSlideTextLayout.Layout(el, font);
             using var paint = new SKPaint { IsAntialias = true, Color = el.Foreground };
+            ShadowPaint.Apply(paint, el.Shadow, 1f);
 
             font.GetFontMetrics(out var metrics);
             float underlineThickness = metrics.UnderlineThickness is { } t && t > 0 ? t : el.FontSize * 0.08f;
             float underlineOffset = metrics.UnderlinePosition is { } p ? p : el.FontSize * 0.1f;
 
             canvas.Save();
-            canvas.ClipRect(new SKRect(el.X, el.Y, el.X + el.Width, el.Y + el.Height));
+            var clip = new SKRect(el.X, el.Y, el.X + el.Width, el.Y + el.Height);
+            if (el.Shadow is { } s)
+            {
+                // Widened so the shadow is not cut at the box edge.
+                float reach = s.BlurRadius * 1.5f;
+                clip = new SKRect(clip.Left + Math.Min(0, s.OffsetX - reach), clip.Top + Math.Min(0, s.OffsetY - reach),
+                    clip.Right + Math.Max(0, s.OffsetX + reach), clip.Bottom + Math.Max(0, s.OffsetY + reach));
+            }
+            canvas.ClipRect(clip);
             foreach (var line in lines)
             {
                 canvas.DrawText(line.Text, line.X, line.Baseline, font, paint);

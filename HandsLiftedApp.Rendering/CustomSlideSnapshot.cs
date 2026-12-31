@@ -32,7 +32,8 @@ public sealed record TextElementSnapshot(
     TextAlign TextAlign,
     VerticalAlign VerticalAlign,
     SKColor Foreground,
-    SKColor Background) : ElementSnapshot(X, Y, Width, Height);
+    SKColor Background,
+    DropShadowSpec? Shadow = null) : ElementSnapshot(X, Y, Width, Height);
 
 public sealed record ImageElementSnapshot(int X, int Y, int Width, int Height, string FilePath)
     : ElementSnapshot(X, Y, Width, Height);
