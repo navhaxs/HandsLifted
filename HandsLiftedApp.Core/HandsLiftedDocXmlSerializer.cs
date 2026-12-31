@@ -166,6 +166,17 @@ namespace HandsLiftedApp.Core
                         songItemInstance.MotionBackgroundVideoOverride)
                 };
             }
+            else if (item is SlideBlockItemInstance slideBlockItemInstance)
+            {
+                // Must precede the MediaGroupItemInstance arm (it derives from it). Only the id and this item's own
+                // fade are saved: the slides live in the library file.
+                return new SlideBlockReference
+                {
+                    UUID = slideBlockItemInstance.UUID,
+                    SlideBlockId = slideBlockItemInstance.SlideBlockId,
+                    SlideTransitionDurationMs = slideBlockItemInstance.SlideTransitionDurationMs
+                };
+            }
             else if (item is ScriptureItemInstance scriptureItemInstance)
             {
                 return new ScriptureItem()

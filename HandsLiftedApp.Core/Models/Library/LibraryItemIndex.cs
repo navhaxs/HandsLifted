@@ -28,6 +28,7 @@ namespace HandsLiftedApp.Core.Models.Library
         private readonly ConcurrentDictionary<Guid, DebounceDispatcher> _saveDebouncers = new();
         private readonly Subject<Guid> _changed = new();
         private readonly Subject<Guid> _removed = new();
+        private readonly Subject<Guid> _registered = new();
         private readonly Subject<(Guid Id, Exception Error)> _saveFailed = new();
 
         /// <summary>Raised when an item's content changed (see <see cref="NotifyChanged"/>).</summary>
@@ -35,6 +36,12 @@ namespace HandsLiftedApp.Core.Models.Library
 
         /// <summary>Raised when an item was dropped from the index (see <see cref="Unregister"/>).</summary>
         public IObservable<Guid> Removed => _removed;
+
+        /// <summary>
+        /// Raised when an id enters the index (not when a known id only has its file path refreshed), so
+        /// an instance showing "missing" can pick the item up again when its file reappears.
+        /// </summary>
+        public IObservable<Guid> Registered => _registered;
 
         /// <summary>
         /// Fires when a debounced write-through save to disk fails. No generic app-wide
@@ -56,6 +63,9 @@ namespace HandsLiftedApp.Core.Models.Library
 
         /// <summary>Always called after a save attempt (success or failure) to restore in-memory state.</summary>
         protected abstract void AfterSave(T item, object? token);
+
+        /// <summary>Called when an item leaves the index (see <see cref="Unregister"/>); detach anything attached in <see cref="OnRegistering"/>.</summary>
+        protected virtual void OnUnregistered(T item) { }
 
         /// <summary>
         /// The object actually serialised: the item itself by default. A type whose disk form differs
@@ -82,6 +92,7 @@ namespace HandsLiftedApp.Core.Models.Library
 
             OnRegistering(item, libraryDirectory);
             _byId[item.UUID] = new Entry(item, filePath, libraryDirectory);
+            _registered.OnNext(item.UUID);
         }
 
         /// <summary>
@@ -168,6 +179,7 @@ namespace HandsLiftedApp.Core.Models.Library
                     _uuidByPath.TryRemove(path, out _);
             }
 
+            OnUnregistered(entry.Item);
             _removed.OnNext(id);
             return true;
         }

@@ -43,14 +43,25 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                 i => i.AutoAdvanceTimer
             ).Subscribe(_ =>
             {
-                ItemDataModified?.Invoke(this, EventArgs.Empty);
+                if (ChangesMarkItemModified) ItemDataModified?.Invoke(this, EventArgs.Empty);
             });
 
             // WhenAnyValue(i => i.Items) de-dupes by reference, so it only ever saw the collection being
             // *replaced*. ContentChanged reports in-place edits: slide add/remove/move, a slide's media
             // path or caption, and the auto-advance timer.
-            ContentChanged += (_, _) => ItemDataModified?.Invoke(this, EventArgs.Empty);
+            ContentChanged += (_, _) =>
+            {
+                if (ChangesMarkItemModified) ItemDataModified?.Invoke(this, EventArgs.Empty);
+            };
         }
+
+        /// <summary>
+        /// Whether a change to this item's own data counts as an edit of the playlist (raises
+        /// <see cref="ItemDataModified"/>). False for a slide block instance: its content lives in a library
+        /// file and is saved there, so showing it must not mark the playlist as having unsaved changes.
+        /// Read when a change happens, never from the constructor.
+        /// </summary>
+        protected virtual bool ChangesMarkItemModified => true;
 
         // Cache of GroupItem -> generated Slide, so that reordering Items (or regenerating
         // slides for an unrelated reason) reuses the same Slide instance instead of

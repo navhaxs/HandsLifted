@@ -72,6 +72,40 @@ namespace HandsLiftedApp.Core
                 instance.RaiseForwardedPropertiesChanged();
                 return instance;
             }
+            else if (deserializedItem is SlideBlockReference blockReference)
+            {
+                var instance = new SlideBlockItemInstance(playlist)
+                {
+                    UUID = blockReference.UUID,
+                    SlideBlockId = blockReference.SlideBlockId,
+                    SlideTransitionDurationMs = blockReference.SlideTransitionDurationMs
+                };
+                if (instance.IsMissing)
+                {
+                    Log.Warning("Slide block reference unresolved: SlideBlockId={SlideBlockId} PlaylistItemUuid={ItemUuid} IndexedBlocks={Count}",
+                        blockReference.SlideBlockId, blockReference.UUID, Globals.Instance.SlideBlockIndex.Count);
+                }
+                return instance;
+            }
+            else if (deserializedItem is SlideBlockItem slideBlockItem)
+            {
+                // A freshly-parsed library file (add-from-library: CreateItem.GenerateItem just read it). Must come
+                // before the MediaGroupItem arm below: a block is never built as an ordinary media group. If the
+                // library scan has not registered this block, this object is the best content for it, so import it.
+                if (Globals.Instance.SlideBlockIndex.Resolve(slideBlockItem.UUID) == null)
+                {
+                    Globals.Instance.SlideBlockIndex.ImportAndCache(slideBlockItem,
+                        playlistDirectoryPath ?? Path.GetTempPath());
+                }
+
+                // A fresh playlist item with its own identity (see the SongItem arm above). The fade starts at
+                // the block's own default, then belongs to this playlist item.
+                return new SlideBlockItemInstance(playlist)
+                {
+                    SlideBlockId = slideBlockItem.UUID,
+                    SlideTransitionDurationMs = slideBlockItem.SlideTransitionDurationMs
+                };
+            }
             else if (deserializedItem is ScriptureItem scriptureItem)
             {
                 var scripture = new ScriptureItemInstance(playlist)

@@ -86,7 +86,8 @@ namespace HandsLiftedApp.Core.Undo
                     () => item.SlideTransitionDurationMs, v => Find().SlideTransitionDurationMs = (double?)v, uuid),
             };
 
-            if (item is not SongItemInstance && item is not ScriptureItemInstance)
+            // A slide block's title lives in its library file (renamed in the block editor), not on the playlist item.
+            if (item is not SongItemInstance && item is not ScriptureItemInstance && item is not SlideBlockItemInstance)
             {
                 itemWatches.Add(new Watch(nameof(Item.Title), "Rename",
                     () => item.Title, v => Find().Title = (string)v!, uuid));
@@ -157,7 +158,9 @@ namespace HandsLiftedApp.Core.Undo
                 }
             });
 
-            if (item is MediaGroupItem group) AttachTimer(group, uuid, Find, attachments);
+            // (a slide block's timer is part of the shared block, not this playlist's history)
+            if (item is MediaGroupItem group && item is not SlideBlockItemInstance)
+                AttachTimer(group, uuid, Find, attachments);
         }
 
         private void DiscardPositionalSteps(Guid itemId)

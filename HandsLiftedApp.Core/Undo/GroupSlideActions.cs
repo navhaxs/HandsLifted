@@ -24,6 +24,10 @@ namespace HandsLiftedApp.Core.Undo
         /// <summary>The playlist this group is currently an item of, or null if it isn't in one.</summary>
         public static PlaylistInstance? PlaylistOf(MediaGroupItem group)
         {
+            // A slide block's slides live in a shared library file: an edit is applied straight to it (and saved
+            // there), never as a position-based step in this playlist's history.
+            if (group is SlideBlockItemInstance) return null;
+
             var playlist = (group as IItemInstance)?.ParentPlaylist;
             return playlist != null && playlist.Items.Contains(group) ? playlist : null;
         }

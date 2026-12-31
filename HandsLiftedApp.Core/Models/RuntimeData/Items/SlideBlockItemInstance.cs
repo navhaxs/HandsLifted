@@ -1,0 +1,86 @@
+using System;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using HandsLiftedApp.Data;
+using HandsLiftedApp.Data.Models.Items;
+using ReactiveUI;
+
+namespace HandsLiftedApp.Core.Models.RuntimeData.Items
+{
+    /// <summary>
+    /// A playlist item that shows a library slide block. The content (title, loop, timer, slides) lives in
+    /// the shared <see cref="SlideBlockItem"/> held by <see cref="Globals.SlideBlockIndex"/>; this instance shares
+    /// that block's <c>Items</c> collection but builds its own slide objects, so thumbnails, marks and the
+    /// selected slide belong to this playlist item alone. (A custom slide's data object is itself the slide, so
+    /// those are shared between the instances of one block, exactly as within an ordinary media group.)
+    ///
+    /// Serialised as a <see cref="SlideBlockReference"/>: only the block id and per-item overrides are saved.
+    /// </summary>
+    public sealed class SlideBlockItemInstance : MediaGroupItemInstance, IDisposable
+    {
+        public const string MissingTitle = "(Missing slide block)";
+
+        private readonly CompositeDisposable _subscriptions = new();
+        private Guid _slideBlockId;
+
+        // The block lives in a library file and saves itself there: showing it never edits the playlist.
+        protected override bool ChangesMarkItemModified => false;
+
+        public SlideBlockItemInstance(PlaylistInstance? parentPlaylist) : base(parentPlaylist!)
+        {
+            var index = Globals.Instance.SlideBlockIndex;
+            _subscriptions.Add(
+                index.Changed.Merge(index.Registered).Merge(index.Removed)
+                    .Where(id => id == SlideBlockId)
+                    .ObserveOn(RxSchedulers.MainThreadScheduler)
+                    .Subscribe(_ => Resync()));
+        }
+
+        /// <summary>Which library block this item shows (the playlist item's own identity is <c>UUID</c>).</summary>
+        public Guid SlideBlockId
+        {
+            get => _slideBlockId;
+            set
+            {
+                if (_slideBlockId == value) return;
+                _slideBlockId = value;
+                this.RaisePropertyChanged(nameof(SlideBlockId));
+                Resync();
+            }
+        }
+
+        public SlideBlockItem? ResolvedBlock => Globals.Instance.SlideBlockIndex.Resolve(SlideBlockId);
+
+        public bool IsMissing => ResolvedBlock == null;
+
+        /// <summary>Re-reads everything from the shared block and rebuilds this instance's slides.</summary>
+        private void Resync()
+        {
+            this.RaisePropertyChanged(nameof(ResolvedBlock));
+            this.RaisePropertyChanged(nameof(IsMissing));
+
+            var block = ResolvedBlock;
+            if (block == null)
+            {
+                Title = MissingTitle;
+                if (Items.Count > 0) Items = new TrulyObservableCollection<MediaGroupItem.GroupItem>();
+                GenerateSlides();
+                SelectedSlideIndex = -1;
+                return;
+            }
+
+            Title = block.Title;
+            IsLooping = block.IsLooping;
+            AutoAdvanceTimer = block.AutoAdvanceTimer;
+            if (!ReferenceEquals(Items, block.Items)) Items = block.Items;
+
+            GenerateSlides();
+
+            // The block may have lost slides, or hidden the selected one, while it was live.
+            if (SelectedSlideIndex >= Slides.Count) SelectedSlideIndex = Slides.Count - 1;
+            SlideVisibility.MoveSelectionOffHiddenSlide(this);
+        }
+
+        public void Dispose() => _subscriptions.Dispose();
+    }
+}

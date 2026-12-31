@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
+using System.Reactive.Disposables;
 using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
@@ -30,6 +33,37 @@ namespace HandsLiftedApp.Core.Models.Library
                 if (string.IsNullOrEmpty(path)) continue;
                 slot.Set(RelativeFilePathResolver.ToAbsoluteMediaPath(mediaLibraryPath, null, path));
             }
+
+            Watch(block);
+        }
+
+        protected override void OnUnregistered(SlideBlockItem block)
+        {
+            if (_watches.TryRemove(block.UUID, out var watch)) watch.Dispose();
+        }
+
+        // Any in-place edit of a registered block (from an editor window, or a playlist item's own panels)
+        // is announced and saved without every edit site having to remember to call NotifyChanged.
+        // Attached after the path rewrite above, so loading never announces itself.
+        private readonly ConcurrentDictionary<Guid, IDisposable> _watches = new();
+
+        private void Watch(SlideBlockItem block)
+        {
+            var id = block.UUID;
+            EventHandler onContent = (_, _) => NotifyChanged(id);
+            PropertyChangedEventHandler onProperty = (_, e) =>
+            {
+                if (e.PropertyName is nameof(SlideBlockItem.Title) or nameof(SlideBlockItem.IsLooping)
+                    or nameof(SlideBlockItem.SlideTransitionDurationMs))
+                    NotifyChanged(id);
+            };
+            block.ContentChanged += onContent;
+            ((INotifyPropertyChanged)block).PropertyChanged += onProperty;
+            _watches[id] = Disposable.Create(() =>
+            {
+                block.ContentChanged -= onContent;
+                ((INotifyPropertyChanged)block).PropertyChanged -= onProperty;
+            });
         }
 
         // The disk form is produced on a copy (SerializableCopy), so there is nothing to undo.
