@@ -46,9 +46,9 @@ function Get-TestBatchFilters([string]$dir, [int]$max) {
 
 $failed = $false
 foreach ($p in $projects) {
-    $filters = if ($Filter) { @("FullyQualifiedName~$Filter") }
+    $filters = @(if ($Filter) { @("FullyQualifiedName~$Filter") }
                elseif ($maxTestsPerBatch.ContainsKey($p)) { @(Get-TestBatchFilters "$repo\$p" $maxTestsPerBatch[$p]) }
-               else { @('') }
+               else { @('') })
     foreach ($i in 1..$Repeat) {
       foreach ($b in 0..($filters.Count - 1)) {
         $args = @('test', "$repo\$p", '--nologo', '-v', 'q', '-clp:ErrorsOnly', '--logger', 'console;verbosity=minimal')
