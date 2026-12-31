@@ -130,6 +130,7 @@ namespace HandsLiftedApp.Core
                     {
                         "Song" => typeof(SongItem),
                         "Scripture" => typeof(ScriptureItem),
+                        "SlideBlock" => typeof(SlideBlockItem),
                         _ => null
                     };
 
