@@ -887,8 +887,9 @@ public class MainViewModel : ViewModelBase
                 }
                 catch (Exception e)
                 {
-                    Log.Error(e, "Moving slides failed - from {SourceItem} to {DestItem}",
-                        moveSlideCommand.SourceItemUUID, moveSlideCommand.DestItemUUID);
+                    Log.Error(e, "Moving slides failed - from {SourceItem} to {DestItem}, new group at {DestItemInsertIndex}",
+                        moveSlideCommand.SourceItemUUID, moveSlideCommand.DestItemUUID,
+                        moveSlideCommand.DestItemInsertIndex);
                 }
             });
 

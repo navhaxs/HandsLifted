@@ -34,7 +34,7 @@ namespace HandsLiftedApp.Core.Undo
         }
 
         /// <summary>A brand-new runtime item for <paramref name="snapshot"/>. The snapshot stays pristine and reusable.</summary>
-        public static Item Restore(Item snapshot, PlaylistInstance playlist)
+        public static Item Restore(Item snapshot, PlaylistInstance playlist, bool import = true)
         {
             var copy = snapshot.Clone();
             copy.UUID = snapshot.UUID;
@@ -43,7 +43,7 @@ namespace HandsLiftedApp.Core.Undo
             // An imported item (PDF, PowerPoint, Google Slides, online video) that was deleted or undone before its
             // import finished has no slides to show, or its generated files are gone. Bring it up to date exactly as
             // loading a playlist does.
-            if (NeedsImportAfterRestore(restored) && restored is IItemSyncable syncable) StartImport(syncable);
+            if (import && NeedsImportAfterRestore(restored) && restored is IItemSyncable syncable) StartImport(syncable);
 
             return restored;
         }
@@ -139,12 +139,19 @@ namespace HandsLiftedApp.Core.Undo
         private int _index;
         private bool _wasSelected;
         private Item? _snapshot;
+        private readonly bool _importOnRestore;
 
-        public RemovePlaylistItemAction(PlaylistInstance playlist, Item item, string description = "Delete Item")
+        /// <param name="importOnRestore">
+        /// False when a later undo step of the same transaction puts the slides back: an import started for the
+        /// still-empty item would add them a second time.
+        /// </param>
+        public RemovePlaylistItemAction(PlaylistInstance playlist, Item item, string description = "Delete Item",
+            bool importOnRestore = true)
         {
             _playlist = playlist;
             _itemId = item.UUID;
             Description = description;
+            _importOnRestore = importOnRestore;
         }
 
         public string Description { get; }
@@ -160,7 +167,7 @@ namespace HandsLiftedApp.Core.Undo
 
         public void Undo()
         {
-            var restored = PlaylistItemSnapshot.Restore(_snapshot!, _playlist);
+            var restored = PlaylistItemSnapshot.Restore(_snapshot!, _playlist, _importOnRestore);
             PlaylistItemSnapshot.InsertKeepingSelection(_playlist, restored, _index);
 
             // if the deleted item was the selected one, bringing it back should bring the selection back too

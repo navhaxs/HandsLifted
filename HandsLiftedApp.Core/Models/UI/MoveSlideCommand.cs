@@ -22,5 +22,11 @@ namespace HandsLiftedApp.Core.Models.UI
         /// <summary>The insertion gap: the slides land before the slide that is at this index right now (0..count).</summary>
         public int DestSlideIndex { get; set;}
         public Guid DestItemUUID { get; set;}
+
+        /// <summary>
+        /// When set, the slides move into a new media group inserted at this playlist index, and
+        /// <see cref="DestItemUUID"/> and <see cref="DestSlideIndex"/> are ignored.
+        /// </summary>
+        public int? DestItemInsertIndex { get; set; }
     }
 }

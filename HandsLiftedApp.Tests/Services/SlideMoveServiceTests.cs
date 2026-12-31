@@ -5,9 +5,11 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models;
+using HandsLiftedApp.Core.Models.RuntimeData;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Services;
+using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
@@ -282,6 +284,464 @@ public class SlideMoveServiceTests
         Assert.IsTrue(SlideMoveService.Execute(p, Cmd(g1, new[] { 0, 1 }, g2, 2)));
 
         Assert.AreEqual(0, SlideMarks.Instance.Count);
+        return Task.CompletedTask;
+    });
+
+    // ---------------- extract into a new group ----------------
+
+    private static MoveSlideCommand Extract(Item from, int[] indices, int at) => new()
+    {
+        SourceItemUUID = from.UUID,
+        SourceSlideIndex = indices.Min(),
+        SourceSlideIndices = indices,
+        DestItemInsertIndex = at,
+    };
+
+    private static string Layout(PlaylistInstance p) =>
+        string.Join(" | ", p.Items.Select(i => $"{i.Title}:{Paths((MediaGroupItem)i)}"));
+
+    [TestMethod]
+    public Task Extract_MakesNewGroupAtIndex_OneUndoStep() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = Group(p, "A", "B", "C");
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 1 }, 1)));
+        Assert.AreEqual("G:A,C | B:B", Layout(p));
+        var newId = p.Items[1].UUID;
+
+        p.UndoStack.Undo();
+        Assert.AreEqual("G:A,B,C", Layout(p));
+        Assert.IsFalse(p.UndoStack.CanUndo);
+
+        p.UndoStack.Redo();
+        Assert.AreEqual("G:A,C | B:B", Layout(p));
+        Assert.AreEqual(newId, p.Items[1].UUID);
+        Assert.AreEqual(1, ((MediaGroupItemInstance)p.Items[1]).Slides.Count);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Extract_AboveSource() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = Group(p, "A", "B", "C");
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 1 }, 0)));
+
+        Assert.AreEqual("B:B | G:A,C", Layout(p));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Extract_Several_KeepsOrder_DefaultTitle() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = Group(p, "A", "B", "C");
+        g.GenerateSlides();
+        SlideMarks.Instance.Click(g.Slides[0], g, MarkModifier.Ctrl);
+        SlideMarks.Instance.Click(g.Slides[2], g, MarkModifier.Ctrl);
+        Assert.AreEqual(2, SlideMarks.Instance.Count);
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 0, 2 }, 1)));
+
+        Assert.AreEqual("G:B | New media group:A,C", Layout(p));
+        Assert.AreEqual(0, SlideMarks.Instance.Count);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Extract_SingleMedia_TitleIsFileName() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = Group(p, @"C:\media\photo.png", "B");
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 0 }, 1)));
+
+        Assert.AreEqual("photo.png", p.Items[1].Title);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    [DataRow(0)] // above the source
+    [DataRow(1)] // below it
+    public Task Extract_OnlySlide_RemovesSource_OneUndoStep(int at) => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = Group(p, "A");
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 0 }, at)));
+        Assert.AreEqual("A:A", Layout(p));
+
+        p.UndoStack.Undo();
+        Assert.AreEqual("G:A", Layout(p));
+        Assert.IsFalse(p.UndoStack.CanUndo);
+
+        p.UndoStack.Redo();
+        Assert.AreEqual("A:A", Layout(p));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Extract_OnlyLiveSlide_StaysLiveThroughUndoAndRedo() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 1);
+        var id = g.UUID;
+        MakeLive(p, g, 0);
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 0 }, 1)));
+        Dispatcher.UIThread.RunJobs();
+        AssertLiveOnFirstSlide(p, expectSource: false, id);
+
+        p.UndoStack.Undo();
+        Dispatcher.UIThread.RunJobs();
+        AssertLiveOnFirstSlide(p, expectSource: true, id);
+
+        p.UndoStack.Redo();
+        Dispatcher.UIThread.RunJobs();
+        AssertLiveOnFirstSlide(p, expectSource: false, id);
+        return Task.CompletedTask;
+    });
+
+    private static void AssertLiveOnFirstSlide(PlaylistInstance p, bool expectSource, Guid sourceId)
+    {
+        Assert.AreEqual(1, p.Items.Count);
+        var live = (MediaGroupItemInstance)p.SelectedItem!;
+        Assert.AreEqual(expectSource, live.UUID == sourceId);
+        Assert.AreEqual(0, live.SelectedSlideIndex);
+    }
+
+    [TestMethod]
+    public Task BetweenGroups_LastSlide_RemovesSource_OneUndoStep() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var source = Group(p, "A");
+        var dest = Group(p, "B");
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Cmd(source, new[] { 0 }, dest, 1)));
+        Assert.AreEqual("G:B,A", Layout(p));
+
+        p.UndoStack.Undo();
+        Assert.AreEqual("G:A | G:B", Layout(p));
+        Assert.IsFalse(p.UndoStack.CanUndo);
+
+        p.UndoStack.Redo();
+        Assert.AreEqual("G:B,A", Layout(p));
+        return Task.CompletedTask;
+    });
+
+    // an import started on the restored (still empty) deck would add its pages a second time
+    [TestMethod]
+    public Task Extract_OnlyPdfPage_UndoRestoresDeckWithoutImporting() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var deck = Deck(p, "A");
+        var imports = 0;
+        var previous = PlaylistItemSnapshot.StartImport;
+        PlaylistItemSnapshot.StartImport = _ => imports++;
+        try
+        {
+            Assert.IsTrue(SlideMoveService.Execute(p, Extract(deck, new[] { 0 }, 1)));
+            p.UndoStack.Undo();
+
+            Assert.AreEqual("Deck:A", Layout(p));
+            Assert.IsInstanceOfType<PDFSlidesGroupItemInstance>(p.Items[0]);
+            Assert.AreEqual(0, imports);
+        }
+        finally
+        {
+            PlaylistItemSnapshot.StartImport = previous;
+        }
+
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    [DataRow(0)] // above the source: its index shifts
+    [DataRow(1)]
+    public Task Extract_LiveSlide_StaysLive(int at) => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 3);
+        p.SelectedItemIndex = 0;
+        g.SelectedSlideIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        var live = g.Slides[1];
+        Assert.AreSame(live, p.ActiveSlide, "precondition");
+
+        var emitted = new List<Slide?>();
+        using var _ = p.WhenAnyValue(x => x.ActiveSlide).Subscribe(s => emitted.Add(s));
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 1 }, at)));
+        Dispatcher.UIThread.RunJobs();
+
+        var created = (MediaGroupItemInstance)p.Items[at];
+        Assert.AreSame(created, p.SelectedItem);
+        Assert.AreSame(live, created.Slides[created.SelectedSlideIndex]);
+        Assert.IsTrue(emitted.All(s => ReferenceEquals(s, live)),
+            "emitted: " + string.Join(", ", emitted.Select(s => s?.GetType().Name ?? "null")));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Extract_AboveSelectedItem_SelectionUnchanged() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 2);
+        var other = SlideGroup(p, 2);
+        p.SelectedItemIndex = 1;
+        other.SelectedSlideIndex = 1;
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 0 }, 0)));
+
+        Assert.AreSame(other, p.SelectedItem);
+        Assert.AreEqual(1, other.SelectedSlideIndex);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    [DataRow(99, 1)]
+    [DataRow(-5, 0)]
+    public Task Extract_IndexOutOfPlaylist_IsClamped(int at, int expected) => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = Group(p, "A", "B");
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 0 }, at)));
+
+        Assert.AreEqual("A", p.Items[expected].Title);
+        Assert.AreEqual(2, p.Items.Count);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Extract_InvalidSource_ReturnsFalse_NothingAdded() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = Group(p, "A", "B");
+        var block = new SlideBlockItemInstance(p) { SlideBlockId = Guid.NewGuid() };
+        p.Items.Add(block);
+        p.UndoStack.Clear();
+
+        Assert.IsFalse(SlideMoveService.CanExtract(p, Guid.NewGuid()));
+        Assert.IsFalse(SlideMoveService.CanExtract(p, block.UUID));
+        Assert.IsTrue(SlideMoveService.CanExtract(p, g.UUID));
+
+        Assert.IsFalse(SlideMoveService.Execute(p, new MoveSlideCommand
+        {
+            SourceItemUUID = Guid.NewGuid(), SourceSlideIndices = new[] { 0 }, DestItemInsertIndex = 0
+        }));
+        Assert.IsFalse(SlideMoveService.Execute(p, Extract(g, new[] { 5 }, 0)));
+        Assert.IsFalse(SlideMoveService.Execute(p, Extract(block, new[] { 0 }, 0)));
+
+        Assert.AreEqual(2, p.Items.Count);
+        Assert.AreEqual("A,B", Paths(g));
+        Assert.IsFalse(p.UndoStack.CanUndo);
+        return Task.CompletedTask;
+    });
+
+    // ---------------- the live slide through move, undo and redo ----------------
+
+    private static PDFSlidesGroupItemInstance Deck(PlaylistInstance p, params string[] pages)
+    {
+        var g = new PDFSlidesGroupItemInstance(p) { Title = "Deck" };
+        foreach (var page in pages) g.Items.Add(Media(page));
+        p.Items.Add(g);
+        g.GenerateSlides();
+        p.UndoStack.Clear();
+        return g;
+    }
+
+    private static void MakeLive(PlaylistInstance p, IItemInstance item, int slide)
+    {
+        p.SelectedItemIndex = p.Items.IndexOf((Item)item);
+        item.SelectedSlideIndex = slide;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void AssertNeverBlank(List<Slide?> emitted) =>
+        Assert.IsTrue(emitted.All(s => s is not null and not BlankSlide),
+            "emitted: " + string.Join(", ", emitted.Select(s => s?.GetType().Name ?? "null")));
+
+    /// <summary>The deck's page <paramref name="page"/> is what is selected and on the projector.</summary>
+    private static void AssertLivePage(PlaylistInstance p, PDFSlidesGroupItemInstance deck, int page)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Assert.AreSame(deck, p.SelectedItem);
+        Assert.AreEqual(page, deck.SelectedSlideIndex);
+        Assert.AreSame(deck.Slides[page], p.ActiveSlide);
+    }
+
+    [TestMethod]
+    [DataRow(2, 0, 1)] // live last page, one above it leaves: the old index is past the end
+    [DataRow(1, 0, 0)]
+    [DataRow(0, 2, 0)]
+    public Task LiveDeck_OtherPageDraggedOut_StaysLive(int live, int dragged, int liveAfter) =>
+        DispatcherTestThread.Run(() =>
+        {
+            var p = new PlaylistInstance();
+            var deck = Deck(p, "A.png", "B.png", "C.png");
+            var other = Group(p, "X");
+            MakeLive(p, deck, live);
+
+            var emitted = new List<Slide?>();
+            using var _ = p.WhenAnyValue(x => x.ActiveSlide).Subscribe(s => emitted.Add(s));
+
+            Assert.IsTrue(SlideMoveService.Execute(p, Cmd(deck, new[] { dragged }, other, 0)));
+            AssertLivePage(p, deck, liveAfter);
+            p.UndoStack.Undo();
+            AssertLivePage(p, deck, live);
+            p.UndoStack.Redo();
+            AssertLivePage(p, deck, liveAfter);
+            AssertNeverBlank(emitted);
+            return Task.CompletedTask;
+        });
+
+    [TestMethod]
+    public Task LiveDeck_ReceivingASlide_StaysOnItsPage() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var deck = Deck(p, "A.png", "B.png");
+        var other = Group(p, "X.png");
+        MakeLive(p, deck, 1);
+
+        var emitted = new List<Slide?>();
+        using var _ = p.WhenAnyValue(x => x.ActiveSlide).Subscribe(s => emitted.Add(s));
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Cmd(other, new[] { 0 }, deck, 0)));
+        AssertLivePage(p, deck, 2);
+        p.UndoStack.Undo();
+        AssertLivePage(p, deck, 1);
+        AssertNeverBlank(emitted);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    [DataRow(0)] // new group above the source
+    [DataRow(1)]
+    [DataRow(null)] // into an existing group instead
+    public Task LiveSlideMoved_UndoAndRedo_FollowIt(int? newGroupAt) => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 3);
+        var other = SlideGroup(p, 2);
+        MakeLive(p, g, 1);
+        var live = g.Slides[1];
+
+        var emitted = new List<Slide?>();
+        using var _ = p.WhenAnyValue(x => x.ActiveSlide).Subscribe(s => emitted.Add(s));
+
+        Assert.IsTrue(SlideMoveService.Execute(p,
+            newGroupAt is { } at ? Extract(g, new[] { 1 }, at) : Cmd(g, new[] { 1 }, other, 1)));
+
+        void AssertLiveIn(bool source)
+        {
+            Dispatcher.UIThread.RunJobs();
+            var group = source ? g : (MediaGroupItemInstance)p.Items[newGroupAt ?? 1];
+            Assert.AreSame(group, p.SelectedItem);
+            Assert.AreSame(live, group.Slides[group.SelectedSlideIndex]);
+            Assert.AreSame(live, p.ActiveSlide);
+        }
+
+        AssertLiveIn(source: false);
+        p.UndoStack.Undo();
+        AssertLiveIn(source: true);
+        p.UndoStack.Redo();
+        AssertLiveIn(source: false);
+        p.UndoStack.Undo();
+        AssertLiveIn(source: true);
+        Assert.IsTrue(emitted.All(s => ReferenceEquals(s, live)),
+            "emitted: " + string.Join(", ", emitted.Select(s => s?.GetType().Name ?? "null")));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task SlideMadeLiveAfterTheMove_UndoFollowsItBack() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var g = SlideGroup(p, 3);
+        var moved = g.Slides[2];
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(g, new[] { 2 }, 1)));
+        MakeLive(p, (MediaGroupItemInstance)p.Items[1], 0);
+
+        var emitted = new List<Slide?>();
+        using var _ = p.WhenAnyValue(x => x.ActiveSlide).Subscribe(s => emitted.Add(s));
+        p.UndoStack.Undo();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.AreSame(g, p.SelectedItem);
+        Assert.AreSame(moved, p.ActiveSlide);
+        AssertNeverBlank(emitted);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task LiveDeckPage_Extracted_UndoAndRedo_NeverBlankOrStale() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var deck = Deck(p, "A.png", "B.png", "C.png");
+        MakeLive(p, deck, 1);
+
+        var emitted = new List<Slide?>();
+        using var _ = p.WhenAnyValue(x => x.ActiveSlide).Subscribe(s => emitted.Add(s));
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Extract(deck, new[] { 1 }, 0)));
+
+        void AssertExtracted()
+        {
+            Dispatcher.UIThread.RunJobs();
+            var created = (MediaGroupItemInstance)p.Items[0];
+            Assert.AreSame(created, p.SelectedItem);
+            Assert.AreEqual(0, created.SelectedSlideIndex);
+            Assert.AreSame(created.Slides[0], p.ActiveSlide);
+        }
+
+        AssertExtracted();
+        p.UndoStack.Undo();
+        AssertLivePage(p, deck, 1);
+        p.UndoStack.Redo();
+        AssertExtracted();
+        AssertNeverBlank(emitted);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task HoldLeftBySync_DoesNotResurface_WhenTheLiveSlideIsFollowed() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var deck = Deck(p, "A.png", "B.png");
+        var other = Deck(p, "X.png");
+        MakeLive(p, deck, 1);
+        deck.HeldSlide = deck.Slides[1]; // as a Sync leaves the live item
+        other.HeldSlide = new BlankSlide(); // a leftover on the group about to be selected
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.IsTrue(SlideMoveService.Execute(p, Cmd(deck, new[] { 1 }, other, 1)));
+        Dispatcher.UIThread.RunJobs();
+        Assert.IsNull(deck.HeldSlide, "the group left behind");
+        Assert.IsNull(other.HeldSlide, "the group selected");
+        AssertLivePage(p, other, 1);
+
+        other.HeldSlide = other.Slides[1];
+        p.UndoStack.Undo();
+        Assert.IsNull(deck.HeldSlide);
+        Assert.IsNull(other.HeldSlide);
+        AssertLivePage(p, deck, 1);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FailedDeckEdit_DoesNotLeaveTheLiveSlideHeld() => DispatcherTestThread.Run(() =>
+    {
+        var p = new PlaylistInstance();
+        var deck = Deck(p, "A.png", "B.png");
+        MakeLive(p, deck, 1);
+        deck.Items.CollectionChanged += (_, _) => throw new InvalidOperationException("boom");
+
+        Assert.ThrowsException<InvalidOperationException>(() => GroupSlideEdits.RemoveAt(deck, 0));
+
+        Assert.IsNull(deck.HeldSlide);
         return Task.CompletedTask;
     });
 }

@@ -5,6 +5,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using HandsLiftedApp.Behaviours;
+using HandsLiftedApp.Controls;
+using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Models.PlaylistActions;
 using HandsLiftedApp.Models.UI;
@@ -107,18 +110,18 @@ namespace HandsLiftedApp.Core.Controls.Navigation
         {
             void Calculate(object? sender, DragEventArgs e)
             {
-                var point = e.GetPosition(sender as Control);
-
                 var containers = listBox.GetRealizedContainers();
                 if (containers.Count() == 0)
                 {
                     lastHoveredIndex = -1;
                     return;
                 }
+                // containers' Bounds are relative to the items panel, which moves when the outline is scrolled
+                var panelPoint = e.GetPosition(listBox.ItemsPanelRoot);
                 var found = listBox.GetRealizedContainers().LastOrDefault(
                     (Func<Control, bool>)(container =>
                     {
-                        return point.Y >= container.Bounds.Top && point.Y <= container.Bounds.Bottom;
+                        return panelPoint.Y >= container.Bounds.Top && panelPoint.Y <= container.Bounds.Bottom;
                     }), listBox.GetRealizedContainers().Last());
                 int foundIndex = listBox.IndexFromContainer(found);
 
@@ -146,8 +149,18 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                     e.DragEffects = e.DragEffects & (DragDropEffects.Copy);
                 }
 
-                // Only allow if the dragged data contains text or filenames.
-                if (!e.DataTransfer.Contains(DataFormat.Text)
+                // A dragged slide becomes a new group at the gap: refused (no indicator) if it can't leave its group.
+                if (e.DataTransfer.TryGetValue(SlideDragDropCustomDataFormat.Format) is { } slide)
+                {
+                    if (!SlideMoveService.CanExtract(Globals.Instance.MainViewModel.Playlist, slide.SourceItemUUID))
+                    {
+                        e.DragEffects = DragDropEffects.None;
+                        clearLastAdornerLayer();
+                        return;
+                    }
+                }
+                // Otherwise only allow if the dragged data contains text or filenames.
+                else if (!e.DataTransfer.Contains(DataFormat.Text)
                     && !e.DataTransfer.Contains(DataFormat.File)) {
                     //&& !e.Data.Contains(CustomFormat))
                     e.DragEffects = DragDropEffects.None;
@@ -185,6 +198,19 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 }
 
                 clearLastAdornerLayer();
+
+                if (e.DataTransfer.TryGetValue(SlideDragDropCustomDataFormat.Format) is { } slide)
+                {
+                    MessageBus.Current.SendMessage(new MoveSlideCommand()
+                    {
+                        SourceItemUUID = slide.SourceItemUUID,
+                        SourceSlideIndex = slide.SourceSlideIndex,
+                        SourceSlideIndices = slide.SourceSlideIndices,
+                        DestItemInsertIndex = lastHoveredIndex != -1
+                            ? lastHoveredIndex
+                            : Globals.Instance.MainViewModel.Playlist.Items.Count
+                    });
+                }
             }
 
             void DragLeave(object? sender, RoutedEventArgs e)

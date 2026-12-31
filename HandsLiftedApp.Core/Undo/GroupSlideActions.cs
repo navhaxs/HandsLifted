@@ -240,19 +240,34 @@ namespace HandsLiftedApp.Core.Undo
                 ? SelectedGroupItem(group, instance)
                 : null;
 
-            edit();
+            // PDF / PowerPoint / Google Slides groups make new slide objects when rebuilt, and for a moment the old
+            // index points at another page (or past the end). If this is the live item, hold its slide meanwhile.
+            var held = regenerate && previouslySelected != null && instance is ISlideHoldable { HeldSlide: null } h &&
+                       ReferenceEquals(instance.ParentPlaylist?.SelectedItem, instance)
+                ? h
+                : null;
+            if (held != null) held.HeldSlide = instance!.ActiveSlide;
 
-            if (!regenerate) return;
-            Regenerate(group);
-
-            if (instance != null && previouslySelected != null)
+            try
             {
-                var index = instance.Slides.IndexOf(previouslySelected);
-                if (index < 0 && previouslySelectedItem != null)
-                    index = group.Items.IndexOf(previouslySelectedItem);
-                if (index >= 0) instance.SelectedSlideIndex = index;
-                // the selected slide itself was removed: the index is kept, but never onto a hidden slide
-                else SlideVisibility.MoveSelectionOffHiddenSlide(instance);
+                edit();
+
+                if (!regenerate) return;
+                Regenerate(group);
+
+                if (instance != null && previouslySelected != null)
+                {
+                    var index = instance.Slides.IndexOf(previouslySelected);
+                    if (index < 0 && previouslySelectedItem != null)
+                        index = group.Items.IndexOf(previouslySelectedItem);
+                    if (index >= 0) instance.SelectedSlideIndex = index;
+                    // the selected slide itself was removed: the index is kept, but never onto a hidden slide
+                    else SlideVisibility.MoveSelectionOffHiddenSlide(instance);
+                }
+            }
+            finally
+            {
+                if (held != null) held.HeldSlide = null;
             }
         }
 
