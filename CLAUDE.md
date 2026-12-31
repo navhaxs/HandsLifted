@@ -98,6 +98,7 @@ A theme renders from layouts: `BaseSlideTheme.SlideLayout` / `SongTitleLayout` /
 - **JSON carries layouts as an XML string** (`LayoutsXml`; the built-in default theme lives in `appstate.json`): Newtonsoft cannot construct the abstract `SlideElement`. `CopyFrom` copies layouts deeply and keeps the target's `CustomSlide` objects. A new layout property must be added to `BaseSlideTheme.Layouts.cs`, `ThemeSnapshotExtensions.LayoutSlides` and `ThemeLayoutSet`.
 - **Designer drafts** (`ThemeLayoutDrafts`): an unsaved layout is edited as a draft made from `Resolve`. The first real change attaches it (all the type's layouts at once if the theme had none), so opening a layout saves nothing. A draft goes stale when the theme changes: ask `For` again and give the editor what it returns.
 - The designer hosts the custom slide editor with the theme's history (`CustomSlideEditor.HistoryProvider`, `ISlideEditHistory`), and limits the roles offered per layout (`Toolbar.AllowedRoles`).
+- **The main window's Designer panel does not edit layouts** (no room): `SlideThemeDesigner.PreviewOnly` shows each layout as a `SlideCanvas` preview (`ThemePreviewSpecBuilder`, never slide instances), redrawn 200 ms after the theme settles, plus "Open designer", which opens `SlideDesignerWindow` on the selected theme. Theme list and settings stay in the panel. The window opens maximized and refits the slide on every size change (the editor otherwise fits only once, at its first size).
 
 ---
 

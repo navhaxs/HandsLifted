@@ -7,6 +7,6 @@
 		xmlns:editor="using:HandsLiftedApp.Views.Editor"
 		xmlns:designer="clr-namespace:HandsLiftedApp.Core.Views.Designer"
 		xmlns:editors="clr-namespace:HandsLiftedApp.Core.Views.Editors"
-		Title="SlideDesignerWindow">
-	<designer:SlideThemeDesigner />
+		Title="SlideDesignerWindow" Width="1200" Height="750" WindowState="Maximized">
+	<designer:SlideThemeDesigner Name="Designer" />
 </Window>

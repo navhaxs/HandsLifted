@@ -294,6 +294,22 @@
             </ScrollViewer>
         </DockPanel>
         <Grid ColumnDefinitions="*, 240">
+            <!--  In place of the editor where there is no room for it (PreviewOnly)  -->
+            <DockPanel Grid.Column="0" IsVisible="False" Margin="8,4" Name="PreviewOnlyPanel">
+                <Button
+                    Click="OpenDesignerButton_OnClick"
+                    DockPanel.Dock="Top"
+                    HorizontalAlignment="Right"
+                    Name="OpenDesignerButton">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="OpenInNew" />
+                        <TextBlock Text="Open designer" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <!--  one preview per layout of the theme's type, filled from code  -->
+                <UniformGrid ColumnSpacing="12" Margin="0,6,0,0" Name="LayoutPreviews" Rows="1" />
+            </DockPanel>
+
             <!--  Layouts of the theme's type  -->
             <DockPanel Grid.Column="0" Name="LayoutPanel">
                 <DockPanel DockPanel.Dock="Top" Margin="8,4">

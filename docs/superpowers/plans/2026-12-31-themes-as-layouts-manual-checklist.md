@@ -16,7 +16,7 @@ Designer
 9. Edit each of the other layouts by dragging and resizing with the real mouse. (not done; boxes were resized through the number fields)
 10. Add a logo picture to a layout: it is copied into the media library and stored relative in the theme file. (not done: file dialog)
 11. Export a theme with layouts and a picture, import it again. (not done: file dialog)
-12. Docked designer (main window, "Designer" button) at the church machine's screen size: the editor is usable. (not done; see note below)
+12. Designer panel (main window, "Designer" button) at the church machine's screen size: theme list, a preview per layout and the theme settings are readable; "Open designer" opens the designer window on the same theme.
 
 Font weight
 20. On a theme layout and on a custom slide, pick a weight from the toolbar's weight button while typing in a box: typing carries on, Bold follows, each pick is one Undo.
@@ -33,4 +33,4 @@ Persistence
 18. Edit a file theme, restart: layouts, thumbnails and the scripture default are still there. Done.
 19. Edit the built-in default theme, exit from the app menu, restart: the layout is still there. Done.
 
-Note: in the docked designer the canvas is very small (about 5% zoom on a 1536x912 window). Use app menu > Slide Designer for real editing.
+Layouts are edited in the designer window ("Open designer" or app menu > Slide Designer).
