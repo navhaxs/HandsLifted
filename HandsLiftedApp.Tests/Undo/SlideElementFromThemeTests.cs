@@ -103,4 +103,25 @@ public class SlideElementFromThemeTests
         Assert.IsTrue(box.FromTheme);
         return Task.CompletedTask;
     });
+
+    [TestMethod]
+    public Task ABoxWithTextThatLosesItsRole_IsYours() => DispatcherTestThread.Run(() =>
+    {
+        var typed = new TextElement { Text = "Header", Role = TextRole.Header, FromTheme = true };
+        var empty = new TextElement { Text = "", Role = TextRole.Copyright, FromTheme = true };
+        var mine = new TextElement { Text = "Mine" };
+        var slide = SlideWith(typed, empty, mine);
+
+        SlideElementCommands.SetRole(slide, mine, TextRole.Header);
+
+        Assert.AreEqual(TextRole.None, typed.Role);
+        Assert.IsFalse(typed.FromTheme);
+
+        // nothing typed into it: still the theme's to remove
+        SlideElementCommands.SetRole(slide, mine, TextRole.Copyright);
+
+        Assert.AreEqual(TextRole.None, empty.Role);
+        Assert.IsTrue(empty.FromTheme);
+        return Task.CompletedTask;
+    });
 }

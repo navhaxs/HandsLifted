@@ -46,7 +46,13 @@ public static class SlideElementCommands
     {
         if (role != TextRole.None)
             foreach (var other in slide.SlideElements.OfType<TextElement>())
-                if (!ReferenceEquals(other, element) && other.Role == role) other.Role = TextRole.None;
+            {
+                if (ReferenceEquals(other, element) || other.Role != role) continue;
+                // one with text in it is the user's from now on: without its role, "Apply theme" would remove it
+                if (other.Text.Length > 0) other.FromTheme = false;
+                other.Role = TextRole.None;
+            }
+
         // as is a box they give a role
         element.FromTheme = false;
         element.Role = role;
