@@ -305,6 +305,16 @@ Boots the real `App` + real windows with `Avalonia.Headless` (real Skia renderin
 
 ---
 
+## Agent sessions: run the app with NDI off
+
+NDI listens on every network interface, so launching `HandsLiftedApp.Desktop.exe` raises a Windows Firewall prompt. In agent sessions keep NDI off for **every** launch of the real app, unless the task is actually to test NDI.
+
+- `tools\devtools.ps1 start` turns NDI off itself (sets `HANDSLIFTED_NO_NDI=1`); pass `-Ndi` to test NDI, and leave any Firewall prompt for the user.
+- `dotnet run` or starting the exe directly does not: set the variable in the same command as the launch (it may not survive between tool calls), e.g. `$env:HANDSLIFTED_NO_NDI = '1'; dotnet run --project HandsLiftedApp.Desktop`.
+- UI tests set it themselves (`NoNdi.cs`).
+
+---
+
 ## Live-app devtools service (`HandsLiftedApp.DevTools/`, `tools/devtools.ps1`)
 
 A Debug-only, in-process HTTP service for inspecting and driving the **running** app (our substitute for the Avalonia DevTools MCP). Use it after a UI change to look at and click through the real app, not just the headless tests.
