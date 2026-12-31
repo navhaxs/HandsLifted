@@ -143,6 +143,7 @@ namespace HandsLiftedApp.Core.Undo
             if (_slide.BackgroundArgb != target.Background) _slide.BackgroundArgb = target.Background;
             if (_slide.BackgroundGraphicFilePath != target.BackgroundGraphic)
                 _slide.BackgroundGraphicFilePath = target.BackgroundGraphic;
+            if (_slide.BackgroundOpacity != target.BackgroundOpacity) _slide.BackgroundOpacity = target.BackgroundOpacity;
 
             var elements = _slide.SlideElements;
 
@@ -224,20 +225,24 @@ namespace HandsLiftedApp.Core.Undo
     {
         public ArgbColor Background { get; }
         public string? BackgroundGraphic { get; }
+        public int BackgroundOpacity { get; }
         public IReadOnlyList<ElementState> Elements { get; }
         private readonly string _key;
 
-        private SlideSnapshot(ArgbColor background, string? graphic, IReadOnlyList<ElementState> elements)
+        private SlideSnapshot(ArgbColor background, string? graphic, int opacity,
+            IReadOnlyList<ElementState> elements)
         {
             Background = background;
             BackgroundGraphic = graphic;
+            BackgroundOpacity = opacity;
             Elements = elements;
-            _key = $"{background}|{graphic ?? "~"}|" + string.Join("\u0002", elements.Select(e => e.Key));
+            _key = $"{background}|{graphic ?? "~"}|{opacity}|" + string.Join("\u0002", elements.Select(e => e.Key));
         }
 
         public static SlideSnapshot Of(CustomSlide slide) => new(
             slide.BackgroundArgb,
             slide.BackgroundGraphicFilePath,
+            slide.BackgroundOpacity,
             slide.SlideElements.Select(ElementState.Of).ToList());
 
         public bool Equals(SlideSnapshot? other) => other != null && _key == other._key;
@@ -254,7 +259,8 @@ namespace HandsLiftedApp.Core.Undo
         public static string Describe(SlideSnapshot a, SlideSnapshot b)
         {
             var kinds = new List<string>();
-            if (a.Background != b.Background || a.BackgroundGraphic != b.BackgroundGraphic) kinds.Add("Change Background");
+            if (a.Background != b.Background || a.BackgroundGraphic != b.BackgroundGraphic
+                || a.BackgroundOpacity != b.BackgroundOpacity) kinds.Add("Change Background");
 
             if (a.Elements.Count < b.Elements.Count) kinds.Add("Add Element");
             else if (a.Elements.Count > b.Elements.Count) kinds.Add("Delete Element");
@@ -307,7 +313,9 @@ namespace HandsLiftedApp.Core.Undo
                 FontWeight = t.FontWeight, FontSize = t.FontSize, TextAlignment = t.TextAlignment,
                 VerticalAlignment = t.VerticalAlignment, Foreground = t.ForegroundArgb,
                 Background = t.BackgroundArgb, LineHeightEm = t.LineHeightEm,
-                Italic = t.Italic, Underline = t.Underline
+                Italic = t.Italic, Underline = t.Underline, Role = t.Role, ShadowEnabled = t.ShadowEnabled,
+                ShadowOffsetX = t.ShadowOffsetX, ShadowOffsetY = t.ShadowOffsetY, ShadowBlurRadius = t.ShadowBlurRadius,
+                Shadow = t.ShadowArgb, AutofitEnabled = t.AutofitEnabled, AutofitMinRatio = t.AutofitMinFontSizeRatio
             },
             ImageElement i => new ImageState { X = i.X, Y = i.Y, Width = i.Width, Height = i.Height, FilePath = i.FilePath },
             _ => throw new NotSupportedException($"Unknown slide element type {element.GetType().Name}")
@@ -326,7 +334,11 @@ namespace HandsLiftedApp.Core.Undo
                 if (ta.Foreground != tb.Foreground || ta.Background != tb.Background) kinds.Add("Change Colour");
                 if (ta.FontFamily != tb.FontFamily || ta.FontWeight != tb.FontWeight || ta.FontSize != tb.FontSize
                     || ta.TextAlignment != tb.TextAlignment || ta.VerticalAlignment != tb.VerticalAlignment
-                    || ta.LineHeightEm != tb.LineHeightEm || ta.Italic != tb.Italic || ta.Underline != tb.Underline)
+                    || ta.LineHeightEm != tb.LineHeightEm || ta.Italic != tb.Italic || ta.Underline != tb.Underline
+                    || ta.Role != tb.Role || ta.ShadowEnabled != tb.ShadowEnabled || ta.ShadowOffsetX != tb.ShadowOffsetX
+                    || ta.ShadowOffsetY != tb.ShadowOffsetY || ta.ShadowBlurRadius != tb.ShadowBlurRadius
+                    || ta.Shadow != tb.Shadow || ta.AutofitEnabled != tb.AutofitEnabled
+                    || ta.AutofitMinRatio != tb.AutofitMinRatio)
                     kinds.Add("Format Text");
             }
             else if (a is ImageState ia && b is ImageState ib && ia.FilePath != ib.FilePath)
@@ -356,9 +368,17 @@ namespace HandsLiftedApp.Core.Undo
         public decimal LineHeightEm { get; init; }
         public bool Italic { get; init; }
         public bool Underline { get; init; }
+        public TextRole Role { get; init; }
+        public bool ShadowEnabled { get; init; }
+        public decimal ShadowOffsetX { get; init; }
+        public decimal ShadowOffsetY { get; init; }
+        public decimal ShadowBlurRadius { get; init; }
+        public ArgbColor Shadow { get; init; }
+        public bool AutofitEnabled { get; init; }
+        public decimal AutofitMinRatio { get; init; }
 
         public override string Key =>
-            $"T|{X}|{Y}|{Width}|{Height}|{Text.Length}:{Text}|{FontFamily}|{(int)FontWeight}|{FontSize}|{TextAlignment}|{VerticalAlignment}|{Foreground}|{Background}|{LineHeightEm}|{Italic}|{Underline}";
+            $"T|{X}|{Y}|{Width}|{Height}|{Text.Length}:{Text}|{FontFamily}|{(int)FontWeight}|{FontSize}|{TextAlignment}|{VerticalAlignment}|{Foreground}|{Background}|{LineHeightEm}|{Italic}|{Underline}|{Role}|{ShadowEnabled}|{ShadowOffsetX}|{ShadowOffsetY}|{ShadowBlurRadius}|{Shadow}|{AutofitEnabled}|{AutofitMinRatio}";
 
         public override bool AppliesTo(SlideElement element) => element is TextElement;
         public override SlideElement Create()
@@ -383,6 +403,14 @@ namespace HandsLiftedApp.Core.Undo
             if (t.LineHeightEm != LineHeightEm) t.LineHeightEm = LineHeightEm;
             if (t.Italic != Italic) t.Italic = Italic;
             if (t.Underline != Underline) t.Underline = Underline;
+            if (t.Role != Role) t.Role = Role;
+            if (t.ShadowEnabled != ShadowEnabled) t.ShadowEnabled = ShadowEnabled;
+            if (t.ShadowOffsetX != ShadowOffsetX) t.ShadowOffsetX = ShadowOffsetX;
+            if (t.ShadowOffsetY != ShadowOffsetY) t.ShadowOffsetY = ShadowOffsetY;
+            if (t.ShadowBlurRadius != ShadowBlurRadius) t.ShadowBlurRadius = ShadowBlurRadius;
+            if (t.ShadowArgb != Shadow) t.ShadowArgb = Shadow;
+            if (t.AutofitEnabled != AutofitEnabled) t.AutofitEnabled = AutofitEnabled;
+            if (t.AutofitMinFontSizeRatio != AutofitMinRatio) t.AutofitMinFontSizeRatio = AutofitMinRatio;
         }
     }
 

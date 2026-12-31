@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Net.Mime;
@@ -53,7 +54,17 @@ namespace HandsLiftedApp.Data.Data.Models.Slides
             get => _backgroundGraphicFilePath;
             set => this.RaiseAndSetIfChanged(ref _backgroundGraphicFilePath, value);
         }
-        
+
+        private int _backgroundOpacity = 100;
+
+        /// <summary>How strongly the background graphic shows over the background colour, 0-100.</summary>
+        [DataMember]
+        public int BackgroundOpacity
+        {
+            get => _backgroundOpacity;
+            set => this.RaiseAndSetIfChanged(ref _backgroundOpacity, Math.Clamp(value, 0, 100));
+        }
+
         public override string? ToString()
         {
             var stringBuilder = new StringBuilder();
