@@ -57,6 +57,13 @@ namespace HandsLiftedApp.Core.Models.Library
         /// <summary>Always called after a save attempt (success or failure) to restore in-memory state.</summary>
         protected abstract void AfterSave(T item, object? token);
 
+        /// <summary>
+        /// The object actually serialised: the item itself by default. A type whose disk form differs
+        /// from its in-memory form can return a rewritten copy here instead of mutating the shared
+        /// live object (mutating it would raise change notifications, and so re-trigger a save).
+        /// </summary>
+        protected virtual T SerializableCopy(T item, string libraryDirectory) => item;
+
         public T? Resolve(Guid id) => _byId.TryGetValue(id, out var entry) ? entry.Item : null;
 
         /// <summary>
@@ -211,10 +218,11 @@ namespace HandsLiftedApp.Core.Models.Library
             {
                 token = BeforeSave(item, libraryDirectory);
 
+                var toWrite = SerializableCopy(item, libraryDirectory);
                 var serializer = new XmlSerializer(typeof(T));
                 using (var stream = new FileStream(filePath, FileMode.Create))
                 {
-                    serializer.Serialize(stream, item);
+                    serializer.Serialize(stream, toWrite);
                 }
             }
             catch (Exception ex)

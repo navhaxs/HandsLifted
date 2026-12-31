@@ -83,7 +83,7 @@ namespace HandsLiftedApp.Core
         /// from an add path that predates it — would otherwise be written as
         /// <c>..\..\Users\someone\sermon.pdf</c>, which looks portable but is not.
         /// </summary>
-        private static string? ToRelativePathIfUnderMediaLibrary(string? path)
+        internal static string? ToRelativePathIfUnderMediaLibrary(string? path)
         {
             if (path == null || !Path.IsPathFullyQualified(path))
             {
