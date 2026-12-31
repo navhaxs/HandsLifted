@@ -126,6 +126,14 @@ namespace HandsLiftedApp.Core.Undo
 
         private void OnChanged()
         {
+            if (ExternalSlideEdit.IsEditing(_slide))
+            {
+                // Not this editor's edit. Its steps hold whole-slide states and would take it back: drop them.
+                _last = SlideSnapshot.Of(_slide);
+                _stack.Clear();
+                return;
+            }
+
             if (_stack.IsApplying || _batchDepth > 0) return;
             Flush(null);
         }
@@ -143,33 +151,7 @@ namespace HandsLiftedApp.Core.Undo
 
         private void Write(SlideSnapshot target)
         {
-            if (_slide.BackgroundArgb != target.Background) _slide.BackgroundArgb = target.Background;
-            if (_slide.BackgroundGraphicFilePath != target.BackgroundGraphic)
-                _slide.BackgroundGraphicFilePath = target.BackgroundGraphic;
-            if (_slide.BackgroundOpacity != target.BackgroundOpacity) _slide.BackgroundOpacity = target.BackgroundOpacity;
-
-            var elements = _slide.SlideElements;
-
-            // same kind at the same position: update in place; otherwise replace; then trim or extend
-            for (var i = 0; i < target.Elements.Count; i++)
-            {
-                var t = target.Elements[i];
-                if (i < elements.Count && t.AppliesTo(elements[i]))
-                {
-                    t.CopyTo(elements[i]);
-                }
-                else if (i < elements.Count)
-                {
-                    elements[i] = t.Create();
-                }
-                else
-                {
-                    elements.Add(t.Create());
-                }
-            }
-
-            while (elements.Count > target.Elements.Count) elements.RemoveAt(elements.Count - 1);
-
+            target.WriteTo(_slide);
             _last = SlideSnapshot.Of(_slide);
         }
     }
@@ -249,6 +231,37 @@ namespace HandsLiftedApp.Core.Undo
             slide.BackgroundGraphicFilePath,
             slide.BackgroundOpacity,
             slide.SlideElements.Select(ElementState.Of).ToList());
+
+        /// <summary>Makes <paramref name="slide"/> match this state, changing only what differs.</summary>
+        public void WriteTo(CustomSlide slide)
+        {
+            if (slide.BackgroundArgb != Background) slide.BackgroundArgb = Background;
+            if (slide.BackgroundGraphicFilePath != BackgroundGraphic)
+                slide.BackgroundGraphicFilePath = BackgroundGraphic;
+            if (slide.BackgroundOpacity != BackgroundOpacity) slide.BackgroundOpacity = BackgroundOpacity;
+
+            var elements = slide.SlideElements;
+
+            // same kind at the same position: update in place; otherwise replace; then trim or extend
+            for (var i = 0; i < Elements.Count; i++)
+            {
+                var t = Elements[i];
+                if (i < elements.Count && t.AppliesTo(elements[i]))
+                {
+                    t.CopyTo(elements[i]);
+                }
+                else if (i < elements.Count)
+                {
+                    elements[i] = t.Create();
+                }
+                else
+                {
+                    elements.Add(t.Create());
+                }
+            }
+
+            while (elements.Count > Elements.Count) elements.RemoveAt(elements.Count - 1);
+        }
 
         public bool Equals(SlideSnapshot? other) => other != null && _key == other._key;
         public override bool Equals(object? obj) => Equals(obj as SlideSnapshot);
