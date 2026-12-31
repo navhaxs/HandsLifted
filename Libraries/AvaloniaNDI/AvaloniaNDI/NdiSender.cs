@@ -34,8 +34,20 @@ namespace AvaloniaNDI
         private bool _available;
         private bool _disposed;
 
+        /// <summary>
+        /// Environment variable that, set to anything, keeps senders inert and the native library unloaded. NDI listens
+        /// on every network interface, which headless tests must not do.
+        /// </summary>
+        public const string DisableVariable = "HANDSLIFTED_NO_NDI";
+
         public NdiSender()
         {
+            if (Environment.GetEnvironmentVariable(DisableVariable) is { Length: > 0 })
+            {
+                Log.Information("[NDI] Sender disabled by {Variable}", DisableVariable);
+                return;
+            }
+
             try
             {
                 _available = NDIlib.initialize();
