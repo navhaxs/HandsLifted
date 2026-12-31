@@ -201,6 +201,15 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         /// </summary>
         private void CommitInlineEdit() => VisualEditor.CommitEdit();
 
+        /// <summary>
+        /// Commits any inline edit and deselects, for a host about to change or cover the slide.
+        /// </summary>
+        internal void EndEditing()
+        {
+            CommitInlineEdit();
+            ListBox.SelectedItem = null;
+        }
+
         /// <summary>Add Image: asks for the picture first (an empty image box draws nothing and looks broken).</summary>
         private Task AddImageAsync() => AddImageAsync(
             () => SelectFilePicker("Add Image"),

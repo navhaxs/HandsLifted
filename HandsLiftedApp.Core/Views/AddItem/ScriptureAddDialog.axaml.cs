@@ -156,11 +156,9 @@ namespace HandsLiftedApp.Core.Views
         // Avalonia 12's RadioButton/ToggleButton only exposes IsCheckedChanged (no WPF-style
         // Checked/Unchecked events), and it fires twice per group toggle: once when the clicked
         // radio becomes checked while the sibling is still stale-checked, and again when the
-        // group manager unchecks the sibling (see SlideThemeDesigner.axaml.cs's
-        // PreviewModeToggle_OnChecked for the same pattern).
+        // group manager unchecks the sibling.
         //
-        // Unlike SlideThemeDesigner's idempotent visibility toggles, this handler's side effects
-        // are NOT safe to re-run on both firings: TryReadPickModeValues/ReferenceTextBox.Text
+        // This handler's side effects are NOT safe to re-run on both firings: TryReadPickModeValues/ReferenceTextBox.Text
         // assignment kicks off a real async validation (_store.LoadBookAsync) via
         // OnReferenceTextChanged, and the Pick-branch resync reads/writes _state. Re-entering a
         // branch on the "wrong" (unchecking) firing — where the OTHER radio's IsChecked is still

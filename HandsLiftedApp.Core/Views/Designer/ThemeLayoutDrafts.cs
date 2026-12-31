@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Xml.Serialization;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Undo;
@@ -96,6 +98,48 @@ public sealed class ThemeLayoutDrafts : IDisposable
             Of(ThemeLayoutKind.Stanza, theme.StanzaLayout),
             Of(ThemeLayoutKind.FirstSlide, theme.FirstSlideLayout),
             Of(ThemeLayoutKind.FollowingSlides, theme.FollowingSlidesLayout));
+    }
+
+    /// <summary>
+    /// Fills a layout from another of the same theme: its background and everything that is not a placeholder, with
+    /// <paramref name="into"/>'s own placeholder boxes left as they are. What is in front of the source's placeholders
+    /// stays in front; the rest goes behind.
+    /// </summary>
+    public static void CopyLayout(CustomSlide from, CustomSlide into)
+    {
+        static bool IsPlaceholder(SlideElement element) => element is TextElement { Role: not TextRole.None };
+
+        var source = Clone(from).SlideElements.ToList();
+        var frontmost = source.FindIndex(IsPlaceholder);
+        var inFront = source.Take(Math.Max(frontmost, 0)).ToList();
+        var behind = source.Skip(inFront.Count).Where(e => !IsPlaceholder(e));
+        var elements = inFront.Concat(into.SlideElements.Where(IsPlaceholder)).Concat(behind).ToList();
+
+        into.BackgroundArgb = from.BackgroundArgb;
+        into.BackgroundGraphicFilePath = from.BackgroundGraphicFilePath;
+        into.BackgroundOpacity = from.BackgroundOpacity;
+
+        // compared first: emptying and refilling an unchanged draft would save it
+        if (SameElements(into.SlideElements, elements)) return;
+        into.SlideElements.Clear();
+        foreach (var element in elements) into.SlideElements.Add(element);
+    }
+
+    private static bool SameElements(IEnumerable<SlideElement> current, IEnumerable<SlideElement> wanted)
+    {
+        static SlideSnapshot Of(IEnumerable<SlideElement> elements) =>
+            SlideSnapshot.Of(new CustomSlide { SlideElements = new ObservableCollection<SlideElement>(elements) });
+
+        return Of(current).Equals(Of(wanted));
+    }
+
+    private static CustomSlide Clone(CustomSlide slide)
+    {
+        var serializer = new XmlSerializer(typeof(CustomSlide));
+        using var writer = new StringWriter();
+        serializer.Serialize(writer, slide);
+        using var reader = new StringReader(writer.ToString());
+        return (CustomSlide)serializer.Deserialize(reader)!;
     }
 
     private static CustomSlide? Saved(BaseSlideTheme theme, ThemeLayoutKind kind) =>
