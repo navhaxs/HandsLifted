@@ -13,7 +13,7 @@ using Newtonsoft.Json;
 namespace HandsLiftedApp.Data.SlideTheme
 {
     [Serializable]
-    public class BaseSlideTheme : ReactiveObject
+    public partial class BaseSlideTheme : ReactiveObject
     {
         private Guid _id = Guid.NewGuid();
 
@@ -544,11 +544,14 @@ namespace HandsLiftedApp.Data.SlideTheme
             // copying them would overwrite what was just copied: any weight other than Normal/Bold became Normal
             // and Oblique became Normal. The real properties carry all the data; skip the views.
             foreach (var prop in GetType().GetProperties().Where(p =>
-                         p.CanWrite && p.CanRead && !p.Name.StartsWith("Calculated", StringComparison.Ordinal)))
+                         p.CanWrite && p.CanRead && !p.Name.StartsWith("Calculated", StringComparison.Ordinal)
+                         && !IsLayoutProperty(p.Name))) // references: copied deeply below
                 prop.SetValue(this, prop.GetValue(other));
 
             foreach (var field in GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
                 field.SetValue(this, field.GetValue(other));
+
+            CopyLayoutsFrom(other);
         }
     }
 }
