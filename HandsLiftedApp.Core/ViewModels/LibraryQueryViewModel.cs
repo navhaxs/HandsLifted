@@ -64,6 +64,20 @@ namespace HandsLiftedApp.Core.ViewModels
         public SlideBlockLibrary? ActiveSlideBlockLibrary =>
             _libraries.OfType<SlideBlockLibrary>().FirstOrDefault();
 
+        /// <summary>True when the selected library holds slide blocks (the pane then shows block previews, not songs).</summary>
+        public bool IsSlideBlockLibrary => ActiveSlideBlockLibrary != null && ActiveSongLibrary == null;
+
+        public bool IsSongLibrary => !IsSlideBlockLibrary;
+
+        private SlideBlockItem? _selectedSlideBlock;
+
+        /// <summary>The live, shared block behind the selected library row (slide block libraries only).</summary>
+        public SlideBlockItem? SelectedSlideBlock
+        {
+            get => _selectedSlideBlock;
+            set => this.RaiseAndSetIfChanged(ref _selectedSlideBlock, value);
+        }
+
         public LibraryQueryViewModel()
         {
             var sampleItems = new List<LibraryItem>
@@ -108,8 +122,14 @@ namespace HandsLiftedApp.Core.ViewModels
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .ToProperty(this, x => x.SelectedLibraryItemPreview);
 
+            // Blocks resolve through the index (the same live object the playlists show), never by re-reading the file.
             this.WhenAnyValue(x => x.SelectedLibraryItem)
-                .Where(item => item != null)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
+                .Subscribe(item => SelectedSlideBlock =
+                    item != null && IsSlideBlockLibrary ? ActiveSlideBlockLibrary!.Resolve(item) : null);
+
+            this.WhenAnyValue(x => x.SelectedLibraryItem)
+                .Where(item => item != null && !IsSlideBlockLibrary)
                 .ObserveOn(RxSchedulers.TaskpoolScheduler)
                 .Select(item => CreateItem.GenerateItem(item.FullFilePath) as SongItem)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)

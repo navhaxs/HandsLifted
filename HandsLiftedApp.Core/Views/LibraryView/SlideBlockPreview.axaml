@@ -1,0 +1,79 @@
+<UserControl
+    d:DesignHeight="450"
+    d:DesignWidth="300"
+    mc:Ignorable="d"
+    x:Class="HandsLiftedApp.Core.Views.LibraryView.SlideBlockPreview"
+    x:Name="Root"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+    xmlns:common="clr-namespace:HandsLiftedApp.Common;assembly=HandsLiftedApp.Common"
+    xmlns:customSlide="clr-namespace:HandsLiftedApp.Core.Render.CustomSlide"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:items="clr-namespace:HandsLiftedApp.Data.Models.Items;assembly=HandsLiftedApp.Data"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <StackPanel
+            DockPanel.Dock="Bottom"
+            HorizontalAlignment="Right"
+            Margin="1"
+            Orientation="Horizontal">
+            <Button
+                Click="EditButton_OnClick"
+                Content="Edit slide block"
+                Padding="16"
+                VerticalAlignment="Bottom"
+                x:Name="EditButton" />
+            <Grid Width="1" />
+            <Button
+                Click="AddToPlaylistButton_OnClick"
+                Content="Add to playlist"
+                Padding="16"
+                VerticalAlignment="Bottom"
+                x:Name="AddToPlaylistButton" />
+        </StackPanel>
+        <ScrollViewer>
+            <StackPanel>
+                <TextBlock
+                    FontSize="20"
+                    Margin="6"
+                    Text="{Binding ElementName=Root, Path=Block.Title}"
+                    x:Name="BlockTitle" />
+                <TextBlock
+                    IsVisible="{Binding ElementName=Root, Path=Block, Converter={x:Static ObjectConverters.IsNull}}"
+                    Margin="6"
+                    Opacity="0.6"
+                    Text="Select a slide block" />
+                <ItemsControl ItemsSource="{Binding ElementName=Root, Path=Block.Items}" Margin="6" x:Name="SlideStrip">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <common:MyTemplateSelector>
+                            <DataTemplate x:DataType="items:MediaGroupItem+MediaItem" x:Key="MediaItem">
+                                <Viewbox Height="64" Margin="2">
+                                    <Grid Background="Black" Height="720" Width="1280">
+                                        <Image
+                                            HorizontalAlignment="Stretch"
+                                            RenderOptions.BitmapInterpolationMode="HighQuality"
+                                            VerticalAlignment="Stretch"
+                                            asyncImageLoader:ImageLoader.Source="{Binding SourceMediaFilePath}" />
+                                    </Grid>
+                                </Viewbox>
+                            </DataTemplate>
+                            <DataTemplate x:DataType="items:MediaGroupItem+SlideItem" x:Key="SlideItem">
+                                <customSlide:CustomSlideThumbnail
+                                    DataContext="{Binding SlideData}"
+                                    Height="64"
+                                    Margin="2"
+                                    RenderWidth="256" />
+                            </DataTemplate>
+                        </common:MyTemplateSelector>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

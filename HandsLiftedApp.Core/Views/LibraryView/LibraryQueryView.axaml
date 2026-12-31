@@ -35,6 +35,7 @@
                         <ListBox
                             BorderThickness="0"
                             ContextRequested="SongListBox_ContextRequested"
+                            DoubleTapped="LibraryList_OnDoubleTapped"
                             HorizontalAlignment="Stretch"
                             ItemsSource="{Binding SearchResults}"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -76,8 +77,18 @@
                     <Button
                         Click="AddItem_OnClick"
                         HorizontalAlignment="Right"
+                        IsVisible="{Binding IsSongLibrary}"
                         VerticalAlignment="Bottom">
                         Add new song
+                    </Button>
+
+                    <Button
+                        Click="AddItem_OnClick"
+                        HorizontalAlignment="Right"
+                        IsVisible="{Binding IsSlideBlockLibrary}"
+                        VerticalAlignment="Bottom"
+                        x:Name="AddSlideBlockButton">
+                        New slide block
                     </Button>
 
                 </Grid>
@@ -87,8 +98,14 @@
                 <!--  preview pane  -->
                 <libraryView:SongPreview
                     Grid.Column="2"
+                    IsVisible="{Binding IsSongLibrary}"
                     LibraryItem="{Binding SelectedLibraryItem}"
                     SongItem="{Binding SelectedSongItem}" />
+                <libraryView:SlideBlockPreview
+                    Block="{Binding SelectedSlideBlock}"
+                    Grid.Column="2"
+                    IsVisible="{Binding IsSlideBlockLibrary}"
+                    LibraryItem="{Binding SelectedLibraryItem}" />
             </Grid>
         </Grid>
     </DockPanel>

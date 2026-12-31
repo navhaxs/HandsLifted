@@ -167,6 +167,8 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
+                    if (groupItem is SlideBlockItemInstance block1) { OpenBlockEditorInstead(block1); return; }
+
                     if (groupItem is MediaGroupItem group and IItemInstance)
                     {
                         // The marked slides if this one is marked, else just this one. One undo step; rebuilds the
@@ -192,6 +194,7 @@ public class MainViewModel : ViewModelBase
             try
             {
                 var slide = (Slide)parameters.ElementAt(0);
+                if (parameters.ElementAt(1) is SlideBlockItemInstance block2) { OpenBlockEditorInstead(block2); return; }
                 if (parameters.ElementAt(1) is not MediaGroupItem group || group is not IItemInstance) return;
 
                 // The clicked slide decides the direction for every marked slide (the menu showed "Hide" or "Unhide"
@@ -226,6 +229,8 @@ public class MainViewModel : ViewModelBase
                 {
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
+
+                    if (groupItem is SlideBlockItemInstance block3) { OpenBlockEditorInstead(block3); return; }
 
                     if (groupItem is MediaGroupItem group and IItemInstance groupInstance)
                     {
@@ -297,6 +302,8 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
+                    if (groupItem is SlideBlockItemInstance block4) { OpenBlockEditorInstead(block4); return; }
+
                     if (groupItem is MediaGroupItem group and IItemInstance)
                     {
                         // Copies of the marked slides (or just this one) go in as one block right after the last of them.
@@ -322,6 +329,7 @@ public class MainViewModel : ViewModelBase
             try
             {
                 var slide = (Slide)parameters.ElementAt(0);
+                if (parameters.ElementAt(1) is SlideBlockItemInstance block5) { OpenBlockEditorInstead(block5); return; }
                 if (parameters.ElementAt(1) is not MediaGroupItem group) return;
 
                 var index = group is MediaGroupItemInstance mgi
@@ -920,6 +928,16 @@ public class MainViewModel : ViewModelBase
     public ReactiveCommand<object, Unit> SlideSplitFromHere { get; }
     /// <summary>The app-wide marked slides, exposed so the slide context menu (in HandsLiftedApp.Controls, which cannot see Core) can bind its headers and visibility through the window's DataContext.</summary>
     public SlideMarks SlideMarks => SlideMarks.Instance;
+
+    /// <summary>
+    /// A slide block's slides are shared by every playlist that uses it, so a structural edit started from a playlist's
+    /// slide menu (delete, duplicate, hide, change media, split) opens the block's editor instead, where it is visible
+    /// to the user as a shared change and has its own undo.
+    /// </summary>
+    private static void OpenBlockEditorInstead(SlideBlockItemInstance instance)
+    {
+        if (instance.ResolvedBlock is { } block) SlideBlockEditorWindow.Open(block);
+    }
 
     public ReactiveCommand<object, Unit> DeleteSlideCommand { get; }
     public ReactiveCommand<object, Unit> DeleteItemCommand { get; }

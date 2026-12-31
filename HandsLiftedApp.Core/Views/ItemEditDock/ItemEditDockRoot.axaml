@@ -261,6 +261,14 @@
                         </itemEditDock:ItemEditMenuButton>
                     </StackPanel>
                 </DataTemplate>
+                <!-- A slide block's timer, loop flag and slides live in the block (edited in its own window), so this
+                     shows only the Edit button, which opens that window. -->
+                <DataTemplate x:DataType="items1:SlideBlockItemInstance" x:Key="SlideBlockItemInstance">
+                    <StackPanel Orientation="Horizontal">
+                        <itemEditDock:ItemAutoplayIndicator />
+                        <itemEditDock:ItemEditMenuButton />
+                    </StackPanel>
+                </DataTemplate>
                 <DataTemplate x:DataType="items1:MediaGroupItemInstance" x:Key="MediaGroupItemInstance">
                     <StackPanel Orientation="Horizontal">
                         <itemEditDock:ItemAutoplayIndicator />

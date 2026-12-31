@@ -45,6 +45,12 @@ namespace HandsLiftedApp.Core.Views.ItemEditDock
                     songEditorWindow.Show();
                     return;
                 }
+                // before MediaGroupItemInstance, which it derives from: a block opens its own editor, never a copy
+                case SlideBlockItemInstance slideBlockInstance:
+                {
+                    if (slideBlockInstance.ResolvedBlock is { } block) SlideBlockEditorWindow.Open(block);
+                    return;
+                }
                 case MediaGroupItemInstance mediaGroupItemInstance:
                 {
                     GenericContentEditorWindow editorWindow =

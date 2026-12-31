@@ -13,6 +13,7 @@ using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.ViewModels.Editor;
 using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Core.Views.Editors;
+using HandsLiftedApp.Data.Models.Items;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Views.LibraryView
@@ -89,9 +90,16 @@ namespace HandsLiftedApp.Core.Views.LibraryView
             }
         }
         
-        private void AddItem_OnClick(object? sender, RoutedEventArgs e)
+        private async void AddItem_OnClick(object? sender, RoutedEventArgs e)
         {
             if (DataContext is not LibraryQueryViewModel vm) return;
+
+            if (vm.IsSlideBlockLibrary)
+            {
+                await NewSlideBlockAsync(vm.ActiveSlideBlockLibrary!);
+                return;
+            }
+
             var songLibrary = vm.ActiveSongLibrary;
             if (songLibrary == null) return;
 
@@ -105,12 +113,54 @@ namespace HandsLiftedApp.Core.Views.LibraryView
             editor.Show();
         }
 
+        /// <summary>Asks for a title, writes a new empty block into the library and opens it in the editor.</summary>
+        private async System.Threading.Tasks.Task NewSlideBlockAsync(SlideBlockLibrary library)
+        {
+            var title = "New slide block";
+            if (TopLevel.GetTopLevel(this) is Window parent)
+            {
+                var dialog = new RenameDialog(title);
+                await dialog.ShowDialog(parent);
+                if (dialog.ResultName == null) return;
+                title = dialog.ResultName;
+            }
+
+            var block = new SlideBlockItem { Title = title };
+            try
+            {
+                library.CreateFile(block);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to create slide block {Title} in {Directory}", title, library.Config.Directory);
+                return;
+            }
+
+            SlideBlockEditorWindow.Open(block);
+        }
+
+        private void LibraryList_OnDoubleTapped(object? sender, TappedEventArgs e)
+        {
+            if (DataContext is not LibraryQueryViewModel { IsSlideBlockLibrary: true } vm) return;
+            if (GetClickedItem(e.Source) is not { } item) return;
+            if (vm.ActiveSlideBlockLibrary!.Resolve(item) is { } block) SlideBlockEditorWindow.Open(block);
+        }
+
         private SongLibrary? GetSongLibrary() =>
             (DataContext as LibraryQueryViewModel)?.ActiveSongLibrary;
 
+        /// <summary>Whichever library (songs or slide blocks) this list shows.</summary>
+        private Library? GetActiveLibrary() =>
+            (DataContext as LibraryQueryViewModel) is { } vm
+                ? (Library?)vm.ActiveSongLibrary ?? vm.ActiveSlideBlockLibrary
+                : null;
+
         private static LibraryItem? GetClickedItem(object? sender)
         {
-            return sender is Control { DataContext: LibraryItem item } ? item : null;
+            // walk up from the clicked visual to the row that carries the LibraryItem
+            for (var node = sender as StyledElement; node != null; node = node.Parent)
+                if (node is Control { DataContext: LibraryItem item }) return item;
+            return null;
         }
 
         private ContextMenu? _emptySpaceMenu;
@@ -140,7 +190,7 @@ namespace HandsLiftedApp.Core.Views.LibraryView
 
         private void RefreshLibrary_OnClick(object? sender, RoutedEventArgs e)
         {
-            GetSongLibrary()?.TriggerRefresh();
+            GetActiveLibrary()?.TriggerRefresh();
         }
 
         private async void DeleteItem_OnClick(object? sender, RoutedEventArgs e)
@@ -157,7 +207,7 @@ namespace HandsLiftedApp.Core.Views.LibraryView
             try
             {
                 File.Delete(item.FullFilePath);
-                GetSongLibrary()?.TriggerRefresh();
+                GetActiveLibrary()?.TriggerRefresh();
             }
             catch (Exception ex)
             {
@@ -169,6 +219,26 @@ namespace HandsLiftedApp.Core.Views.LibraryView
         {
             var item = GetClickedItem(sender);
             if (item == null || !File.Exists(item.FullFilePath)) return;
+
+            // A copied block file would carry the original's id, so both rows would edit one block: make a real copy.
+            if (DataContext is LibraryQueryViewModel { IsSlideBlockLibrary: true } blockVm
+                && blockVm.ActiveSlideBlockLibrary!.Resolve(item) is { } original)
+            {
+                try
+                {
+                    var copy = (SlideBlockItem)original.Clone();
+                    copy.UUID = Guid.NewGuid();
+                    copy.Title = original.Title + " (Copy)";
+                    blockVm.ActiveSlideBlockLibrary.CreateFile(copy);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Failed to duplicate slide block {Path}", item.FullFilePath);
+                }
+
+                return;
+            }
+
             var dir = Path.GetDirectoryName(item.FullFilePath)!;
             var nameNoExt = Path.GetFileNameWithoutExtension(item.FullFilePath);
             var ext = Path.GetExtension(item.FullFilePath);
@@ -179,7 +249,7 @@ namespace HandsLiftedApp.Core.Views.LibraryView
             try
             {
                 File.Copy(item.FullFilePath, dest);
-                GetSongLibrary()?.TriggerRefresh();
+                GetActiveLibrary()?.TriggerRefresh();
             }
             catch (Exception ex)
             {
@@ -208,7 +278,7 @@ namespace HandsLiftedApp.Core.Views.LibraryView
             try
             {
                 File.Move(item.FullFilePath, newPath);
-                GetSongLibrary()?.TriggerRefresh();
+                GetActiveLibrary()?.TriggerRefresh();
             }
             catch (Exception ex)
             {

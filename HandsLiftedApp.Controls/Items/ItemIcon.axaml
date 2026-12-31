@@ -36,6 +36,9 @@
                 <DataTemplate x:Key="MediaGroupItemInstance">
                     <material:MaterialIcon Kind="ImageMultiple" />
                 </DataTemplate>
+                <DataTemplate x:Key="SlideBlockItemInstance">
+                    <material:MaterialIcon Kind="ViewCarousel" />
+                </DataTemplate>
                 <DataTemplate x:Key="SlidesGroupItemInstance">
                     <material:MaterialIcon Kind="ImageMultiple" />
                 </DataTemplate>
