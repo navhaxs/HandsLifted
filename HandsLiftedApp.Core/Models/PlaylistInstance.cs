@@ -220,16 +220,13 @@ namespace HandsLiftedApp.Core.Models
                 .Subscribe(addItemToPlaylistMessage =>
                 {
                     int insertAt = addItemToPlaylistMessage.insertIndex ?? Items.Count;
-                    var itemsToInsert = addItemToPlaylistMessage.filePaths;
-                    itemsToInsert.Reverse();
-                    // todo: smart logic
-                    // for multiple files, if all are media type, combine into single new group
-                    // else process each file separately
-                    // and insert at INDEX
-                    // One drop of several files is one undo step. (Files already copied into the media
-                    // library stay there on undo - undo reverts the playlist, not the file system.)
-                    using var undoStep = UndoStack.BeginTransaction(itemsToInsert.Count == 1 ? "Add Item" : "Add Items");
-                    foreach (var filePath in itemsToInsert)
+                    if (insertAt < 0) insertAt = Items.Count;
+
+                    // All the media files of one drop share a single new group, placed where the first of
+                    // them was; every other file becomes an item of its own.
+                    var newItems = new List<Item>();
+                    MediaGroupItem? mediaGroup = null;
+                    foreach (var filePath in addItemToPlaylistMessage.filePaths)
                     {
                         string localizedFilePath;
                         try
@@ -245,19 +242,39 @@ namespace HandsLiftedApp.Core.Models
                         }
 
                         var newItem = CreateItem.GenerateItem(localizedFilePath);
-                        if (newItem != null)
-                        {
-                            var newItemInstance = ItemInstanceFactory.ToItemInstance(newItem, this);
-                            UndoStack.Execute(new InsertPlaylistItemAction(this, newItemInstance,
-                                insertAt >= 0 ? insertAt : Items.Count));
+                        if (newItem == null) continue;
 
-                            if (newItemInstance is IItemSyncable instance)
+                        // exact type: slide blocks, PDFs etc. derive from MediaGroupItem but stay separate
+                        if (newItem.GetType() == typeof(MediaGroupItem))
+                        {
+                            var media = (MediaGroupItem)newItem;
+                            if (mediaGroup != null)
                             {
-                                instance.Sync();
+                                foreach (var groupItem in media.Items) mediaGroup.Items.Add(groupItem);
+                                mediaGroup.Title = "New media group";
+                                continue;
                             }
+
+                            mediaGroup = media;
+                        }
+
+                        newItems.Add(newItem);
+                    }
+
+                    // One drop of several files is one undo step. (Files already copied into the media
+                    // library stay there on undo - undo reverts the playlist, not the file system.)
+                    using var undoStep = UndoStack.BeginTransaction(newItems.Count == 1 ? "Add Item" : "Add Items");
+                    for (var i = 0; i < newItems.Count; i++)
+                    {
+                        var newItemInstance = ItemInstanceFactory.ToItemInstance(newItems[i], this);
+                        UndoStack.Execute(new InsertPlaylistItemAction(this, newItemInstance, insertAt + i));
+
+                        if (newItemInstance is IItemSyncable instance)
+                        {
+                            instance.Sync();
                         }
                     }
-                    
+
                     MessageBus.Current.SendMessage(new NavigateToItemMessage() { Index = insertAt });
 
                 }));
