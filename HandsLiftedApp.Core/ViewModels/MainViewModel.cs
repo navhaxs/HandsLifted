@@ -882,6 +882,13 @@ public class MainViewModel : ViewModelBase
                         return;
                     }
 
+                    // files dropped on a slide block belong in the block editor (shared slides, no playlist undo)
+                    if (destItemInstance is SlideBlockItemInstance droppedOnBlock)
+                    {
+                        OpenBlockEditorInstead(droppedOnBlock);
+                        return;
+                    }
+
                     // dropping several files is one undo step
                     using (GroupSlideEdits.BeginTransaction(destItemInstance, "Add Media"))
                     {

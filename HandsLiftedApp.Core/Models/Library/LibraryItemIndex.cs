@@ -112,7 +112,10 @@ namespace HandsLiftedApp.Core.Models.Library
                 // Already stabilized earlier this session - trust the remembered value.
                 if (item.UUID != stableId)
                 {
-                    item.UUID = stableId;
+                    // Only a file with no persisted UUID needs the remembered one. A file that carries its own
+                    // is the truth (it may have been replaced by another item since the last scan).
+                    if (!File.Exists(filePath) || FileLacksPersistedUuid(filePath)) item.UUID = stableId;
+                    else _uuidByPath[filePath] = item.UUID;
                 }
                 Register(item, filePath, libraryDirectory);
                 return;
@@ -152,9 +155,14 @@ namespace HandsLiftedApp.Core.Models.Library
         /// <returns>The path of the file written.</returns>
         public string ImportAndCache(T item, string libraryDirectory)
         {
-            var fileName = FilenameUtils.ReplaceInvalidChars(
-                string.IsNullOrWhiteSpace(item.Title) ? item.UUID.ToString() : item.Title) + FileExtension;
-            var filePath = Path.Combine(libraryDirectory, fileName);
+            var baseName = FilenameUtils.ReplaceInvalidChars(
+                string.IsNullOrWhiteSpace(item.Title) ? item.UUID.ToString() : item.Title);
+            var filePath = Path.Combine(libraryDirectory, baseName + FileExtension);
+
+            // Never overwrite another item's file: two items can share a title. The item's own file is reused.
+            var ownPath = _byId.TryGetValue(item.UUID, out var own) ? own.FilePath : null;
+            for (var n = 2; File.Exists(filePath) && !string.Equals(filePath, ownPath, StringComparison.OrdinalIgnoreCase); n++)
+                filePath = Path.Combine(libraryDirectory, $"{baseName} ({n}){FileExtension}");
 
             SaveToDisk(item.UUID, item, filePath, libraryDirectory);
             // Go through Register (not _byId directly) so this path also gets OnRegistering and the

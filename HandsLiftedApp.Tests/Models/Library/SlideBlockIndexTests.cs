@@ -168,6 +168,41 @@ namespace HandsLiftedApp.Tests.Models.Library
         }
 
         [TestMethod]
+        public void ImportAndCache_TwoBlocksWithTheSameTitle_GetTwoFiles_NeitherOverwritten()
+        {
+            var index = new SlideBlockIndex();
+            var a = new SlideBlockItem { Title = "Same" };
+            a.Items.Add(new MediaGroupItem.SlideItem());
+            var b = new SlideBlockItem { Title = "Same" };
+
+            var pathA = index.ImportAndCache(a, _lib);
+            var pathB = index.ImportAndCache(b, _lib);
+
+            Assert.AreNotEqual(pathA, pathB);
+            Assert.AreEqual(a.UUID, ParseFile(pathA).UUID);
+            Assert.AreEqual(1, ParseFile(pathA).Items.Count, "block A's file was overwritten");
+            Assert.AreEqual(b.UUID, ParseFile(pathB).UUID);
+        }
+
+        [TestMethod]
+        public void RegisterFromScan_FileWithItsOwnUuid_BeatsTheRememberedIdForThatPath()
+        {
+            var index = new SlideBlockIndex();
+            var first = new SlideBlockItem { Title = "Swap" };
+            var path = index.ImportAndCache(first, _lib);
+            index.RegisterFromScan(ParseFile(path), path, _lib);
+
+            // the file is now a different block (written by something else) that carries its own UUID
+            var other = new SlideBlockItem { Title = "Swap" };
+            File.Delete(path);
+            new SlideBlockIndex().ImportAndCache(other, _lib);
+            var reparsed = ParseFile(path);
+            index.RegisterFromScan(reparsed, path, _lib);
+
+            Assert.AreEqual(other.UUID, reparsed.UUID, "the remembered id overwrote the file's persisted id");
+        }
+
+        [TestMethod]
         public void Unregister_StopsWatchingTheBlock()
         {
             var block = new SlideBlockItem { Title = "Detached" };

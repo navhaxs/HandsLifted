@@ -5,7 +5,9 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using HandsLiftedApp.Core.Models.RuntimeData;
+using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Data;
+using HandsLiftedApp.Data.Models.Items;
 
 namespace HandsLiftedApp.Core.Models
 {
@@ -53,6 +55,10 @@ namespace HandsLiftedApp.Core.Models
 
         private void HandleDataFieldPropertyChanges(object? sender, PropertyChangedEventArgs args)
         {
+            // a slide block's title lives in its library file (it is not saved in the playlist), so it following the
+            // block - a rename, the file vanishing or coming back - is not an edit of the playlist
+            if (sender is SlideBlockItemInstance && args.PropertyName == nameof(Item.Title)) return;
+
             var properties = sender?.GetType()
                 .GetProperties()
                 .Where(prop => prop.IsDefined(typeof(DataField), false));

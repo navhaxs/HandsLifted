@@ -1,4 +1,5 @@
 using System;
+using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using System.Linq;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData;
@@ -29,6 +30,11 @@ namespace HandsLiftedApp.Core.Services
 
             if (sourceItem is not (MediaGroupItem sourceGroup and IItemInstance sourceInstance) ||
                 destItem is not (MediaGroupItem destGroup and IItemInstance destInstance))
+                return false;
+
+            // A slide block's slides are shared by every playlist using it and its edits have no playlist history:
+            // moving slides in, out or around happens in the block editor window, never by dragging in a playlist.
+            if (sourceGroup is SlideBlockItemInstance || destGroup is SlideBlockItemInstance)
                 return false;
 
             var indices = (command.SourceSlideIndices is { Count: > 0 }

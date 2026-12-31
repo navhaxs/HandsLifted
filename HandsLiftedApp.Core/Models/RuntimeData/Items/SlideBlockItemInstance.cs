@@ -2,6 +2,7 @@ using System;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using HandsLiftedApp.Data;
+using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.Models.Items;
 using ReactiveUI;
 
@@ -81,6 +82,13 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             SlideVisibility.MoveSelectionOffHiddenSlide(this);
         }
 
-        public void Dispose() => _subscriptions.Dispose();
+        public void Dispose()
+        {
+            _subscriptions.Dispose();
+            // The base class hooked the shared block's Items (and timer): let go, or a removed playlist item stays
+            // reachable from the block (which lives as long as the index) and keeps reacting to every edit.
+            Items = new TrulyObservableCollection<MediaGroupItem.GroupItem>();
+            AutoAdvanceTimer = new ItemAutoAdvanceTimer();
+        }
     }
 }

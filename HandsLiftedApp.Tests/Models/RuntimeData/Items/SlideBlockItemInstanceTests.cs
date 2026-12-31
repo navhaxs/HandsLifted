@@ -180,6 +180,28 @@ namespace HandsLiftedApp.Tests.Models.RuntimeData.Items
         });
 
         [TestMethod]
+        public Task BlockRename_Delete_AndRestore_DoNotMarkThePlaylistDirty() => DispatcherTestThread.Run(() =>
+        {
+            var playlist = new PlaylistInstance();
+            var block = Registered("Dirty", 1);
+            var instance = Instance(playlist, block.UUID);
+            playlist.Items.Add(instance);
+            Pump();
+            playlist.IsDirty = false;
+
+            block.Title = "Renamed";
+            Pump();
+            Globals.Instance.SlideBlockIndex.Unregister(block.UUID);
+            Pump();
+            Globals.Instance.SlideBlockIndex.Register(block, Path.Combine(_dir, "Dirty.slideblock.xml"), _dir);
+            Pump();
+
+            Assert.AreEqual("Renamed", instance.Title);
+            Assert.IsFalse(playlist.IsDirty, "a block's title change marked the playlist as modified");
+            return Task.CompletedTask;
+        });
+
+        [TestMethod]
         public Task BlockEdit_DoesNotPushPlaylistUndoStep() => DispatcherTestThread.Run(() =>
         {
             var playlist = new PlaylistInstance();

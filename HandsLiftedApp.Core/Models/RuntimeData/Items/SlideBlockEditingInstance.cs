@@ -1,6 +1,7 @@
 using System;
 using System.Reactive.Disposables;
 using HandsLiftedApp.Core.Undo;
+using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.Models.Items;
 using ReactiveUI;
 
@@ -39,6 +40,12 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         protected override bool ChangesMarkItemModified => false;
 
-        public void Dispose() => _subscriptions.Dispose();
+        public void Dispose()
+        {
+            _subscriptions.Dispose();
+            // release the shared block's collection and timer (see SlideBlockItemInstance.Dispose)
+            Items = new HandsLiftedApp.Data.TrulyObservableCollection<MediaGroupItem.GroupItem>();
+            AutoAdvanceTimer = new ItemAutoAdvanceTimer();
+        }
     }
 }

@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using HandsLiftedApp.Core.Models;
+using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.RuntimeData;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Utils;
@@ -94,8 +95,14 @@ namespace HandsLiftedApp.Core
                 // library scan has not registered this block, this object is the best content for it, so import it.
                 if (Globals.Instance.SlideBlockIndex.Resolve(slideBlockItem.UUID) == null)
                 {
-                    Globals.Instance.SlideBlockIndex.ImportAndCache(slideBlockItem,
-                        playlistDirectoryPath ?? Path.GetTempPath());
+                    // Into a slide block library when one is configured, so the block is listed and still resolves
+                    // after a restart (the playlist stores only its id). Else beside the playlist, as a last resort.
+                    var blockLibrary = Globals.Instance.MainViewModel?.LibraryViewModel?.Libraries
+                        ?.OfType<SlideBlockLibrary>().FirstOrDefault();
+                    if (blockLibrary != null) blockLibrary.CreateFile(slideBlockItem);
+                    else
+                        Globals.Instance.SlideBlockIndex.ImportAndCache(slideBlockItem,
+                            playlistDirectoryPath ?? Path.GetTempPath());
                 }
 
                 // A fresh playlist item with its own identity (see the SongItem arm above). The fade starts at
