@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:library="clr-namespace:HandsLiftedApp.Core.Models.Library"
+             xmlns:search="clr-namespace:HandsLiftedApp.Core.ViewModels.Search"
+             xmlns:views="clr-namespace:HandsLiftedApp.Core.Views.Search"
+             x:DataType="search:GlobalSearchViewModel"
+             x:Class="HandsLiftedApp.Core.Views.Search.GlobalSearchResultsView">
+    <UserControl.Resources>
+        <views:GlobalResultKindToIconConverter x:Key="KindToIcon" />
+    </UserControl.Resources>
+
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Margin="4 6" Foreground="#7b8a90"
+                   Text="Still scanning folders..."
+                   IsVisible="{Binding IsScanning}" />
+        <TextBlock DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0 22 0 0"
+                   FontSize="16" Foreground="#888888" Text="No results"
+                   IsVisible="{Binding HasNoResults}" />
+
+        <ListBox x:Name="ResultList"
+                 Background="Transparent"
+                 ItemsSource="{Binding Results}"
+                 SelectedItem="{Binding SelectedResult, Mode=TwoWay}"
+                 DoubleTapped="ResultList_OnDoubleTapped">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="library:GlobalSearchResult">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent">
+                        <avalonia:MaterialIcon Kind="{Binding Kind, Converter={StaticResource KindToIcon}}"
+                                               Width="20" Height="20" Margin="0 0 10 0" />
+                        <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{Binding Location}" VerticalAlignment="Center"
+                                   Foreground="#7b8a90" Margin="12 0" MaxWidth="260"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="3" Content="Add" Focusable="False" Padding="12 3"
+                                Click="AddButton_OnClick" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

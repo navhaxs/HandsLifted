@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:HandsLiftedApp.Core.Controls"
              xmlns:pages="clr-namespace:HandsLiftedApp.Core.ViewModels.AddItem.Pages"
+             xmlns:search="clr-namespace:HandsLiftedApp.Core.Views.Search"
              xmlns:viewModels="clr-namespace:HandsLiftedApp.Core.ViewModels"
              xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="460"
@@ -62,15 +63,24 @@
                     </DockPanel>
                 </TabItem.Header>
 
-                <ScrollViewer Background="{DynamicResource ActiveContentBackgroundBrush}">
-                    <StackPanel Margin="16">
+                <Grid RowDefinitions="Auto,*" Background="{DynamicResource ActiveContentBackgroundBrush}">
 
-                        <!--  Search box  -->
-                        <controls:SearchBox x:Name="SearchBoxControl" 
-                                            Margin="0,30"
-                                            MinWidth="440"
-                                            HorizontalAlignment="Center"
-                                            SearchClicked="SearchBox_OnSearchClicked" />
+                    <!--  Search box: searches every library  -->
+                    <controls:SearchBox x:Name="SearchBoxControl"
+                                        Margin="16,24,16,16"
+                                        MinWidth="440"
+                                        HorizontalAlignment="Center"
+                                        SearchText="{Binding Search.SearchTerm, Mode=TwoWay}" />
+
+                    <search:GlobalSearchResultsView x:Name="SearchResults"
+                                                    Grid.Row="1"
+                                                    Margin="16,0,16,8"
+                                                    DataContext="{Binding Search}"
+                                                    IsVisible="{Binding $parent[UserControl].((pages:StartViewModel)DataContext).Search.HasQuery}"
+                                                    ResultChosen="SearchResults_OnResultChosen" />
+
+                <ScrollViewer Grid.Row="1" IsVisible="{Binding !Search.HasQuery}">
+                    <StackPanel Margin="16,0,16,16">
 
                         <TextBlock DockPanel.Dock="Top" FontSize="18" Margin="0 20 0 12" Foreground="#7b8a90">Libraries</TextBlock>
 
@@ -161,6 +171,7 @@
                     </StackPanel>
 
                 </ScrollViewer>
+                </Grid>
 
             </TabItem>
             <TabItem>

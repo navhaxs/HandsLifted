@@ -53,6 +53,7 @@ namespace HandsLiftedApp.Core.Assets
                         var library =
                             Globals.Instance.MainViewModel.LibraryViewModel.Libraries.First(x =>
                                 x.Label.Contains("Songs")); // hack
+                        Globals.Instance.MainViewModel.AddItemViewModel.BeginSearchSession();
                         AddItemWindow aiw = new AddItemWindow()
                         {
                             DataContext = Globals.Instance.MainViewModel.AddItemViewModel,

@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reactive;
 using System.Reactive.Linq;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Core.Controls;
@@ -21,6 +23,7 @@ namespace HandsLiftedApp.Core.Views.AddItem.Pages
         public StartView()
         {
             InitializeComponent();
+            SearchBoxControl.AddHandler(KeyDownEvent, SearchBox_OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
             // GotFocus += delegate { SearchBox.Focus(); };
         }
@@ -89,14 +92,37 @@ namespace HandsLiftedApp.Core.Views.AddItem.Pages
             }
         }
 
-        private void SearchBox_OnSearchButtonClick(object? sender, RoutedEventArgs e)
+        // Tunnels so it runs before the TextBox, and before the dialog's cancel button sees Escape.
+        private void SearchBox_OnPreviewKeyDown(object? sender, KeyEventArgs e)
         {
-            // Handle search button click - implement your search logic here
-            if (sender is SearchBox searchBox)
+            if (DataContext is not StartViewModel vm || !vm.Search.HasQuery) return;
+
+            if (e.Key == Key.Escape)
             {
-                var searchText = searchBox.SearchText;
-                // TODO: Implement search functionality
+                vm.Search.SearchTerm = "";
+                e.Handled = true;
             }
+            else if (e.Key == Key.Down)
+            {
+                SearchResults.FocusFirstResult();
+                e.Handled = true;
+            }
+        }
+
+        private void SearchResults_OnResultChosen(object? sender, GlobalSearchResult result)
+        {
+            if (DataContext is not StartViewModel vm) return;
+
+            // Listed from memory: the file may have gone since.
+            if (!File.Exists(result.FullPath))
+            {
+                vm.Search.Refresh();
+                return;
+            }
+
+            MessageBus.Current.SendMessage(new AddItemByFilePathMessage(
+                new List<string> { result.FullPath }, vm.AddItemViewModel.ItemInsertIndex));
+            CloseWindow();
         }
 
         private void CloseWindow()
@@ -106,11 +132,6 @@ namespace HandsLiftedApp.Core.Views.AddItem.Pages
             {
                 parentWindow.Close();
             }
-        }
-
-        private void SearchBox_OnSearchClicked(object? sender, RoutedEventArgs e)
-        {
-            // throw new NotImplementedException();
         }
 
         private async void ButtonImportGoogleSlides_OnClick(object? sender, RoutedEventArgs e)

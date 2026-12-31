@@ -3,6 +3,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Windows.Input;
 using HandsLiftedApp.Core.ViewModels.AddItem.Pages;
+using HandsLiftedApp.Core.ViewModels.Search;
 using ReactiveUI;
 
 namespace HandsLiftedApp.Core.ViewModels.AddItem
@@ -37,6 +38,18 @@ namespace HandsLiftedApp.Core.ViewModels.AddItem
             set => this.RaiseAndSetIfChanged(ref _page, value);
         }
         
+        private GlobalSearchViewModel? _search;
+
+        /// <summary>The Find tab's search, for the dialog session in progress.</summary>
+        public GlobalSearchViewModel Search => _search ??= new GlobalSearchViewModel(LibraryViewModel.GlobalSearch);
+
+        /// <summary>Call when the dialog is opened: an empty search box, and a fresh look at the media folders.</summary>
+        public void BeginSearchSession()
+        {
+            _search?.Dispose();
+            _search = null;
+        }
+
         public AddItemViewModel(LibraryViewModel libraryViewModel)
         {
             LibraryViewModel = libraryViewModel;

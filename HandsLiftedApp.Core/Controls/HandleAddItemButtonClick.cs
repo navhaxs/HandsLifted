@@ -17,6 +17,7 @@ namespace HandsLiftedApp.Core.Controls
                 window = TopLevel.GetTopLevel(control) as Window;
             }
 
+            Globals.Instance.MainViewModel.AddItemViewModel.BeginSearchSession();
             AddItemWindow aiw = new AddItemWindow() { DataContext = Globals.Instance.MainViewModel.AddItemViewModel };
             Globals.Instance.MainViewModel.AddItemViewModel.Page = new StartViewModel(Globals.Instance.MainViewModel.AddItemViewModel);
             aiw.ViewModel.ItemInsertIndex = itemInsertIndex;
