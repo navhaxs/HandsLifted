@@ -1,10 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using HandsLiftedApp.Core.Controls;
+using HandsLiftedApp.Core.Models.Library;
+using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Core.ViewModels.Editor;
+using HandsLiftedApp.Core.Views.Editors.FreeText;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
+using ReactiveUI;
+using Serilog;
 
 namespace HandsLiftedApp.Core.Views.Editors
 {
@@ -75,6 +88,71 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         private void RedoButton_OnClick(object? sender, RoutedEventArgs e) =>
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Redo();
+
+        private const string NoThemes = "No themes in this playlist";
+
+        // the playlist's themes, under the same group titles as the theme pickers
+        private void ApplyThemeFlyout_OnOpening(object? sender, EventArgs e)
+        {
+            var flyout = (MenuFlyout)sender!;
+            flyout.Items.Clear();
+            var themes = Globals.Instance.MainViewModel?.Playlist?.Designs.ToList() ?? new List<BaseSlideTheme>();
+            foreach (var type in ThemePickerItems.GroupOrder)
+            {
+                var group = themes.Where(t => t.Type == type).ToList();
+                if (group.Count == 0) continue;
+
+                flyout.Items.Add(new MenuItem { Header = ThemePickerItems.GroupTitle(type), IsEnabled = false });
+                foreach (var theme in group)
+                {
+                    // a single underscore in a header marks an access key
+                    var item = new MenuItem { Header = theme.Name.Replace("_", "__") };
+                    item.Click += (_, _) => ApplyTheme(theme, SlideThemeApplier.DefaultKind(theme.Type), AllSlides());
+                    flyout.Items.Add(item);
+                }
+            }
+
+            if (flyout.Items.Count == 0) flyout.Items.Add(new MenuItem { Header = NoThemes, IsEnabled = false });
+        }
+
+        private IReadOnlyList<CustomSlide> AllSlides() =>
+            DataContext is SlideBlockEditorViewModel vm
+                ? vm.Block.Items.OfType<MediaGroupItem.SlideItem>().Select(i => i.SlideData).ToList()
+                : new List<CustomSlide>();
+
+        /// <summary>Copies one layout of a theme onto <paramref name="slides"/>, as one step of this window's history.</summary>
+        internal void ApplyTheme(BaseSlideTheme theme, ThemeLayoutKind kind, IReadOnlyList<CustomSlide> slides)
+        {
+            if (DataContext is not SlideBlockEditorViewModel vm) return;
+
+            // commit what is being typed, so it is part of the "before" state
+            foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.EndEditing();
+
+            try
+            {
+                var changed = SlideThemeApply.Execute(vm.UndoStack, slides, theme, kind,
+                    Globals.Instance.AppPreferences?.MediaLibraryPath);
+                ApplyStatus.Text = changed switch
+                {
+                    0 => "Nothing to change",
+                    1 => "Applied to 1 slide",
+                    _ => $"Applied to {changed} slides",
+                };
+            }
+            catch (Exception ex) when (ex is MediaLibraryNotConfiguredException or IOException
+                                           or UnauthorizedAccessException)
+            {
+                Log.Error(ex, "Could not apply theme {Theme}", theme.Name);
+                ApplyStatus.Text = "Couldn't apply the theme";
+                MessageBus.Current.SendMessage(new MessageWindowViewModel
+                    { Title = "Couldn't apply the theme", Content = ex.Message });
+            }
+
+            // so that Ctrl+Z reaches this window's history, not the slide editor's (just emptied)
+            // (the ListBox itself takes no focus; its selected item does)
+            var strip = Editor.FindControl<ListBox>("Thumbstrip");
+            strip?.ContainerFromIndex(strip.SelectedIndex)?.Focus();
+        }
 
         /// <summary>Ctrl+Z = undo; Ctrl+Y or Ctrl+Shift+Z = redo. A focused text box keeps its own Ctrl+Z.</summary>
         protected override void OnKeyDown(KeyEventArgs e)
