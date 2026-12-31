@@ -167,6 +167,9 @@ namespace HandsLiftedApp.Core.Views.Editors
             }
         }
 
+        // the size of the slide grid in CustomSlideDesigner.axaml
+        private const double SlideWidth = 1920, SlideHeight = 1080;
+
         private bool _initialFitDone;
 
         private void ZoomBorder_FirstSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -175,15 +178,12 @@ namespace HandsLiftedApp.Core.Views.Editors
             _initialFitDone = true;
             _zoomBorder.SizeChanged -= ZoomBorder_FirstSizeChanged;
 
-            // after the current layout pass, so the zoom border's bounds and its child are both arranged
-            // (Loaded, not Background: nothing else should paint in between, and the border is still transparent)
-            Dispatcher.UIThread.Post(() =>
-            {
-                _zoomBorder.Uniform();
-                _zoomBorder.ZoomOut();
-                // revealed only now, already fitted: no flash of the slide at 100%
-                _zoomBorder.Opacity = 1;
-            }, DispatcherPriority.Loaded);
+            // Fit right here, inside the layout pass that first sized the border, so the very first frame is already
+            // fitted. Posting it for later (or fading the canvas in) shows a frame at 100% zoom or a blank one on every
+            // slide switch, because each switch builds a fresh designer. The explicit-size overload needs no arranged
+            // child (the slide grid is a fixed SlideWidth x SlideHeight), and skipTransitions stops the fit animating.
+            _zoomBorder.Uniform(e.NewSize.Width, e.NewSize.Height, SlideWidth, SlideHeight, true);
+            _zoomBorder.ZoomOut(true);
         }
 
         /// <summary>The canvas zoom as a percentage (100 = the slide at its own pixel size).</summary>
