@@ -148,7 +148,7 @@ namespace HandsLiftedApp.Tests.Models.Library
         }
 
         [TestMethod]
-        public void NotifyChanged_DebouncesWrite_AndRaisesChanged()
+        public void EditingARegisteredBlock_AnnouncesItAndWritesThrough_WithoutAnExplicitNotify()
         {
             var block = new SlideBlockItem { Title = "Before" };
             var index = new SlideBlockIndex();
@@ -158,10 +158,28 @@ namespace HandsLiftedApp.Tests.Models.Library
             using var sub = index.Changed.Subscribe(changed.Add);
 
             block.Title = "After";
-            index.NotifyChanged(block.UUID);
 
             CollectionAssert.AreEqual(new[] { block.UUID }, changed);
             Assert.IsTrue(WaitFor(() => File.ReadAllText(file).Contains("After")), "debounced save never landed");
+
+            block.Items.Add(new MediaGroupItem.SlideItem());
+            Assert.AreEqual(2, changed.Count, "an in-place slide edit is announced too");
+            Assert.IsTrue(WaitFor(() => ParseFile(file).Items.Count == 1), "added slide was not written through");
+        }
+
+        [TestMethod]
+        public void Unregister_StopsWatchingTheBlock()
+        {
+            var block = new SlideBlockItem { Title = "Detached" };
+            var index = new SlideBlockIndex();
+            index.ImportAndCache(block, _lib);
+            index.Unregister(block.UUID);
+            var changed = 0;
+            using var sub = index.Changed.Subscribe(_ => changed++);
+
+            block.Title = "Edited after removal";
+
+            Assert.AreEqual(0, changed);
         }
 
         [TestMethod]
