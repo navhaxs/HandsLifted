@@ -1,0 +1,4 @@
+SolidBackground { Color = #ff14213d }
+242,390,1678,490 87 Amazing grace, how sweet the sound
+420.5,490,1499.5,590 87 That saved a wretch like me
+674,590,1246,690 87 I once was lost

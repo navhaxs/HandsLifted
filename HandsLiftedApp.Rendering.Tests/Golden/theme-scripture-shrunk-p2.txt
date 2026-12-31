@@ -1,0 +1,9 @@
+SolidBackground { Color = #ff14213d }
+144,80,1776,185.6 88/88/88/88/88/88/88/88/88/88/88/88/88 has been judged already, because he has
+166.5,185.6,1753.5,291.2 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 not believed in the name of the only born
+120.5,291.2,1799.5,396.8 88/88/88/88/88/88/52.8/88/88/88/88/88/88/88/88/88/88/88 Son of God. 19This is the judgment, that the
+90.5,396.8,1829.5,502.4 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 light has come into the world, and men loved
+145,502.4,1775,608 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 the darkness rather than the light; for their
+149,608,1771,713.6 88/88/88/88/88/88/52.8/88/88/88/88/88/88/88 works were evil. 20For everyone who does
+115.5,713.6,1804.5,819.2 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 evil hates the light, and doesn’t come to the
+212.5,819.2,1707.5,924.8 88/88/88/88/88/88/88/88/88/88/88/88/88 light, lest his works would be exposed.

@@ -1,0 +1,9 @@
+SolidBackground { Color = #ff14213d }
+190,80,1730,188 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 light has come into the world, and men
+104,188,1816,296 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 loved the darkness rather than the light; for
+141,296,1779,404 90/90/90/90/90/90/90/90/54/90/90/90/90/90 their works were evil. 20For everyone who
+109.5,404,1810.5,512 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 does evil hates the light, and doesn’t come
+266.5,512,1653.5,620 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 to the light, lest his works would be
+223.5,620,1696.5,728 90/90/54/90/90/90/90/90/90/90/90/90/90/90 exposed. 21But he who does the truth
+148,728,1772,836 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 comes to the light, that his works may be
+98.5,836,1821.5,944 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 revealed, that they have been done in God.

@@ -1,0 +1,7 @@
+SolidBackground { Color = #ff14213d }
+140,424,1780,544 100 Come Thou Fount of Every Blessing,
+196.5,544,1723.5,664 100 Tune My Heart to Sing Thy Grace;
+222.5,664,1697.5,784 100 Streams of Mercy Never Ceasing
+488,804,1432,858 45 Words: Robert Robinson, 1758 (public domain)
+506,858,1414,912 45 Music: Nettleton, traditional American melody
+502.5,966,1417.5,1020 45 Used with permission. CCLI Licence #000000

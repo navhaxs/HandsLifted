@@ -1,0 +1,4 @@
+SolidBackground { Color = #ff14213d }
+140,640,1780,760 100 Come Thou Fount of Every Blessing,
+196.5,760,1723.5,880 100 Tune My Heart to Sing Thy Grace;
+222.5,880,1697.5,1000 100 Streams of Mercy Never Ceasing

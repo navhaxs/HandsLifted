@@ -1,0 +1,9 @@
+SolidBackground { Color = #ff14213d }
+603.5,80,1316.5,220.4 117/117/117 John 3:17-21
+93.5,240.4,1826.5,348.4 54/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 17For God didn’t send his Son into the world
+92,348.4,1828,456.4 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 to judge the world, but that the world should
+95.5,456.4,1824.5,564.4 90/90/90/90/90/90/90/90/54/90/90/90/90/90/90/90 be saved through him. 18He who believes in
+130.5,564.4,1789.5,672.4 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 him is not judged. He who doesn’t believe
+126,672.4,1794,780.4 90/90/90/90/90/90/90/90/90/90/90/90/90 has been judged already, because he has
+147.5,780.4,1772.5,888.4 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 not believed in the name of the only born
+99,888.4,1821,996.4 90/90/90/90/90/90/54/90/90/90/90/90/90/90/90/90/90/90 Son of God. 19This is the judgment, that the

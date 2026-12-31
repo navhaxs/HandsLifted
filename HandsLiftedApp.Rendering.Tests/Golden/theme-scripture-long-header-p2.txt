@@ -1,0 +1,9 @@
+SolidBackground { Color = #ff14213d }
+95.5,80,1824.5,188 90/90/90/90/90/90/90/90/54/90/90/90/90/90/90/90 be saved through him. 18He who believes in
+130.5,188,1789.5,296 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 him is not judged. He who doesn’t believe
+126,296,1794,404 90/90/90/90/90/90/90/90/90/90/90/90/90 has been judged already, because he has
+147.5,404,1772.5,512 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 not believed in the name of the only born
+99,512,1821,620 90/90/90/90/90/90/54/90/90/90/90/90/90/90/90/90/90/90 Son of God. 19This is the judgment, that the
+190,620,1730,728 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 light has come into the world, and men
+104,728,1816,836 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 loved the darkness rather than the light; for
+141,836,1779,944 90/90/90/90/90/90/90/90/54/90/90/90/90/90 their works were evil. 20For everyone who

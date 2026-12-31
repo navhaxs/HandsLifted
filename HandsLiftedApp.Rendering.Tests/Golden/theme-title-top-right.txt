@@ -1,0 +1,5 @@
+SolidBackground { Color = #ff14213d }
+228,80,1840,200 100 Come Thou Fount of Every Blessing
+80,804,1024,858 45 Words: Robert Robinson, 1758 (public domain)
+80,858,988,912 45 Music: Nettleton, traditional American melody
+80,966,995,1020 45 Used with permission. CCLI Licence #000000
