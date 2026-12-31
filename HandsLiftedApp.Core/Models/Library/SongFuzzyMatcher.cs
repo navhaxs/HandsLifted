@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace HandsLiftedApp.Core.Models.Library
 {
@@ -22,6 +23,10 @@ namespace HandsLiftedApp.Core.Models.Library
             }
             return total;
         }
+
+        /// <summary>True when every token matches the title alone (as opposed to only copyright or lyrics).</summary>
+        internal static bool MatchesTitle(string[] tokens, string title) =>
+            tokens.All(token => ScoreToken(token, title, allowSubsequence: true) > 0);
 
         private static int ScoreToken(string token, string field, bool allowSubsequence)
         {

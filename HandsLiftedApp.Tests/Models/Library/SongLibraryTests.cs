@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using HandsLiftedApp.Data;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -79,5 +81,42 @@ namespace HandsLiftedApp.Tests.Models.Library
             Assert.IsNotNull(resolved);
             Assert.AreEqual("Amazing Grace", resolved!.Title);
         });
+
+        [TestMethod]
+        public Task SearchRanked_FlagsTitleMatchesApartFromLyricMatches() => DispatcherTestThread.Run(async () =>
+        {
+            WriteSong("Grace Song", "hello");
+            WriteSong("Other", "grace upon grace");
+            var config = new LibraryConfig.LibraryDefinition { Label = "Test", Directory = _libraryDir };
+            var library = new SongLibrary(config, new FileSystemSongLibrarySource(_libraryDir));
+            for (var i = 0; i < 100 && !library.IsIndexReady; i++)
+            {
+                await Task.Delay(20);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.IsTrue(library.IsIndexReady, "Library index did not become ready in time");
+
+            var hits = library.SearchRanked(new[] { "grace" });
+
+            Assert.AreEqual(2, hits.Count);
+            Assert.IsTrue(hits.Single(h => h.Item.Title == "Grace Song").TitleMatch);
+            Assert.IsFalse(hits.Single(h => h.Item.Title == "Other").TitleMatch);
+        });
+
+        private void WriteSong(string title, string lyrics)
+        {
+            var song = new SongItem
+            {
+                Title = title,
+                Stanzas = new TrulyObservableCollection<SongStanza>
+                {
+                    new SongStanza(Guid.NewGuid(), "Verse 1", lyrics)
+                }
+            };
+            var serializer = new System.Xml.Serialization.XmlSerializer(typeof(SongItem));
+            using var stream = new FileStream(Path.Combine(_libraryDir, title + ".xml"), FileMode.Create);
+            serializer.Serialize(stream, song);
+        }
     }
 }

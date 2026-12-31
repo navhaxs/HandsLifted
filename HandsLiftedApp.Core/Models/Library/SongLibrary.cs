@@ -80,6 +80,30 @@ namespace HandsLiftedApp.Core.Models.Library
             Log.Information("SongLibrary [{Label}] index ready - {Count} entries", Config.Label, _index?.Count ?? 0);
         }
 
+        /// <summary>
+        /// Matches for global search, each flagged with whether the title alone matched. Tokens are lower-case
+        /// and non-empty. Until the index is ready only titles can match.
+        /// </summary>
+        internal IReadOnlyList<(LibraryItem Item, bool TitleMatch)> SearchRanked(string[] tokens)
+        {
+            var idx = _index;
+            if (idx == null)
+            {
+                return Items.Where(i => tokens.All(t => i.Title.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                    .Select(i => (i, true))
+                    .ToList();
+            }
+
+            var results = new List<(LibraryItem, bool)>();
+            foreach (var entry in idx.Values)
+            {
+                if (SongFuzzyMatcher.Score(tokens, entry) > 0 && _itemsByPath.TryGetValue(entry.FilePath, out var item))
+                    results.Add((item, SongFuzzyMatcher.MatchesTitle(tokens, entry.Title)));
+            }
+
+            return results;
+        }
+
         public override IEnumerable<LibraryItem> Search(string? term)
         {
             if (string.IsNullOrWhiteSpace(term))
