@@ -31,8 +31,8 @@ internal static class LayoutRender
 
     /// <summary>The layout's box for a role, or the box the theme's flat values give when it has none.</summary>
     public static PlaceholderItem BoxOrDefault(LayoutSnapshot layout, ThemeSnapshot theme, ThemeLayoutKind kind,
-        PlaceholderRole role) =>
-        layout.Find(role) ?? ThemeLayouts.Resolve(theme with { Layouts = null }, kind).Find(role)!;
+        PlaceholderRole role, float scale = 1f) =>
+        layout.Find(role) ?? ThemeLayouts.Resolve(theme with { Layouts = null }, kind, scale).Find(role)!;
 
     // A box's fill, drawn like a custom slide text box with no text.
     private static TextElementSnapshot Filled(PlaceholderItem p) => p.Style with

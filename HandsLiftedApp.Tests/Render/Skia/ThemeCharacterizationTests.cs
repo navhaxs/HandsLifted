@@ -163,7 +163,7 @@ public class ThemeCharacterizationTests
         var theme = Theme();
         var pages = ScriptureParagraphLayoutEngine.Paginate(John3, LongHeader, theme);
 
-        Assert.AreEqual(2, pages[0].Lines.Count(l => l.IsHeader), "header lines");
+        Assert.AreEqual(1, pages[0].Lines.Count(l => l.IsHeader), "header lines, shrunk to fit");
         CheckScripture("theme-scripture-long-header", theme, pages);
     });
 

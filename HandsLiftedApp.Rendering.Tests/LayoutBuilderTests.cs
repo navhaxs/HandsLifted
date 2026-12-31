@@ -181,4 +181,115 @@ public class LayoutBuilderTests
         Assert.IsTrue(title[0].FontSize < 100 && title.Count * title[0].FontSize * Em <= 200.01f);
         Assert.IsTrue(copyright[0].FontSize < 80 && copyright.Count * copyright[0].FontSize * Em <= 100.01f);
     }
+
+    // ── Scripture ──────────────────────────────────────────────────────────────
+
+    private static ScriptureParagraphLine Verse(string text, bool isHeader = false) =>
+        new(new[] { new ScriptureParagraphRun(text, IsSuperscript: false) }, isHeader);
+
+    private static PlaceholderItem HeaderBox(SKRect rect, float size = 100, bool underline = false) =>
+        Box(PlaceholderRole.Header, rect, size, vertical: VerticalAlign.Top, underline: underline);
+
+    private static ThemeSnapshot ScriptureTheme() => Theme(new ThemeLayoutSet(
+        FirstSlide: new LayoutSnapshot(SKColors.Red, 100, null, new LayoutItem[]
+        {
+            HeaderBox(SKRect.Create(100, 50, 800, 120), underline: true),
+            Box(PlaceholderRole.Body, SKRect.Create(100, 200, 600, 700), size: 90, vertical: VerticalAlign.Top),
+        }),
+        FollowingSlides: new LayoutSnapshot(SKColors.Blue, 100, null, new LayoutItem[]
+        {
+            Box(PlaceholderRole.Body, SKRect.Create(40, 60, 1760, 900), size: 45, vertical: VerticalAlign.Top),
+        })));
+
+    private static List<MultiRunTextLineElement> Runs(SlideRenderSpec spec) =>
+        spec.Elements.OfType<MultiRunTextLineElement>().ToList();
+
+    [TestMethod]
+    public void Scripture_PageWithAHeader_DrawsFromTheFirstSlideLayout()
+    {
+        var spec = ScriptureParagraphSpecBuilder.Build(ScriptureTheme(),
+            new[] { Verse("John 3:16", isHeader: true), Verse("For God so loved") }, null);
+
+        var lines = Runs(spec);
+        Assert.AreEqual(new SolidBackground(SKColors.Red), spec.Background);
+        Assert.AreEqual(50f, lines[0].Bounds.Top, 0.01f);
+        Assert.AreEqual(100f, lines[0].Runs[0].FontSize, 0.01f);
+        Assert.IsTrue(lines[0].Underline);
+        Assert.AreEqual(200f, lines[1].Bounds.Top, 0.01f);
+        Assert.AreEqual(100f, lines[1].Bounds.Left, 0.01f);
+        Assert.AreEqual(90f, lines[1].Runs[0].FontSize, 0.01f);
+        Assert.IsFalse(lines[1].Underline);
+    }
+
+    [TestMethod]
+    public void Scripture_PageWithoutAHeader_DrawsFromTheFollowingLayout()
+    {
+        var spec = ScriptureParagraphSpecBuilder.Build(ScriptureTheme(), new[] { Verse("For God so loved") }, null);
+
+        Assert.AreEqual(new SolidBackground(SKColors.Blue), spec.Background);
+        Assert.AreEqual(60f, Runs(spec)[0].Bounds.Top, 0.01f);
+        Assert.AreEqual(40f, Runs(spec)[0].Bounds.Left, 0.01f);
+    }
+
+    [TestMethod]
+    public void Scripture_Shrink_ScalesBothLayoutsByOneFactor()
+    {
+        var theme = ScriptureTheme(); // nominal 90
+
+        var first = Runs(ScriptureParagraphSpecBuilder.Build(theme,
+            new[] { Verse("John 3:16", isHeader: true), Verse("For God") }, 81));
+        var next = Runs(ScriptureParagraphSpecBuilder.Build(theme, new[] { Verse("For God") }, 81));
+
+        Assert.AreEqual(90f, first[0].Runs[0].FontSize, 0.01f);
+        Assert.AreEqual(81f, first[1].Runs[0].FontSize, 0.01f);
+        Assert.AreEqual(40.5f, next[0].Runs[0].FontSize, 0.01f);
+    }
+
+    [TestMethod]
+    public void HeaderFit_HeaderThatFits_KeepsItsSize()
+    {
+        var (size, lines) = ScriptureHeaderFit.Fit("John 3:16", HeaderBox(SKRect.Create(80, 80, 1760, 100 * Em)), 1f);
+
+        Assert.AreEqual(100f, size);
+        CollectionAssert.AreEqual(new[] { "John 3:16" }, lines.ToArray());
+    }
+
+    [TestMethod]
+    public void HeaderFit_LongHeader_ShrinksUntilItFitsTheBox()
+    {
+        var box = HeaderBox(SKRect.Create(80, 80, 900, 100 * Em));
+
+        var (size, lines) = ScriptureHeaderFit.Fit(Long, box, 1f);
+
+        Assert.IsTrue(size < 100f && size >= 50f, $"size {size}");
+        Assert.IsTrue(lines.Count * size * Em <= box.Rect.Height + 0.5f, $"{lines.Count} lines at {size}");
+        Assert.AreEqual(Long, string.Join(" ", lines));
+    }
+
+    [TestMethod]
+    public void HeaderFit_StopsAtHalfSize()
+    {
+        var (size, _) = ScriptureHeaderFit.Fit(Long, HeaderBox(SKRect.Create(80, 80, 200, 100 * Em)), 0.9f);
+
+        Assert.AreEqual(45f, size, 0.01f);
+    }
+
+    [TestMethod]
+    public void Scripture_LongHeader_IsDrawnAtTheFittedSize()
+    {
+        var theme = Theme(); // header box: one line at 117
+        const string header = "The Gospel According to John, Chapter Three, Verses 16-21";
+        var box = ScripturePageLayout.For(theme, hasHeader: true, 90).Header!;
+        var (size, lines) = ScriptureHeaderFit.Fit(header, box, 1f);
+        Assert.IsTrue(size < 117f);
+
+        var spec = ScriptureParagraphSpecBuilder.Build(theme,
+            lines.Select(l => Verse(l, isHeader: true)).Append(Verse("For God")).ToList(), null);
+
+        var drawn = Runs(spec);
+        Assert.AreEqual(size, drawn[0].Runs[0].FontSize);
+        // The body stays where a one-line header puts it.
+        Assert.AreEqual(80f + 117f * Em + 20f, drawn[^1].Bounds.Top, 0.01f);
+        Assert.IsTrue(drawn[^2].Bounds.Bottom <= 80f + 117f * Em + 0.5f);
+    }
 }
