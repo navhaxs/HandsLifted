@@ -83,6 +83,27 @@ namespace HandsLiftedApp.Core.Models.Library
         public SlideBlockItem? Resolve(LibraryItem item) =>
             _idByPath.TryGetValue(item.FullFilePath, out var id) ? Globals.Instance.SlideBlockIndex.Resolve(id) : null;
 
+        /// <summary>
+        /// Renames a listed block: its file (keeping <see cref="FileSuffix"/>, without which the scan no
+        /// longer sees it) and its title, which is what playlists show. Throws if the file cannot be moved.
+        /// </summary>
+        public void Rename(LibraryItem item, string newName)
+        {
+            var block = Resolve(item);
+            var safeName = string.Concat(newName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            var newPath = Path.Combine(Path.GetDirectoryName(item.FullFilePath)!, safeName + FileSuffix);
+            if (newPath != item.FullFilePath)
+            {
+                File.Move(item.FullFilePath, newPath);
+                // the index must learn the new path before the title change below schedules a save
+                TriggerRefresh();
+            }
+
+            if (block == null) return;
+            block.Title = newName;
+            Globals.Instance.SlideBlockIndex.SaveNow(block.UUID);
+        }
+
         /// <summary>Writes a new block into this library's folder, registers it and lists it. Returns the file path.</summary>
         public string CreateFile(SlideBlockItem block)
         {

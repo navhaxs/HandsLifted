@@ -134,6 +134,27 @@ namespace HandsLiftedApp.Tests.Models.Library
         }
 
         [TestMethod]
+        public void Rename_KeepsBlockListedAndRegistered_AndUpdatesItsTitle()
+        {
+            var library = new SlideBlockLibrary(Def());
+            var block = new SlideBlockItem { Title = "Old" };
+            library.CreateFile(block);
+            var removed = false;
+            using var sub = Globals.Instance.SlideBlockIndex.Removed.Subscribe(id => removed |= id == block.UUID);
+
+            library.Rename(library.Items.Single(), "New: name");
+
+            var expected = Path.Combine(_dir, "New_ name.slideblock.xml");
+            Assert.AreEqual(expected, library.Items.Single().FullFilePath);
+            Assert.AreEqual(1, Directory.GetFiles(_dir).Length);
+            Assert.IsFalse(removed);
+            Assert.AreSame(block, library.Resolve(library.Items.Single()));
+            Assert.AreEqual(expected, Globals.Instance.SlideBlockIndex.FilePathOf(block.UUID));
+            Assert.AreEqual("New: name", block.Title);
+            StringAssert.Contains(File.ReadAllText(expected), "New: name");
+        }
+
+        [TestMethod]
         public void BuildLibraryOrNull_SlideBlockType_ReturnsSlideBlockLibrary()
         {
             Assert.IsInstanceOfType(LibraryViewModel.BuildLibraryOrNull(Def()), typeof(SlideBlockLibrary));

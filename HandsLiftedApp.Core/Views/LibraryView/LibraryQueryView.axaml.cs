@@ -264,9 +264,23 @@ namespace HandsLiftedApp.Core.Views.LibraryView
             var parent = TopLevel.GetTopLevel(this) as Window;
             if (parent == null) return;
 
-            var dialog = new RenameDialog(Path.GetFileNameWithoutExtension(item.FullFilePath));
+            var dialog = new RenameDialog(LibraryItem.TitleFromPath(item.FullFilePath));
             await dialog.ShowDialog(parent);
             if (dialog.ResultName == null) return;
+
+            if (DataContext is LibraryQueryViewModel { IsSlideBlockLibrary: true } blockVm)
+            {
+                try
+                {
+                    blockVm.ActiveSlideBlockLibrary!.Rename(item, dialog.ResultName);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Failed to rename slide block {Path} to {Name}", item.FullFilePath, dialog.ResultName);
+                }
+
+                return;
+            }
 
             var dir = Path.GetDirectoryName(item.FullFilePath)!;
             var ext = Path.GetExtension(item.FullFilePath);
