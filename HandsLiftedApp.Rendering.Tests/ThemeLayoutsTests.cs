@@ -169,6 +169,53 @@ public class ThemeLayoutsTests
         Assert.AreEqual("Arial", body.Style.FontFamily);
     }
 
+    // ── General themes use the Slide layout only ───────────────────────────────
+
+    [TestMethod]
+    public void General_IgnoresTheOtherSavedLayouts()
+    {
+        var slide = Layout(Box(PlaceholderRole.Body, SKRect.Create(100, 100, 800, 800)));
+        LayoutSnapshot Other() => Layout(Art("other.png"), Box(PlaceholderRole.Body, LegacyBody));
+        var theme = Theme(new ThemeLayoutSet(slide, Other(), Other(), Other(), Other())) with { IsGeneral = true };
+
+        Assert.AreSame(slide, ThemeLayouts.Resolve(theme, ThemeLayoutKind.Slide));
+        Assert.AreSame(slide, ThemeLayouts.Resolve(theme, ThemeLayoutKind.Stanza));
+        foreach (var kind in Enum.GetValues<ThemeLayoutKind>())
+        {
+            var layout = ThemeLayouts.Resolve(theme, kind);
+            Assert.IsFalse(layout.Items.OfType<ArtItem>().Any(), $"{kind} used a saved layout other than Slide");
+            Assert.AreEqual(100f, Find(layout, kind == ThemeLayoutKind.SongTitle ? PlaceholderRole.Title
+                : PlaceholderRole.Body).Rect.Left, kind == ThemeLayoutKind.SongTitle ? 20f : 0.001f, $"{kind}");
+        }
+    }
+
+    [TestMethod]
+    public void General_WithoutASavedSlide_DerivesEverythingFromWhatTheSlideLayoutShows()
+    {
+        var stanza = Layout(Box(PlaceholderRole.Body, SKRect.Create(100, 100, 800, 800)));
+        var following = Layout(Box(PlaceholderRole.Body, SKRect.Create(300, 300, 800, 600)));
+        var theme = Theme(new ThemeLayoutSet(SongTitle: Layout(Art("title.png")), Stanza: stanza,
+            FollowingSlides: following)) with { IsGeneral = true };
+
+        // what Slide resolves to today, so the editor's Slide tab and the songs agree
+        Assert.AreSame(stanza, ThemeLayouts.Resolve(theme, ThemeLayoutKind.Slide));
+        Assert.AreSame(stanza, ThemeLayouts.Resolve(theme, ThemeLayoutKind.Stanza));
+        Assert.AreEqual(100f,
+            Find(ThemeLayouts.Resolve(theme, ThemeLayoutKind.FollowingSlides), PlaceholderRole.Body).Rect.Left);
+        Assert.IsFalse(ThemeLayouts.Resolve(theme, ThemeLayoutKind.SongTitle).Items.OfType<ArtItem>().Any());
+    }
+
+    [TestMethod]
+    public void General_WithNoSlideLayoutToDeriveFrom_IsTheLegacyTheme()
+    {
+        var theme = Theme(new ThemeLayoutSet(SongTitle: Layout(Art("title.png")))) with { IsGeneral = true };
+
+        var title = ThemeLayouts.Resolve(theme, ThemeLayoutKind.SongTitle);
+
+        Assert.AreEqual("bg.png", title.BackgroundGraphicPath);
+        Assert.IsFalse(title.Items.OfType<ArtItem>().Any());
+    }
+
     // ── Saved and derived layouts ──────────────────────────────────────────────
 
     [TestMethod]

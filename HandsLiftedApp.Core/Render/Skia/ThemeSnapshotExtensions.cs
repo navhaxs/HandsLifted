@@ -53,7 +53,8 @@ public static class ThemeSnapshotExtensions
             BackgroundColor: ToSkColor(theme.BackgroundArgb),
             BackgroundOpacity: theme.BackgroundOpacity,
             BackgroundGraphicPath: theme.BackgroundGraphicFilePath,
-            Layouts: ToLayouts(theme));
+            Layouts: ToLayouts(theme),
+            IsGeneral: theme.Type == SlideThemeType.General);
     }
 
     /// <summary>The theme's five layout slides, saved or not.</summary>

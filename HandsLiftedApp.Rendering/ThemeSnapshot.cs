@@ -19,6 +19,7 @@ public enum VerticalAlign { Top, Center, Bottom, Stretch }
 /// <param name="LineHeight">The theme's derived pixel line height (<c>FontSize * LineHeightEm</c>, truncated); used when autofit is off.</param>
 /// <param name="Shadow">Null when the theme's drop shadow is disabled.</param>
 /// <param name="BackgroundOpacity">0-100, as stored in the theme.</param>
+/// <param name="IsGeneral">A General theme renders everything from its Slide layout, whatever else it has saved.</param>
 /// <param name="Layouts">The theme's saved layouts; null when none has been edited. Read them through <see cref="ThemeLayouts.Resolve"/>.</param>
 public sealed record ThemeSnapshot(
     string FontFamily,
@@ -40,7 +41,8 @@ public sealed record ThemeSnapshot(
     SKColor BackgroundColor,
     int BackgroundOpacity,
     string? BackgroundGraphicPath,
-    ThemeLayoutSet? Layouts = null)
+    ThemeLayoutSet? Layouts = null,
+    bool IsGeneral = false)
 {
     /// <summary>
     /// Fresh typeface for this theme's font; the caller owns and disposes it. Never share one between a measurement

@@ -45,9 +45,21 @@ public class ThemeSnapshotTests
             TitleFontSize: 100, CopyrightFontSize: 45,
             TitleVerticalAlign: VerticalAlign.Center, TitleTextAlign: TextAlign.Center, CopyrightTextAlign: TextAlign.Center,
             Shadow: new DropShadowSpec(0, 8, 20, SKColors.Black),
-            BackgroundColor: new SKColor(0x14, 0x21, 0x3d), BackgroundOpacity: 100, BackgroundGraphicPath: null);
+            BackgroundColor: new SKColor(0x14, 0x21, 0x3d), BackgroundOpacity: 100, BackgroundGraphicPath: null)
+        {
+            IsGeneral = true
+        };
 
         Assert.AreEqual(expected, Theme().ToSnapshot());
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task OnlyAGeneralTheme_IsMarkedGeneral() => DispatcherTestThread.Run(() =>
+    {
+        Assert.IsTrue(Theme(t => t.Type = SlideThemeType.General).ToSnapshot().IsGeneral);
+        Assert.IsFalse(Theme(t => t.Type = SlideThemeType.SongTheme).ToSnapshot().IsGeneral);
+        Assert.IsFalse(Theme(t => t.Type = SlideThemeType.ScriptureTheme).ToSnapshot().IsGeneral);
         return Task.CompletedTask;
     });
 

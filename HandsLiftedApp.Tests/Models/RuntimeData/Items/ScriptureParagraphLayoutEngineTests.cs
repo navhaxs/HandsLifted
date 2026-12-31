@@ -217,6 +217,7 @@ public class ScriptureParagraphLayoutEngineTests
 
         return snapshot with
         {
+            IsGeneral = false, // a General theme would ignore both
             Layouts = new ThemeLayoutSet(
                 FirstSlide: Layout(ThemeLayoutKind.FirstSlide, SKRect.Create(80, 200, 600, 700)),
                 FollowingSlides: Layout(ThemeLayoutKind.FollowingSlides, SKRect.Create(80, 80, 1760, 920)))

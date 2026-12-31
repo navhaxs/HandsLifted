@@ -50,6 +50,10 @@ is derived when needed, not saved until edited:
 Scripture derived from a saved Slide layout keeps 80 px side margins while that layout's Body box is at its
 default position; a moved or resized box is used as it is.
 
+A General theme always renders from its Slide layout: Stanza, Following slides, Song title and First slide saved
+while it had another type are ignored (and kept). If it has no saved Slide layout, the layout the Slide tab shows
+(Stanza, else Following slides) is the source.
+
 Changing type deletes nothing.
 
 ## Theme model

@@ -29,6 +29,9 @@ Output
 16. Motion theme with a video at 70% layout opacity: the colour shows over the video on projector and NDI. (not done)
 17. Change the theme of one reading from its item's Edit > Theme list. (not done: the nested flyout does not open from devtools)
 
+General themes
+22. Take a song theme with an edited Stanza, set "Applies To" to General, then change the Slide layout: songs and readings using it follow the Slide layout; set it back to SongTheme and the old Stanza returns. (not done live)
+
 Persistence
 18. Edit a file theme, restart: layouts, thumbnails and the scripture default are still there. Done.
 19. Edit the built-in default theme, exit from the app menu, restart: the layout is still there. Done.

@@ -49,6 +49,10 @@ public static class ThemeLayouts
     public static LayoutSnapshot Resolve(ThemeSnapshot theme, ThemeLayoutKind kind, float scale = 1f)
     {
         var set = theme.Layouts;
+        // A General theme has one editable layout, so songs and readings follow it: the others it may have saved as
+        // another type are kept but not used. Its source is what the Slide layout shows.
+        if (theme.IsGeneral && set != null)
+            set = new ThemeLayoutSet(Slide: set.Slide ?? set.Stanza ?? set.FollowingSlides);
         if (set == null || set.IsEmpty) return Legacy(theme, kind, scale);
 
         // A theme's one-body layout: what songs and scripture derive from.
