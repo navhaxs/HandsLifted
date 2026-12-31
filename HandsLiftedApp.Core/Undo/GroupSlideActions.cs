@@ -19,6 +19,15 @@ namespace HandsLiftedApp.Core.Undo
     /// action ran. It also means the actions keep working after the whole group has been deleted and brought back
     /// by undo (which rebuilds the group instance - and its slide objects - from a snapshot, keeping its UUID).
     /// </summary>
+    /// <summary>
+    /// A group edited in a window that owns its own history (the slide block editor): slide edits go to this
+    /// stack instead of a playlist's.
+    /// </summary>
+    public interface IUndoScope
+    {
+        UndoStack UndoStack { get; }
+    }
+
     public static class GroupSlideEdits
     {
         /// <summary>The playlist this group is currently an item of, or null if it isn't in one.</summary>
@@ -32,9 +41,16 @@ namespace HandsLiftedApp.Core.Undo
             return playlist != null && playlist.Items.Contains(group) ? playlist : null;
         }
 
-        /// <summary>Groups several slide edits into one undo step. A no-op for a group that isn't in a playlist.</summary>
+        /// <summary>
+        /// The undo stack edits of this group are recorded on: the group's own when it is an <see cref="IUndoScope"/>
+        /// (the slide block editor window), else its playlist's, else none (the edit is just applied).
+        /// </summary>
+        public static UndoStack? UndoStackOf(MediaGroupItem group) =>
+            (group as IUndoScope)?.UndoStack ?? PlaylistOf(group)?.UndoStack;
+
+        /// <summary>Groups several slide edits into one undo step. A no-op for a group with no undo stack.</summary>
         public static IDisposable BeginTransaction(MediaGroupItem group, string description) =>
-            PlaylistOf(group)?.UndoStack.BeginTransaction(description) ?? NoopScope.Instance;
+            UndoStackOf(group)?.BeginTransaction(description) ?? NoopScope.Instance;
 
         /// <param name="regenerate">
         /// Whether the group's generated slides are rebuilt straight away. The editor windows pass false, as they
@@ -125,8 +141,8 @@ namespace HandsLiftedApp.Core.Undo
 
         private static void Run(MediaGroupItem group, IUndoableAction action)
         {
-            var playlist = PlaylistOf(group);
-            if (playlist != null) playlist.UndoStack.Execute(action);
+            var stack = UndoStackOf(group);
+            if (stack != null) stack.Execute(action);
             else action.Do();
         }
 

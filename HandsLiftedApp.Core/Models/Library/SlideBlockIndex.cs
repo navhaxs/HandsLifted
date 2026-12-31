@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using System.Reactive.Disposables;
 using HandsLiftedApp.Core.Utils;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
 
@@ -57,13 +60,96 @@ namespace HandsLiftedApp.Core.Models.Library
                     or nameof(SlideBlockItem.SlideTransitionDurationMs))
                     NotifyChanged(id);
             };
-            block.ContentChanged += onContent;
+            // A custom slide's own edits (an element's text, an element added, a background) do not raise the
+            // block's ContentChanged, so they are watched here, and re-hooked whenever the slide list changes.
+            var nested = new NestedSlideWatch(block, () => NotifyChanged(id));
+            EventHandler onContentAndRehook = (s, e) =>
+            {
+                nested.Rehook();
+                onContent(s, e);
+            };
+            block.ContentChanged += onContentAndRehook;
             ((INotifyPropertyChanged)block).PropertyChanged += onProperty;
             _watches[id] = Disposable.Create(() =>
             {
-                block.ContentChanged -= onContent;
+                block.ContentChanged -= onContentAndRehook;
                 ((INotifyPropertyChanged)block).PropertyChanged -= onProperty;
+                nested.Dispose();
             });
+        }
+
+        /// <summary>Hooks every custom slide of a block, its element list and its elements; announces any change.</summary>
+        private sealed class NestedSlideWatch : IDisposable
+        {
+            private readonly SlideBlockItem _block;
+            private readonly Action _changed;
+            private readonly List<CustomSlide> _slides = new();
+            private readonly List<ObservableCollection<SlideElement>> _lists = new();
+            private readonly List<SlideElement> _elements = new();
+
+            public NestedSlideWatch(SlideBlockItem block, Action changed)
+            {
+                _block = block;
+                _changed = changed;
+                Rehook();
+            }
+
+            public void Rehook()
+            {
+                Unhook();
+                foreach (var slide in _block.Items.OfType<MediaGroupItem.SlideItem>().Select(s => s.SlideData))
+                {
+                    if (slide == null || _slides.Contains(slide)) continue;
+                    _slides.Add(slide);
+                    slide.PropertyChanged += OnSlideChanged;
+                    HookList(slide.SlideElements);
+                }
+            }
+
+            private void HookList(ObservableCollection<SlideElement> list)
+            {
+                _lists.Add(list);
+                list.CollectionChanged += OnListChanged;
+                foreach (var element in list)
+                {
+                    if (_elements.Contains(element)) continue;
+                    _elements.Add(element);
+                    element.PropertyChanged += OnElementChanged;
+                }
+            }
+
+            private void OnSlideChanged(object? sender, PropertyChangedEventArgs e)
+            {
+                // Replacing the element list, or switching the Calculated* views, are the only nested events
+                // that need handling beyond "something changed".
+                if (e.PropertyName == nameof(CustomSlide.SlideElements)) Rehook();
+                _changed();
+            }
+
+            private void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e)
+            {
+                Rehook();
+                _changed();
+            }
+
+            private void OnElementChanged(object? sender, PropertyChangedEventArgs e)
+            {
+                // derived views follow a real property change that was announced already
+                if (e.PropertyName?.StartsWith("Calculated", StringComparison.Ordinal) == true) return;
+                _changed();
+            }
+
+            private void Unhook()
+            {
+                foreach (var slide in _slides) slide.PropertyChanged -= OnSlideChanged;
+                foreach (var list in _lists) list.CollectionChanged -= OnListChanged;
+                foreach (var element in _elements) element.PropertyChanged -= OnElementChanged;
+                _slides.Clear();
+                _lists.Clear();
+                _elements.Clear();
+            }
+
+            public void Dispose() => Unhook();
         }
 
         // The disk form is produced on a copy (SerializableCopy), so there is nothing to undo.
