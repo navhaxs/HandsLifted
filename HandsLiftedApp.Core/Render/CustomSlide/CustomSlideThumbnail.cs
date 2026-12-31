@@ -91,6 +91,24 @@ public class CustomSlideThumbnail : Image, IRenderable
             RequestRender();
     }
 
+    // ---- layout ----------------------------------------------------------------------------------------------------
+
+    /// <summary>The shape of a slide: what the space is reserved for until the picture arrives.</summary>
+    private static readonly Size SlideShape = new(1920, 1080);
+
+    // The picture is drawn later, off the UI thread. Without this the control has no size until then, and whatever
+    // sits beside it (the "Insert Item" button after a slide strip) jumps away from under the pointer.
+    protected override Size MeasureOverride(Size availableSize) =>
+        Source != null ? base.MeasureOverride(availableSize) : PlaceholderSize(availableSize);
+
+    protected override Size ArrangeOverride(Size finalSize) =>
+        Source != null ? base.ArrangeOverride(finalSize) : PlaceholderSize(finalSize);
+
+    private Size PlaceholderSize(Size available) =>
+        double.IsInfinity(available.Width) && double.IsInfinity(available.Height)
+            ? default
+            : Stretch.CalculateSize(available, SlideShape, StretchDirection);
+
     // Called by the render queue (a pool thread) when the thumbnail size bucket changed: hop to the UI thread, where
     // the slide can be read, and draw again at the new width.
     void IRenderable.Render() => Dispatcher.UIThread.Post(() =>

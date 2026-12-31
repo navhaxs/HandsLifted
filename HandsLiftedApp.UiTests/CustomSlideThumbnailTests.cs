@@ -81,6 +81,27 @@ public class CustomSlideThumbnailTests
         return max < 0 ? null : (min, max);
     }
 
+    /// <summary>
+    /// The picture arrives from the render queue at some later time: the space it takes must not depend on that, or
+    /// whatever sits beside a slide strip (e.g. "Insert Item") moves under the pointer.
+    /// </summary>
+    [TestMethod]
+    public Task Thumbnail_ReservesItsSlideShape_BeforeThePictureArrives() => HeadlessSession.Run(() =>
+    {
+        var thumb = new CustomSlideThumbnail { Height = 48 }; // no slide: never gets a picture
+        var window = new Window
+        {
+            Width = 700, Height = 420,
+            Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { thumb } },
+        };
+        window.Show();
+        UiTestHelpers.Settle();
+
+        Assert.IsNull(thumb.Source);
+        Assert.AreEqual(48 * 16.0 / 9, thumb.Bounds.Width, 1.0);
+        window.Close();
+    });
+
     [TestMethod]
     public async Task Thumbnail_DrawsCentredText_LikeTheProjectorDrawer()
     {
