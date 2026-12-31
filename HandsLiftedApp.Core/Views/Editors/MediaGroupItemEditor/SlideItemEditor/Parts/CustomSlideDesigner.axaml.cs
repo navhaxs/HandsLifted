@@ -176,11 +176,14 @@ namespace HandsLiftedApp.Core.Views.Editors
             _zoomBorder.SizeChanged -= ZoomBorder_FirstSizeChanged;
 
             // after the current layout pass, so the zoom border's bounds and its child are both arranged
+            // (Loaded, not Background: nothing else should paint in between, and the border is still transparent)
             Dispatcher.UIThread.Post(() =>
             {
                 _zoomBorder.Uniform();
                 _zoomBorder.ZoomOut();
-            }, DispatcherPriority.Background);
+                // revealed only now, already fitted: no flash of the slide at 100%
+                _zoomBorder.Opacity = 1;
+            }, DispatcherPriority.Loaded);
         }
 
         /// <summary>The canvas zoom as a percentage (100 = the slide at its own pixel size).</summary>

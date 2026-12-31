@@ -67,7 +67,10 @@
                           Background="{DynamicResource SurfaceBrush}">
                 <!-- EnableDoubleClickZoom="False": the control zooms 2x on any double-click by default, which fired with
                      the double-click that starts inline text editing. Zoom with the wheel or the status bar instead. -->
-                <ZoomBorder Name="ZoomBorder" Stretch="None" ZoomSpeed="1.2"
+                <!-- Opacity="0" until the first fit-to-view has run (CustomSlideDesigner.ZoomBorder_FirstSizeChanged):
+                     a freshly built designer (every slide switch makes one) would otherwise paint the 1920x1080 slide
+                     at 100% for a frame and then jump to the fitted zoom. -->
+                <ZoomBorder Name="ZoomBorder" Stretch="None" ZoomSpeed="1.2" Opacity="0"
                             EnableDoubleClickZoom="False"
                             EnableKeyboardNavigation="False"
                             EnableZoom="True"

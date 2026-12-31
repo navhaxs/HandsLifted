@@ -63,6 +63,9 @@ public class SlideBlockEditorUiTests
             var strip = window.GetVisualDescendants().OfType<MediaGroupItemEditor>().First()
                 .FindControl<ListBox>("Thumbstrip")!;
             Assert.AreEqual(1, strip.SelectedIndex, "the editor did not jump to the second slide");
+            var zoom = window.GetVisualDescendants().OfType<Avalonia.Controls.PanAndZoom.ZoomBorder>().First();
+            Assert.IsTrue(WaitFor(() => zoom.Opacity == 1), "the canvas stayed hidden: the first fit never ran");
+            Assert.IsTrue(zoom.ZoomX < 1.0, "the slide was revealed unfitted (still at 100%)");
 
             MediaGroupItemEditor.SelectItemIn(window, 99);
             UiTestHelpers.Settle();
