@@ -18,14 +18,26 @@ namespace HandsLiftedApp.Core.Undo
                 _ => null,
             }))).ToList();
 
+        /// <param name="shown">The index in <paramref name="before"/> of the slide being shown, or -1. It stays shown if
+        /// the step changed or moved it.</param>
         /// <returns>The index in <paramref name="after"/> to show, or null to leave the selection alone.</returns>
-        public static int? Changed(IReadOnlyList<Row> before, IReadOnlyList<Row> after)
+        public static int? Changed(IReadOnlyList<Row> before, IReadOnlyList<Row> after, int shown = -1)
         {
             var old = before.Select((row, index) => (row, index))
                 .ToDictionary(x => x.row.Item, x => (x.row.State, x.index));
 
+            bool Differs(Row row) => !old.TryGetValue(row.Item, out var was) || !was.State.Equals(row.State);
+
+            var shownNow = -1;
+            if (shown >= 0 && shown < before.Count)
+                for (var i = 0; i < after.Count && shownNow < 0; i++)
+                    if (ReferenceEquals(after[i].Item, before[shown].Item))
+                        shownNow = i;
+
+            if (shownNow >= 0 && Differs(after[shownNow])) return shownNow;
+
             for (var i = 0; i < after.Count; i++)
-                if (!old.TryGetValue(after[i].Item, out var was) || !was.State.Equals(after[i].State))
+                if (Differs(after[i]))
                     return i;
 
             if (before.Count > after.Count)
@@ -37,7 +49,9 @@ namespace HandsLiftedApp.Core.Undo
                         return Math.Min(i, after.Count - 1);
             }
 
-            // only the order changed: the slide that travelled furthest
+            // only the order changed: the shown slide if it moved, else the one that travelled furthest
+            if (shownNow >= 0 && shownNow != shown) return shownNow;
+
             int? moved = null;
             var far = 0;
             for (var i = 0; i < after.Count; i++)

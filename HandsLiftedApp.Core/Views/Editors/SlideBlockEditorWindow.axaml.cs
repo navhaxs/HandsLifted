@@ -32,8 +32,9 @@ namespace HandsLiftedApp.Core.Views.Editors
     {
         private static readonly Dictionary<Guid, SlideBlockEditorWindow> Open_ = new();
 
-        // the slide list as it was when the running undo or redo started
+        // the slide list and the shown slide as they were when the running undo or redo started
         private IReadOnlyList<SlideStepSelection.Row>? _beforeStep;
+        private int _shownBeforeStep;
 
         public SlideBlockEditorWindow()
         {
@@ -91,7 +92,11 @@ namespace HandsLiftedApp.Core.Views.Editors
                 CustomSlideEditHistories.UseSharedStack(this, vm.UndoStack);
 
                 // the stack is the view model's, which belongs to this window: nothing to unsubscribe
-                vm.UndoStack.Stepping += () => _beforeStep = SlideStepSelection.Capture(vm.Block.Items);
+                vm.UndoStack.Stepping += () =>
+                {
+                    _beforeStep = SlideStepSelection.Capture(vm.Block.Items);
+                    _shownBeforeStep = Editor.FindControl<ListBox>("Thumbstrip")?.SelectedIndex ?? -1;
+                };
                 vm.UndoStack.Stepped += () => ShowChangedSlide(vm);
             }
         }
@@ -101,7 +106,8 @@ namespace HandsLiftedApp.Core.Views.Editors
         private void ShowChangedSlide(SlideBlockEditorViewModel vm)
         {
             if (_beforeStep == null) return;
-            var index = SlideStepSelection.Changed(_beforeStep, SlideStepSelection.Capture(vm.Block.Items));
+            var index = SlideStepSelection.Changed(_beforeStep, SlideStepSelection.Capture(vm.Block.Items),
+                _shownBeforeStep);
             _beforeStep = null;
 
             var strip = Editor.FindControl<ListBox>("Thumbstrip");
@@ -112,14 +118,19 @@ namespace HandsLiftedApp.Core.Views.Editors
             Dispatcher.UIThread.Post(() => strip.ContainerFromIndex(index.Value)?.Focus(), DispatcherPriority.Loaded);
         }
 
+        // see CustomSlideEditor.IsGestureOpen; the keys reach the window when the focus is outside the slide editor
+        private bool IsDragging => this.GetVisualDescendants().OfType<CustomSlideEditor>().Any(x => x.IsGestureOpen);
+
         private void UndoButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            if (IsDragging) return;
             CommitTyping();
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Undo();
         }
 
         private void RedoButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            if (IsDragging) return;
             CommitTyping();
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Redo();
         }
@@ -207,11 +218,15 @@ namespace HandsLiftedApp.Core.Views.Editors
             var alt = (e.KeyModifiers & KeyModifiers.Alt) != 0;
             if (!ctrl || alt) return;
 
-            if (e.Key == Key.Z && !shift) vm.UndoStack.Undo();
-            else if (e.Key == Key.Y || (e.Key == Key.Z && shift)) vm.UndoStack.Redo();
-            else return;
+            var undo = e.Key == Key.Z && !shift;
+            var redo = e.Key == Key.Y || (e.Key == Key.Z && shift);
+            if (!undo && !redo) return;
 
             e.Handled = true;
+            if (IsDragging) return;
+
+            if (undo) vm.UndoStack.Undo();
+            else vm.UndoStack.Redo();
         }
     }
 }

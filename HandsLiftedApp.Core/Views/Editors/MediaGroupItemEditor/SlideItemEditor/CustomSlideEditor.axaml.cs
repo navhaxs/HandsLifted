@@ -121,6 +121,13 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
 
         private void BeginGesture() => _gesture ??= _activeHistory?.BeginBatch(null);
 
+        /// <summary>
+        /// A handle drag or resize is still held. Undo and redo must wait: the drag is recorded when it ends, which
+        /// would then sit on top of the undone state and lose the redo (and, with a shared history, the step taken may
+        /// be another slide's, whose showing ends the drag).
+        /// </summary>
+        internal bool IsGestureOpen => _gesture != null;
+
         private void EndGesture()
         {
             var gesture = _gesture;
@@ -152,11 +159,13 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         {
             Toolbar.UndoRequested += (_, _) =>
             {
+                if (IsGestureOpen) return;
                 CommitInlineEdit();
                 _activeHistory?.Stack.Undo();
             };
             Toolbar.RedoRequested += (_, _) =>
             {
+                if (IsGestureOpen) return;
                 CommitInlineEdit();
                 _activeHistory?.Stack.Redo();
             };
@@ -584,11 +593,16 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             var alt = (e.KeyModifiers & Avalonia.Input.KeyModifiers.Alt) != 0;
             if (!ctrl || alt) return;
 
-            if (e.Key == Avalonia.Input.Key.Z && !shift) _activeHistory.Stack.Undo();
-            else if (e.Key == Avalonia.Input.Key.Y || (e.Key == Avalonia.Input.Key.Z && shift)) _activeHistory.Stack.Redo();
-            else return;
+            var undo = e.Key == Avalonia.Input.Key.Z && !shift;
+            var redo = e.Key == Avalonia.Input.Key.Y || (e.Key == Avalonia.Input.Key.Z && shift);
+            if (!undo && !redo) return;
 
+            // swallowed during a drag, so the window does not act on it either
             e.Handled = true;
+            if (IsGestureOpen) return;
+
+            if (undo) _activeHistory.Stack.Undo();
+            else _activeHistory.Stack.Redo();
         }
 
         public void UpdateXml()

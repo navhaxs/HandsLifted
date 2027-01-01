@@ -438,6 +438,123 @@ public class SlideBlockEditorUiTests
             window.Close();
         }));
 
+    // Undo or redo in the middle of a drag would take another slide's step; the window would then switch to that
+    // slide, which ends the drag and records it on top, losing the step for good.
+    [TestMethod]
+    [DataRow(false, PhysicalKey.Z, DisplayName = "Ctrl+Z, focus where the press left it")]
+    [DataRow(true, PhysicalKey.Z, DisplayName = "Ctrl+Z, focus on the slide list")]
+    [DataRow(false, PhysicalKey.Y, DisplayName = "Ctrl+Y, focus where the press left it")]
+    [DataRow(true, PhysicalKey.Y, DisplayName = "Ctrl+Y, focus on the slide list")]
+    public Task UndoKeys_DuringADrag_DoNothing(bool focusStrip, PhysicalKey key) => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var window = EditedSecondSlide(dir, out var block);
+            var vm = (SlideBlockEditorViewModel)window.DataContext!;
+            // something to redo, on the other slide
+            if (key == PhysicalKey.Y)
+            {
+                vm.UndoStack.Undo();
+                UiTestHelpers.Settle();
+                MediaGroupItemEditor.SelectItemIn(window, 0);
+                UiTestHelpers.Settle();
+            }
+
+            var box = FirstBox(block, 0);
+            var from = StartDrag(window, box, focusStrip);
+            var dragged = (box.X, box.Y);
+            Assert.AreNotEqual((20, 20), dragged, "the drag did not move the box: this test proves nothing");
+            var editor = ShownEditor(window);
+            var otherSlide = FirstBox(block, 1).X;
+
+            PressCtrl(window, key);
+
+            Assert.AreEqual(0, Strip(window).SelectedIndex, "the window switched slide under the drag");
+            Assert.AreSame(editor, ShownEditor(window));
+            Assert.AreEqual(otherSlide, FirstBox(block, 1).X, "a step of the other slide was taken");
+            Assert.AreEqual(dragged, (box.X, box.Y));
+
+            window.MouseUp(from, MouseButton.Left);
+            UiTestHelpers.Settle();
+
+            // the drag is an ordinary step, on top of the other slide's edit
+            vm.UndoStack.Undo();
+            Assert.AreEqual((20, 20), (box.X, box.Y));
+            if (key == PhysicalKey.Z)
+            {
+                Assert.AreEqual(300, FirstBox(block, 1).X);
+                vm.UndoStack.Undo();
+                Assert.AreEqual(20, FirstBox(block, 1).X);
+            }
+
+            window.Close();
+        }));
+
+    // a second pointer (touch, pen) can press a button while the first is still dragging
+    [TestMethod]
+    public Task UndoButtons_DuringADrag_DoNothing() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var window = EditedSecondSlide(dir, out var block);
+            var box = FirstBox(block, 0);
+            var from = StartDrag(window, box, focusStrip: false);
+            var editor = ShownEditor(window);
+            var toolbarUndo = editor.GetVisualDescendants().OfType<CustomSlideToolbar>().Single()
+                .FindControl<Button>("UndoButton")!;
+
+            // raised directly: the headless mouse is the pointer that is dragging
+            foreach (var button in new[] { window.FindByText<Button>("Undo")!, toolbarUndo })
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            UiTestHelpers.Settle();
+
+            Assert.AreEqual(0, Strip(window).SelectedIndex);
+            Assert.AreEqual(300, FirstBox(block, 1).X, "a step of the other slide was taken");
+            window.MouseUp(from, MouseButton.Left);
+            window.Close();
+        }));
+
+    // selects the box on the shown slide, then presses on it and moves, leaving the button down
+    private static Avalonia.Point StartDrag(Window window, TextElement box, bool focusStrip)
+    {
+        var proxy = window.GetVisualDescendants().OfType<CustomSlideDesigner>().Single()
+            .GetVisualDescendants().OfType<Border>().First(b => ReferenceEquals(b.DataContext, box));
+        window.Click(proxy);
+        if (focusStrip) Assert.IsTrue(Strip(window).ContainerFromIndex(0)!.Focus());
+        var start = proxy.CentreIn(window);
+        // not within the double-click time of the selecting click, which would open the text box instead
+        start = start.WithX(start.X + 12);
+        var end = new Avalonia.Point(start.X + 40, start.Y + 30);
+        window.MouseMove(start);
+        window.MouseDown(start, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(start.X + 20, start.Y + 15), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+        UiTestHelpers.Settle();
+        return end;
+    }
+
+    [TestMethod]
+    public Task Undo_OfAChangeToEverySlide_StaysOnTheShownSlide() => HeadlessSession.Run(() =>
+        WithThemes((dir, theme) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+            var slides = block.Items.OfType<MediaGroupItem.SlideItem>().Select(i => i.SlideData).ToList();
+            window.ApplyTheme(theme, ThemeLayoutKind.Slide, slides);
+            UiTestHelpers.Settle();
+            MediaGroupItemEditor.SelectItemIn(window, 1);
+            UiTestHelpers.Settle();
+
+            window.Click(window.FindByText<Button>("Undo")!);
+            UiTestHelpers.Settle();
+
+            Assert.IsFalse(Moved(block, 0) || Moved(block, 1));
+            Assert.AreEqual(1, Strip(window).SelectedIndex);
+            window.Click(window.FindByText<Button>("Redo")!);
+            UiTestHelpers.Settle();
+            Assert.AreEqual(1, Strip(window).SelectedIndex);
+            window.Close();
+        }));
+
     private static ListBox Strip(Window window) =>window.GetVisualDescendants().OfType<MediaGroupItemEditor>().First()
         .FindControl<ListBox>("Thumbstrip")!;
 
