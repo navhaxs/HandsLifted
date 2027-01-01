@@ -18,7 +18,9 @@ Worst one here. Older than the one-history work.
   actions do.
 - **Check at the same time:** any other way of editing `Items` from outside the block window.
 
-## 2. Theme designer: undo during a drag
+## 2. Theme designer: undo during a drag (fixed)
+
+Confirmed by test; its buttons and keys now wait for the drag to end.
 
 - **Where:** `HandsLiftedApp.Core/Views/Designer/SlideThemeDesigner.axaml.cs`, its Undo / Redo buttons and its key handler
   (around lines 448-464).
@@ -70,3 +72,8 @@ Found in review of the Fit work (branch `claude/slide-block-reflow-8c702d`).
 - A line height or autofit minimum of `1.2` on one slide and `1.20` on another makes identical slides look different to
   Fit (`SlideSnapshot` key), so they are not one run.
 - `TooTall` ignores descenders, which the drawer can clip at line height 1.0. Read from the code, not reproduced.
+
+## 8. Theme designer: two quick drags undo as one step
+
+Seen in a headless test while fixing 2: two drags of the same box, one straight after the other, were one undo step.
+Probably the recorder merging edits close in time; not checked in the running app, or in the slide editor.

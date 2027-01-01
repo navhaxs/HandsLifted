@@ -154,6 +154,44 @@ public class ThemeDesignerUiTests
         Assert.IsFalse(host.Get<Button>("UndoButton").IsEnabled);
     });
 
+    // undo in the middle of a drag would take the step before it; the drag then records on top and the redo is lost
+    [TestMethod]
+    [DataRow(true, DisplayName = "Ctrl+Z")]
+    [DataRow(false, DisplayName = "the Undo button")]
+    public Task Undo_DuringADrag_DoesNothing(bool keys) => HeadlessSession.Run(() =>
+    {
+        var song = Theme("Worship", SlideThemeType.SongTheme);
+        using var host = Open(song);
+        host.Select("songDesignsListBox", song);
+        host.ClickTab("Stanza");
+        var unedited = (host.Box(TextRole.Body).X, host.Box(TextRole.Body).Y);
+        host.DragBox(host.Box(TextRole.Body));
+        var box = host.Box(TextRole.Body);
+        var once = (box.X, box.Y);
+        Assert.AreNotEqual(unedited, once, "the drag did not move the box: this test proves nothing");
+
+        var root = host.Editor.FindControl<CustomSlideDesigner>("VisualEditor")!.FindControl<Canvas>("Root")!;
+        var from = root.TranslatePoint(new Point(box.X + box.Width / 2.0, box.Y + box.Height / 3.0), host.Window)!.Value;
+        // not within the double-click time of the first drag, which would open the text box instead
+        from = from.WithX(from.X + 20);
+        host.Window.MouseMove(from);
+        host.Window.MouseDown(from, MouseButton.Left);
+        host.Window.MouseMove(from + new Point(30, 20), RawInputModifiers.LeftMouseButton);
+        UiTestHelpers.Settle();
+        var held = (box.X, box.Y);
+        Assert.AreNotEqual(once, held, "the second drag did not move the box");
+
+        if (keys) host.Window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        else host.Get<Button>("UndoButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        UiTestHelpers.Settle();
+        Assert.IsFalse(host.Get<Button>("RedoButton").IsEnabled, "undo was taken during the drag");
+        Assert.AreEqual(held, (box.X, box.Y));
+
+        host.Window.MouseUp(from + new Point(30, 20), MouseButton.Left);
+        UiTestHelpers.Settle();
+        Assert.AreEqual(held, (host.Box(TextRole.Body).X, host.Box(TextRole.Body).Y), "the drag was not kept");
+    });
+
     [TestMethod]
     public Task RoleFlyout_ListsTheLayoutsRoles() => HeadlessSession.Run(() =>
     {

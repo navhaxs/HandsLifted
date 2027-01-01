@@ -445,8 +445,16 @@ namespace HandsLiftedApp.Core.Views.Designer
             ToolTip.SetTip(RedoButton, stack?.RedoMenuText ?? "Redo");
         }
 
-        private void UndoButton_OnClick(object? sender, RoutedEventArgs e) => _history?.Stack.Undo();
-        private void RedoButton_OnClick(object? sender, RoutedEventArgs e) => _history?.Stack.Redo();
+        // see CustomSlideEditor.IsGestureOpen
+        private void UndoButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (!LayoutEditor.IsGestureOpen) _history?.Stack.Undo();
+        }
+
+        private void RedoButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (!LayoutEditor.IsGestureOpen) _history?.Stack.Redo();
+        }
 
         /// <summary>Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) for this window's theme history, unless a text box has focus (it keeps its own).</summary>
         protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
@@ -460,11 +468,15 @@ namespace HandsLiftedApp.Core.Views.Designer
             var alt = (e.KeyModifiers & Avalonia.Input.KeyModifiers.Alt) != 0;
             if (!ctrl || alt) return;
 
-            if (e.Key == Avalonia.Input.Key.Z && !shift) _history.Stack.Undo();
-            else if (e.Key == Avalonia.Input.Key.Y || (e.Key == Avalonia.Input.Key.Z && shift)) _history.Stack.Redo();
-            else return;
+            var undo = e.Key == Avalonia.Input.Key.Z && !shift;
+            var redo = e.Key == Avalonia.Input.Key.Y || (e.Key == Avalonia.Input.Key.Z && shift);
+            if (!undo && !redo) return;
 
             e.Handled = true;
+            if (LayoutEditor.IsGestureOpen) return;
+
+            if (undo) _history.Stack.Undo();
+            else _history.Stack.Redo();
         }
 
         /// <summary>Makes <paramref name="theme"/> the app-wide default of the given kind, as one undoable step.</summary>
