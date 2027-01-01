@@ -167,7 +167,14 @@ namespace HandsLiftedApp.Core.Views.Editors.Reflow
                 var b = (MediaGroupItem.SlideItem)items[upper + 1];
                 var lost = SlideReflow.WouldLose(a.SlideData, b.SlideData);
                 if (lost.Count > 0 &&
-                    !await ConfirmMerge($"Merging these slides removes {string.Join(", ", lost)}.")) return;
+                    !await ConfirmMerge($"Merging these slides removes {string.Join(", ", lost)}."))
+                {
+                    // back where the key was pressed: the prompt took the focus
+                    if (atJoin) FocusRow(upper + 1);
+                    else FocusRow(upper, SlideReflow.Normalize(SlideReflow.MainBox(a)!.Text).Length);
+                    return;
+                }
+
                 // the block may have changed while the prompt was up
                 if (items.IndexOf(a) != upper || items.IndexOf(b) != upper + 1) return;
 

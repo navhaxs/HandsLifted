@@ -269,6 +269,8 @@ public class SlideBlockReflowUiTests
         Reflow(window).ConfirmMerge = message =>
         {
             messages.Add(message);
+            // the real prompt is a window of its own: the box loses the focus while it is up
+            window.FindControl<TextBox>("TitleBox")!.Focus();
             return Task.FromResult(answer);
         };
         Focus(Boxes(window)[1], 0);
@@ -277,6 +279,7 @@ public class SlideBlockReflowUiTests
         AssertTexts(block, "Line 1", "Line 2");
         Assert.AreEqual(1, messages.Count);
         StringAssert.Contains(messages[0], "cross.png");
+        AssertFocus(window, 1, 0); // cancelled: back where you were
 
         answer = true;
         Press(window, PhysicalKey.Backspace);
