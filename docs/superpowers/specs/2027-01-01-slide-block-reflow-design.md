@@ -20,7 +20,7 @@ individual slide editor stays available.
 | Slides without text | Shown in place as locked rows. |
 | Too much text | Flagged, with "Split to fit". Nothing moves by itself. |
 | Whole block | One "Fit" command, over matching neighbours only. |
-| Row actions | Delete, add blank slide below, move up, move down. |
+| Row actions | Hide or show, delete, add blank slide below, move up, move down. |
 | Saving | The slide changes when you leave its box. |
 | Undo | One history for the whole window, including slide editor edits. |
 
@@ -34,7 +34,7 @@ Each row: slide number, the text box, the thumbnail, and the row actions. Hidden
 can be edited. An empty block shows "Add slide".
 
 Rows without a main box (media slides, custom slides with no text) show the thumbnail and what they are. They can be
-deleted and moved. A custom slide also has "Add text", which adds a Body box filling the usual body area
+hidden, shown, deleted and moved. A custom slide also has "Add text", which adds a Body box filling the usual body area
 (50, 80, 1820, 920) with no fill.
 
 Up on the first line and Down on the last line move to the neighbouring box.
@@ -54,7 +54,8 @@ The cursor moves to the start of the new box. At the very start or end, one of t
 slide survives and the texts are joined with a line break. Nothing merges across a locked row. If the removed slide has
 a picture, a text box or a background picture that the survivor lacks, a prompt names it and offers Cancel.
 
-**Row actions.** Delete removes the slide without a prompt (Undo restores it). Add blank slide below is a split with
+**Row actions.** Hide or show sets whether the slide is skipped when presenting. The block is shared, so this applies in
+every playlist that uses it. It goes through `GroupSlideEdits.SetHidden`. Delete removes the slide without a prompt (Undo restores it). Add blank slide below is a split with
 empty new text. Move up and down swap with the neighbouring row, locked or not.
 
 Each split, merge, row action or "Add text" is one undo step, including any unwritten typing it had to write first as
@@ -118,10 +119,11 @@ Implementation rules:
   words unchanged; undo restores every slide exactly.
 - History: interleaved slide editor and reflow edits undo in order; edits to two slides never merge; Apply theme then
   undo; delete a slide and undo past an edit of it.
+- A slide hidden from Reflow is skipped in a playlist that shows the block; undo shows it again.
 - UI (headless): mode switch, typing commits on leaving the box, Ctrl+Enter, Backspace merge, flagged row.
 - Check in the running app with `tools\devtools.ps1`.
 
 ## Out of scope
 
 Reflow for ordinary media groups, editing boxes other than the main one, rich text within a box, drag to reorder in the
-Reflow view, hide and unhide from this window, fixed 2/3/4-line splitting, automatic overflow onto new slides.
+Reflow view, a hide control in Slides mode, fixed 2/3/4-line splitting, automatic overflow onto new slides.
