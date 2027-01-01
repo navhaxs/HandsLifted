@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core;
+using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.ViewModels.Editor;
 using HandsLiftedApp.Core.Views.Editors;
@@ -280,7 +281,52 @@ public class SlideBlockEditorUiTests
             window.Close();
         }));
 
-    private static ListBox Strip(Window window) => window.GetVisualDescendants().OfType<MediaGroupItemEditor>().First()
+    [TestMethod]
+    public Task SlideEditorAndWindowSteps_ShareOneHistory() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+            var vm = (SlideBlockEditorViewModel)window.DataContext!;
+
+            FirstBox(block, 0).X = 300;                       // the open slide editor's edit
+            GroupSlideEdits.RemoveAt(vm.Editing, 1, "Delete Slide", regenerate: false);
+            UiTestHelpers.Settle();
+
+            var undo = window.FindByText<Button>("Undo")!;
+            window.Click(undo);
+            Assert.AreEqual(2, block.Items.Count, "the delete was not undone first");
+            Assert.AreEqual(300, FirstBox(block, 0).X);
+            window.Click(undo);
+            Assert.AreEqual(20, FirstBox(block, 0).X, "the window's button did not undo the slide edit");
+            Assert.IsFalse(vm.UndoStack.CanUndo);
+            window.Close();
+        }));
+
+    [TestMethod]
+    public Task WindowUndo_WhileTypingOnTheSlide_UndoesTheTyping() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+            var designer = window.GetVisualDescendants().OfType<CustomSlideDesigner>().First();
+            FirstBox(block, 0).X = 300;
+            designer.BeginEdit(FirstBox(block, 0), selectAll: true);
+            UiTestHelpers.Settle();
+            window.KeyTextInput("typed");
+            UiTestHelpers.Settle();
+
+            window.Click(window.FindByText<Button>("Undo")!);
+
+            Assert.IsFalse(designer.IsEditing);
+            Assert.AreEqual("Line 1", FirstBox(block, 0).Text);
+            Assert.AreEqual(300, FirstBox(block, 0).X, "undo skipped the typing and took the step before it");
+            window.Close();
+        }));
+
+    private static ListBox Strip(Window window) =>window.GetVisualDescendants().OfType<MediaGroupItemEditor>().First()
         .FindControl<ListBox>("Thumbstrip")!;
 
     // the menu lives in a popup: everything in it is reached and clicked there

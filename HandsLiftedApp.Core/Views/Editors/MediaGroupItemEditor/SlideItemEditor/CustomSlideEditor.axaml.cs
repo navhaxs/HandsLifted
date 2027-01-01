@@ -205,7 +205,7 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         /// the model. Toolbar buttons and menus cannot take focus, so clicking one does not end the edit by itself;
         /// without this a duplicate copies the old text, a delete cancels the edit, and undo throws the typing away.
         /// </summary>
-        private void CommitInlineEdit() => VisualEditor.CommitEdit();
+        internal void CommitInlineEdit() => VisualEditor.CommitEdit();
 
         /// <summary>
         /// Commits any inline edit and deselects, for a host about to change or cover the slide.

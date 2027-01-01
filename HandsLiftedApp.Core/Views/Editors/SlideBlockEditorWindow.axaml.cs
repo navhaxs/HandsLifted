@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Core.ViewModels.Editor;
 using HandsLiftedApp.Core.Views.Editors.FreeText;
@@ -23,7 +24,8 @@ namespace HandsLiftedApp.Core.Views.Editors
 {
     /// <summary>
     /// Edits one library slide block. The block is shared: every edit is written to the library file (by
-    /// <c>SlideBlockIndex</c>) and shows up in every playlist that references it. History is this window's own.
+    /// <c>SlideBlockIndex</c>) and shows up in every playlist that references it. History is this window's own: one
+    /// stack for its own steps and the slide editor's.
     /// </summary>
     public partial class SlideBlockEditorWindow : Window
     {
@@ -80,14 +82,29 @@ namespace HandsLiftedApp.Core.Views.Editors
             {
                 var path = Globals.Instance.SlideBlockIndex.FilePathOf(vm.Block.UUID);
                 SaveStatus.Text = path == null ? "" : $"Saves automatically to: {System.IO.Path.GetFileName(path)}";
+
+                // one history: the slide editor records on the same stack as the window's own steps
+                CustomSlideEditHistories.UseSharedStack(this, vm.UndoStack);
             }
         }
 
-        private void UndoButton_OnClick(object? sender, RoutedEventArgs e) =>
+        private void UndoButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            CommitTyping();
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Undo();
+        }
 
-        private void RedoButton_OnClick(object? sender, RoutedEventArgs e) =>
+        private void RedoButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            CommitTyping();
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Redo();
+        }
+
+        // the buttons take no focus, so an open text box on the slide has not been written yet
+        private void CommitTyping()
+        {
+            foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.CommitInlineEdit();
+        }
 
         internal const string NoThemes = "No themes in this playlist";
 
@@ -148,7 +165,7 @@ namespace HandsLiftedApp.Core.Views.Editors
                     { Title = "Couldn't apply the theme", Content = ex.Message });
             }
 
-            // so that Ctrl+Z reaches this window's history, not the slide editor's (just emptied)
+            // so that Ctrl+Z still reaches this window's history
             // (the ListBox itself takes no focus; its selected item does)
             var strip = Editor.FindControl<ListBox>("Thumbstrip");
             strip?.ContainerFromIndex(strip.SelectedIndex)?.Focus();
