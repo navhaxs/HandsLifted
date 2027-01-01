@@ -963,10 +963,11 @@ public class MainViewModel : ViewModelBase
 
     /// <summary>
     /// A slide block's slides are shared by every playlist that uses it, so a structural edit started from a playlist's
-    /// slide menu (delete, duplicate, hide, change media, split) opens the block's editor instead, where it is visible
+    /// slide menu or hover "+" (add, delete, duplicate, hide, change media, split) opens the block's editor instead,
+    /// where it is visible
     /// to the user as a shared change and has its own undo.
     /// </summary>
-    private static void OpenBlockEditorInstead(SlideBlockItemInstance instance, int selectItemIndex = -1)
+    internal static void OpenBlockEditorInstead(SlideBlockItemInstance instance, int selectItemIndex = -1)
     {
         if (instance.ResolvedBlock is not { } block) return;
         var window = SlideBlockEditorWindow.Open(block);
