@@ -43,3 +43,10 @@ Seen in the running app.
   writing it. The exception ends the poll and fails the test.
 - **Evidence:** failed once in a full run, then the class passed 10 runs in a row.
 - **Likely fix:** catch `IOException` inside the poll.
+
+## 6. Devtools: `/type?text=...` does not work
+
+- **Where:** `HandsLiftedApp.DevTools`, the `/type` endpoint.
+- **What:** `text=` is both the text to type and a node selector, so `post "/type?text=x"` answers
+  "no visible node matched text='x'". Sending the text as the request body works.
+- **Evidence:** seen while driving the running app (commit `665b9576`).
