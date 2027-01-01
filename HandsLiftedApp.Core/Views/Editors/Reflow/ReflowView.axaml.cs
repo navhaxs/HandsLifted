@@ -53,8 +53,8 @@ namespace HandsLiftedApp.Core.Views.Editors.Reflow
         public void CommitAll() => _vm?.CommitAll();
 
         /// <summary>
-        /// Focuses the row's box with the cursor at <paramref name="caret"/>, or the row itself if it is locked.
-        /// Posted: the row may not be laid out yet.
+        /// Focuses the row's box with the cursor at <paramref name="caret"/> (at most the end of the text), or the row
+        /// itself if it is locked. Posted: the row may not be laid out yet.
         /// </summary>
         public void FocusRow(int index, int caret = 0)
         {
@@ -73,7 +73,7 @@ namespace HandsLiftedApp.Core.Views.Editors.Reflow
                 if (box != null)
                 {
                     box.Focus();
-                    box.CaretIndex = caret;
+                    box.CaretIndex = Math.Min(caret, box.Text?.Length ?? 0);
                 }
                 else
                 {
@@ -104,7 +104,8 @@ namespace HandsLiftedApp.Core.Views.Editors.Reflow
             if (_vm == null || e.Source is not TextBox { DataContext: ReflowRow row } box) return;
             var index = _vm.IndexOf(row);
             if (index < 0) return;
-            var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            // not with Alt: AltGr is Ctrl+Alt, and types characters on some layouts
+            var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
             var plain = e.KeyModifiers == KeyModifiers.None;
             var caretOnly = box.SelectionStart == box.SelectionEnd;
             var text = box.Text ?? "";

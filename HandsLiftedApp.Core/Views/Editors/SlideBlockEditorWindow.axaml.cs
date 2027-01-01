@@ -169,7 +169,7 @@ namespace HandsLiftedApp.Core.Views.Editors
             if (IsReflow)
             {
                 Editor.SelectItem(index.Value); // so switching back shows it
-                Reflow.FocusRow(index.Value);
+                Reflow.FocusRow(index.Value, int.MaxValue); // the end: the rows have not refreshed yet
                 return;
             }
 

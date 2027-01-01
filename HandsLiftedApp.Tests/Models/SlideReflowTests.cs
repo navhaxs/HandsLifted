@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Data.Data.Models.Slides;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Tests.TestSupport;
@@ -84,12 +85,31 @@ public class SlideReflowTests
         Slide(g, 1).SlideElements.Add(new ImageElement { FilePath = "same.png" });
         Slide(g, 1).SlideElements.Add(new ImageElement { FilePath = "cross.png" });
         Slide(g, 1).SlideElements.Add(new TextElement { Text = "CCLI 123\nmore" });
-        Slide(g, 1).SlideElements.Add(new TextElement { Text = "" });
+        Slide(g, 1).SlideElements.Add(new TextElement { Text = "", BackgroundArgb = ArgbColor.Transparent });
         Slide(g, 1).BackgroundGraphicFilePath = "sky.jpg";
 
         CollectionAssert.AreEquivalent(
             new[] { "the picture \"cross.png\"", "the text box \"CCLI 123\"", "the background picture \"sky.jpg\"" },
             SlideReflow.WouldLose(Slide(g, 0), Slide(g, 1)).ToArray());
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task WouldLose_NamesAnEmptyFilledBoxTheSurvivorLacks() => DispatcherTestThread.Run(() =>
+    {
+        TextElement Band() => new()
+            { Text = "", X = 0, Y = 900, Width = 1920, Height = 180, BackgroundArgb = ArgbColor.Black };
+
+        var g = Block("a", "b");
+        Slide(g, 1).SlideElements.Add(Band());
+        CollectionAssert.AreEqual(new[] { "an empty filled box" },
+            SlideReflow.WouldLose(Slide(g, 0), Slide(g, 1)).ToArray());
+
+        Slide(g, 0).SlideElements.Add(Band());
+        Assert.AreEqual(0, SlideReflow.WouldLose(Slide(g, 0), Slide(g, 1)).Count, "the survivor has the same band");
+
+        Slide(g, 1).SlideElements.Add(Band());
+        Assert.AreEqual(1, SlideReflow.WouldLose(Slide(g, 0), Slide(g, 1)).Count, "one band does not stand in for two");
         return Task.CompletedTask;
     });
 

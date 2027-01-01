@@ -331,7 +331,30 @@ public class SlideBlockReflowUiTests
 
         Assert.IsTrue(Reflow(window).IsEffectivelyVisible, "undo left Reflow");
         Assert.AreEqual("Line 2", Boxes(window)[1].Text);
-        AssertFocus(window, 1, 0);
+        AssertFocus(window, 1, 6); // at the end: typing carries on, Backspace does not merge upward
+        Click(window, Named(window, "RedoButton"));
+        AssertFocus(window, 1, 7);
+    }));
+
+    // AltGr is Ctrl+Alt, and types characters on some layouts
+    [TestMethod]
+    public Task CtrlAlt_IsNotAShortcut() => HeadlessSession.Run(() => WithBlock((window, block) =>
+    {
+        Type(window, Boxes(window)[0], 6, "!");
+        Focus(Boxes(window)[1], 0);
+        Focus(Boxes(window)[0], 4);
+        const RawInputModifiers altGr = RawInputModifiers.Control | RawInputModifiers.Alt;
+
+        Press(window, PhysicalKey.Z, altGr);
+        AssertTexts(block, "Line 1!", "Line 2");
+
+        Click(window, Named(window, "UndoButton"));
+        Focus(Boxes(window)[0], 4);
+        Press(window, PhysicalKey.Y, altGr);
+        AssertTexts(block, "Line 1", "Line 2");
+
+        Press(window, PhysicalKey.Enter, altGr);
+        Assert.AreEqual(2, block.Items.Count, "AltGr+Enter split the slide");
     }));
 
     // the button takes no focus: what is typed has to be written before the step is taken

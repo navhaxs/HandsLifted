@@ -74,14 +74,21 @@ public static class SlideReflow
                 lost.Add($"the picture \"{Path.GetFileName(image.FilePath)}\"");
 
         var kept = MainBox(survivor);
-        var texts = survivor.SlideElements.OfType<TextElement>().Where(t => !ReferenceEquals(t, kept))
-            .Select(t => Normalize(t.Text)).ToList();
+        var others = survivor.SlideElements.OfType<TextElement>().Where(t => !ReferenceEquals(t, kept)).ToList();
+        var texts = others.Select(t => Normalize(t.Text)).ToList();
+        var fills = others.Where(IsFilled).Select(Fill).ToList();
         var main = MainBox(removed);
         foreach (var box in removed.SlideElements.OfType<TextElement>())
         {
+            if (ReferenceEquals(box, main)) continue;
+
             var text = Normalize(box.Text);
-            if (ReferenceEquals(box, main) || text.Length == 0 || texts.Remove(text)) continue;
-            lost.Add($"the text box \"{text.Split('\n')[0]}\"");
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                // no words, but a fill is still something to see (a decorative band)
+                if (IsFilled(box) && !fills.Remove(Fill(box))) lost.Add("an empty filled box");
+            }
+            else if (!texts.Remove(text)) lost.Add($"the text box \"{text.Split('\n')[0]}\"");
         }
 
         var background = removed.BackgroundGraphicFilePath;
@@ -90,6 +97,11 @@ public static class SlideReflow
 
         return lost;
     }
+
+    private static bool IsFilled(TextElement box) => box.BackgroundArgb.A > 0;
+
+    private static (ArgbColor, int, int, int, int) Fill(TextElement box) =>
+        (box.BackgroundArgb, box.X, box.Y, box.Width, box.Height);
 
     public static void AddBlankBelow(MediaGroupItem group, int index) =>
         GroupSlideEdits.Insert(group, index + 1, CopyWithText(SlideAt(group, index), ""), "Add Slide",
