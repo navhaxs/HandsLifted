@@ -3,9 +3,9 @@
 Small bugs and gaps found on 2027-01-01 while building "one undo history" in the slide block editor
 (branch `claude/slide-block-reflow-8c702d`). Items marked fixed are closed. Line numbers are as of commit `0b71b235`.
 
-## 1. Data loss: playlist hover "+" on a slide block, then Undo in the block window
+## 1. Data loss: playlist hover "+" on a slide block, then Undo in the block window (fixed)
 
-Worst one here. Older than the one-history work.
+The "+" now opens the block editor instead (commit `81489033`). Was the worst one here; older than the one-history work.
 
 - **Where:** `HandsLiftedApp.Core/Views/ItemSlidesView.axaml.cs`, `SetupHoverInsert` (from line 378).
 - **Cause:** it accepts any `MediaGroupItemInstance`, which includes `SlideBlockItemInstance`, and writes into the block's
