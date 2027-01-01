@@ -168,8 +168,6 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is SlideBlockItemInstance block1) { OpenBlockEditorInstead(block1); return; }
-
                     if (groupItem is MediaGroupItem group and IItemInstance)
                     {
                         // The marked slides if this one is marked, else just this one. One undo step; rebuilds the
@@ -177,7 +175,8 @@ public class MainViewModel : ViewModelBase
                         var indices = SlideMarks.Instance.ResolveIndices(slide, group);
                         if (indices.Count > 0)
                         {
-                            GroupSlideEdits.RemoveRange(group, indices, indices.Count > 1 ? "Delete Slides" : "Delete Slide");
+                            if (group is SlideBlockItemInstance block) SlideBlockEdits.Delete(block, indices);
+                            else GroupSlideEdits.RemoveRange(group, indices, indices.Count > 1 ? "Delete Slides" : "Delete Slide");
                             SlideMarks.Instance.Clear();
                         }
                     }
@@ -195,7 +194,6 @@ public class MainViewModel : ViewModelBase
             try
             {
                 var slide = (Slide)parameters.ElementAt(0);
-                if (parameters.ElementAt(1) is SlideBlockItemInstance block2) { OpenBlockEditorInstead(block2); return; }
                 if (parameters.ElementAt(1) is not MediaGroupItem group || group is not IItemInstance) return;
 
                 // The clicked slide decides the direction for every marked slide (the menu showed "Hide" or "Unhide"
@@ -204,7 +202,8 @@ public class MainViewModel : ViewModelBase
                 if (indices.Count == 0) return;
                 var hide = !slide.IsHidden;
                 // no rebuild: the live slide must stay the same object (hiding is done live, mid-service)
-                GroupSlideEdits.SetHidden(group, indices, hide, regenerate: false);
+                if (group is SlideBlockItemInstance block) SlideBlockEdits.SetHidden(block, indices, hide);
+                else GroupSlideEdits.SetHidden(group, indices, hide, regenerate: false);
                 SlideMarks.Instance.Clear();
             }
             catch (Exception e)
@@ -231,11 +230,10 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is SlideBlockItemInstance block3) { OpenBlockEditorInstead(block3); return; }
-
                     if (groupItem is MediaGroupItem group and IItemInstance groupInstance)
                     {
-                        int index = groupInstance.Slides.IndexOf(slide);
+                        var block = group as SlideBlockItemInstance;
+                        int index = block != null ? block.ItemIndexOfSlide(slide) : groupInstance.Slides.IndexOf(slide);
                         if (index < 0 || index >= group.Items.Count) return;
                         if (group.Items[index] is not MediaGroupItem.MediaItem mediaItem) return;
 
@@ -275,7 +273,8 @@ public class MainViewModel : ViewModelBase
                             return;
                         }
 
-                        GroupSlideEdits.SetMediaPath(group, index, localizedMediaPath, "Change Media");
+                        if (block != null) SlideBlockEdits.SetMediaPath(block, mediaItem, localizedMediaPath);
+                        else GroupSlideEdits.SetMediaPath(group, index, localizedMediaPath, "Change Media");
                     }
                 }
                 catch (Exception e)
@@ -327,17 +326,20 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is SlideBlockItemInstance block4) { OpenBlockEditorInstead(block4); return; }
-
                     if (groupItem is MediaGroupItem group and IItemInstance)
                     {
                         // Copies of the marked slides (or just this one) go in as one block right after the last of them.
                         var indices = SlideMarks.Instance.ResolveIndices(slide, group);
                         if (indices.Count == 0) return;
 
-                        var clones = indices.Select(i => group.Items[i].Clone()).ToList();
-                        GroupSlideEdits.InsertRange(group, indices.Max() + 1, clones,
-                            indices.Count > 1 ? "Duplicate Slides" : "Duplicate Slide");
+                        if (group is SlideBlockItemInstance block) SlideBlockEdits.Duplicate(block, indices);
+                        else
+                        {
+                            var clones = indices.Select(i => group.Items[i].Clone()).ToList();
+                            GroupSlideEdits.InsertRange(group, indices.Max() + 1, clones,
+                                indices.Count > 1 ? "Duplicate Slides" : "Duplicate Slide");
+                        }
+
                         SlideMarks.Instance.Clear();
                     }
                 }
@@ -962,10 +964,9 @@ public class MainViewModel : ViewModelBase
     public SlideMarks SlideMarks => SlideMarks.Instance;
 
     /// <summary>
-    /// A slide block's slides are shared by every playlist that uses it, so a structural edit started from a playlist's
-    /// slide menu or hover "+" (add, delete, duplicate, hide, change media, split) opens the block's editor instead,
-    /// where it is visible
-    /// to the user as a shared change and has its own undo.
+    /// A slide block's slides are shared by every playlist that uses it. Adding to one from a playlist (hover "+",
+    /// dropped files) and splitting it open the block's editor instead. The slide menu's delete, duplicate, hide and
+    /// change media act on the block directly (<see cref="SlideBlockEdits"/>).
     /// </summary>
     internal static void OpenBlockEditorInstead(SlideBlockItemInstance instance, int selectItemIndex = -1)
     {

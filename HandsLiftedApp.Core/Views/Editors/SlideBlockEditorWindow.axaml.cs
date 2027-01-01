@@ -114,6 +114,11 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         public static bool IsOpen(Guid blockId) => Open_.ContainsKey(blockId);
 
+        internal static SlideBlockEditorWindow? Find(Guid blockId) => Open_.GetValueOrDefault(blockId);
+
+        /// <summary>The group the window edits: its steps are on the window's own history.</summary>
+        internal MediaGroupItem? Editing => (DataContext as SlideBlockEditorViewModel)?.Editing;
+
         /// <summary>
         /// Edits are saved to the library file by themselves (debounced); this writes right now and says where the
         /// file is, so it is clear the block already lives in the library.
@@ -206,7 +211,7 @@ namespace HandsLiftedApp.Core.Views.Editors
         }
 
         // the buttons take no focus, so an open text box (on the slide, or in Reflow) has not been written yet
-        private void CommitTyping()
+        internal void CommitTyping()
         {
             foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.CommitInlineEdit();
             Reflow.CommitAll();

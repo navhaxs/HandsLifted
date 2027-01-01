@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using HandsLiftedApp.Data;
 using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.Slides;
 using ReactiveUI;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
@@ -75,12 +77,26 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             AutoAdvanceTimer = block.AutoAdvanceTimer;
             if (!ReferenceEquals(Items, block.Items)) Items = block.Items;
 
+            var selected = Slides.ElementAtOrDefault(SelectedSlideIndex);
             GenerateSlides();
 
+            // The same slide stays selected, wherever it is now. If it is gone, the index stays, within the list.
+            var index = selected == null ? -1 : Slides.IndexOf(selected);
+            if (index >= 0) SelectedSlideIndex = index;
+            else if (SelectedSlideIndex >= Slides.Count) SelectedSlideIndex = Slides.Count - 1;
+
             // The block may have lost slides, or hidden the selected one, while it was live.
-            if (SelectedSlideIndex >= Slides.Count) SelectedSlideIndex = Slides.Count - 1;
-            SlideVisibility.MoveSelectionOffHiddenSlide(this);
+            if (index < 0 || !ReferenceEquals(selected, _keptLive))
+                SlideVisibility.MoveSelectionOffHiddenSlide(this);
         }
+
+        private Slide? _keptLive;
+
+        /// <summary>
+        /// Call before hiding from this playlist's slide menu: the slide selected now stays selected even if it is
+        /// the one hidden (a change made elsewhere moves the selection off a hidden slide).
+        /// </summary>
+        internal void KeepSelectedSlideLive() => _keptLive = Slides.ElementAtOrDefault(SelectedSlideIndex);
 
         public void Dispose()
         {
