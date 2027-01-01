@@ -72,6 +72,11 @@ draws it below 75% of its set size ("Shrunk to N%").
 point that fits, in this order: blank line, sentence end, line end, clause punctuation, between words. Words and
 capitals never change.
 
+An existing slide break ranks with a blank line and is measured as one, so that two slides join only if their text fits
+with a blank line between them; joined, it is written as a single line break. Several blank lines in a row count as one.
+The pass repeats until the breaks stop moving, so that a second Fit finds nothing to do. A slide with no words is a wall
+and is never removed.
+
 Autofit boxes need one more thing: autofit shrinks text before wrapping it, so a long typed line would stay small.
 For a box with autofit on, Fit also breaks a line wider than the box into several lines (clause punctuation, else
 between words). With autofit off, lines wrap by themselves and none are added.

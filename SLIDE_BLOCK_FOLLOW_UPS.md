@@ -50,3 +50,15 @@ Seen in the running app.
 - **What:** `text=` is both the text to type and a node selector, so `post "/type?text=x"` answers
   "no visible node matched text='x'". Sending the text as the request body works.
 - **Evidence:** seen while driving the running app (commit `665b9576`).
+
+## 7. Reflow Fit: minor gaps (all low)
+
+Found in review of the Fit work (branch `claude/slide-block-reflow-8c702d`).
+
+- Tabs are Fit break points, but the drawer (`CustomSlideTextLayout.WrapText`) wraps only on spaces, so tabbed text can
+  stay flagged.
+- Merging a run strips leading indentation and blank lines at the edges of each slide.
+- A 2000-word autofit slide takes about 3 s to Fit, on the UI thread.
+- A line height or autofit minimum of `1.2` on one slide and `1.20` on another makes identical slides look different to
+  Fit (`SlideSnapshot` key), so they are not one run.
+- `TooTall` ignores descenders, which the drawer can clip at line height 1.0. Read from the code, not reproduced.
