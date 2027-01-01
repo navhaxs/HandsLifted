@@ -7,35 +7,13 @@ using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static HandsLiftedApp.Tests.TestSupport.ReflowBlocks;
 
 namespace HandsLiftedApp.Tests.Models;
 
 [TestClass]
 public class SlideReflowTests
 {
-    private sealed class Group : MediaGroupItem, IUndoScope
-    {
-        public UndoStack UndoStack { get; } = new();
-    }
-
-    private static Group Block(params string[] texts)
-    {
-        var group = new Group();
-        foreach (var text in texts)
-        {
-            var slide = new CustomSlide();
-            slide.SlideElements.Add(new TextElement
-                { Role = TextRole.Body, Text = text, X = 10, Y = 10, Width = 800, Height = 400, FontSize = 90 });
-            group.Items.Add(new MediaGroupItem.SlideItem { SlideData = slide });
-        }
-
-        return group;
-    }
-
-    private static CustomSlide Slide(Group g, int i) => ((MediaGroupItem.SlideItem)g.Items[i]).SlideData;
-    private static TextElement Box(Group g, int i) => SlideReflow.MainBox(g.Items[i])!;
-    private static string[] Texts(Group g) => g.Items.Select((_, i) => Box(g, i).Text).ToArray();
-
     [TestMethod]
     public Task Split_MakesACopyBelow_AsOneStep() => DispatcherTestThread.Run(() =>
     {
