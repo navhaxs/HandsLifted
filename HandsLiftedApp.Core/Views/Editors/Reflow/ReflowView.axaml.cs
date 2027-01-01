@@ -251,6 +251,33 @@ namespace HandsLiftedApp.Core.Views.Editors.Reflow
             FocusRow(i);
         });
 
+        private void Fit_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (_vm == null) return;
+            _vm.CommitAll();
+            var at = CurrentIndex;
+            Report(ReflowFit.FitAll(_vm.Group));
+            if (at >= 0) FocusRow(Math.Min(at, _vm.Rows.Count - 1));
+        }
+
+        private void SplitToFit_OnClick(object? sender, RoutedEventArgs e) => OnRow(sender, (_, i) =>
+        {
+            Report(ReflowFit.SplitToFit(_vm!.Group, i));
+            FocusRow(i);
+        });
+
+        private void Report(int changed)
+        {
+            _vm!.Refresh();
+            _vm.Status = changed switch
+            {
+                0 when _vm.Rows.Any(r => r.HasWarning) => "Some text still doesn't fit",
+                0 => "Everything already fits",
+                1 => "Changed 1 slide",
+                _ => $"Changed {changed} slides",
+            };
+        }
+
         private void AddSlide_OnClick(object? sender, RoutedEventArgs e)
         {
             if (_vm == null) return;

@@ -102,4 +102,70 @@ public class ReflowViewModelTests
         Assert.IsFalse(g.UndoStack.CanUndo);
         return Task.CompletedTask;
     });
+
+    // the box holds four lines
+    private const string NineLines = "1\n2\n3\n4\n5\n6\n7\n8\n9";
+
+    [TestMethod]
+    public Task Warning_FollowsTheDraft() => DispatcherTestThread.Run(() =>
+    {
+        var g = Block("a");
+        g.Items.Add(new MediaGroupItem.SlideItem { SlideData = new CustomSlide() });
+        using var vm = new ReflowViewModel(g);
+        var row = vm.Rows[0];
+        Assert.IsFalse(row.HasWarning);
+
+        row.Draft = NineLines;
+        Assert.AreEqual(("Text doesn't fit", true), (row.Warning, row.HasWarning), "before any commit");
+        row.Draft = "a";
+        Assert.IsNull(row.Warning);
+        Assert.IsFalse(row.HasWarning);
+        Assert.IsNull(vm.Rows[1].Warning, "a locked row");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Warning_FollowsUndoAndChangesMadeElsewhere() => DispatcherTestThread.Run(() =>
+    {
+        var g = Block("a");
+        using var vm = new ReflowViewModel(g);
+        var row = vm.Rows[0];
+        row.Draft = NineLines;
+        vm.Commit(row);
+
+        g.UndoStack.Undo();
+        Assert.IsNull(row.Warning);
+        g.UndoStack.Redo();
+        Assert.IsTrue(row.HasWarning);
+
+        // as the slide editor or Apply theme would, with no change to the text
+        Box(g, 0).Height = 1000;
+        vm.Refresh();
+        Assert.IsNull(row.Warning);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Status_IsClearedByTheNextChange() => DispatcherTestThread.Run(() =>
+    {
+        var g = Block("a", "b");
+        using var vm = new ReflowViewModel(g);
+        var row = vm.Rows[0];
+
+        vm.Status = "Changed 1 slide";
+        vm.Commit(row);
+        Assert.AreEqual("Changed 1 slide", vm.Status, "nothing was written");
+        row.Draft = "new";
+        vm.Commit(row);
+        Assert.AreEqual("", vm.Status);
+
+        vm.Status = "Changed 1 slide";
+        g.UndoStack.Undo();
+        Assert.AreEqual("", vm.Status);
+
+        vm.Status = "Everything already fits";
+        SlideReflow.AddBlankBelow(g, 0);
+        Assert.AreEqual("", vm.Status);
+        return Task.CompletedTask;
+    });
 }

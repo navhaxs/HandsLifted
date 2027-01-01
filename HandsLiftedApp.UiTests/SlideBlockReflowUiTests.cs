@@ -516,4 +516,105 @@ public class SlideBlockReflowUiTests
             catch (IOException) { return false; } // the save is writing it
         }), "the file never got the typing");
     }));
+
+    // TwoSlideBlock's boxes hold two lines
+    private const string Overflowing = "Line 1\nLine 2\nLine 3\nLine 4\nLine 5";
+
+    private static Button FitButton(SlideBlockEditorWindow w) => Reflow(w).FindControl<Button>("FitButton")!;
+
+    private static string Status(SlideBlockEditorWindow w) => Reflow(w).FindControl<TextBlock>("FitStatus")!.Text ?? "";
+
+    private static int Flags(SlideBlockEditorWindow w) => Reflow(w).GetVisualDescendants().OfType<TextBlock>()
+        .Count(t => t.IsEffectivelyVisible && t.Text == "Text doesn't fit");
+
+    [TestMethod]
+    public Task OverflowingRow_IsFlagged_AndSplitToFitClearsIt() => HeadlessSession.Run(() =>
+        WithBlock((window, block) =>
+        {
+            Assert.AreEqual(0, Flags(window));
+            Assert.AreEqual(0, RowButtons(window, "Split to fit").Length);
+            var box = Boxes(window)[0];
+            Type(window, box, 6, Overflowing.Substring(6));
+
+            Assert.AreEqual(Overflowing, box.Text);
+            AssertTexts(block, "Line 1", "Line 2");
+            Assert.AreEqual(1, Flags(window));
+
+            Click(window, RowButtons(window, "Split to fit").Single());
+
+            AssertTexts(block, "Line 1\nLine 2", "Line 3\nLine 4", "Line 5", "Line 2");
+            Assert.AreEqual(4, Boxes(window).Length);
+            Assert.AreEqual(0, Flags(window));
+            Assert.AreEqual(0, RowButtons(window, "Split to fit").Length);
+            Assert.AreEqual("Changed 3 slides", Status(window));
+            AssertFocus(window, 0, 0);
+
+            Click(window, Named(window, "UndoButton"));
+
+            AssertTexts(block, Overflowing, "Line 2");
+            Assert.AreEqual(1, Flags(window));
+            var end = DateTime.UtcNow.AddMilliseconds(1200);
+            WaitFor(() => DateTime.UtcNow >= end); // thumbnails draw after a debounce
+            window.Screenshot("slide-block-reflow-overflow");
+        }));
+
+    [TestMethod]
+    public Task Fit_ReportsWhatItDid() => HeadlessSession.Run(() => WithBlock((window, block) =>
+    {
+        Click(window, FitButton(window));
+
+        AssertTexts(block, "Line 1\nLine 2");
+        Assert.AreEqual("Changed 2 slides", Status(window));
+
+        Click(window, FitButton(window));
+        Assert.AreEqual("Everything already fits", Status(window));
+
+        Click(window, Named(window, "UndoButton"));
+        AssertTexts(block, "Line 1", "Line 2");
+        Assert.AreEqual("", Status(window));
+
+        // a fit that removes the selected slide still leaves the slide editor on a slide
+        Switch(window, "SlidesMode");
+        MediaGroupItemEditor.SelectItemIn(window, 1);
+        UiTestHelpers.Settle();
+        Switch(window, "ReflowMode");
+        Click(window, FitButton(window));
+        Switch(window, "SlidesMode");
+
+        var strip = window.FindControl<MediaGroupItemEditor>("Editor")!.FindControl<ListBox>("Thumbstrip")!;
+        Assert.AreEqual(1, strip.ItemCount);
+        Assert.AreEqual(0, strip.SelectedIndex);
+    }));
+
+    [TestMethod]
+    public Task Fit_WritesUnwrittenTypingFirst() => HeadlessSession.Run(() => WithBlock((window, block) =>
+    {
+        Type(window, Boxes(window)[0], 6, "!");
+
+        Click(window, FitButton(window));
+
+        AssertTexts(block, "Line 1!\nLine 2");
+        CollectionAssert.AreEqual(new[] { "Line 1!\nLine 2" }, BoxTexts(window));
+        Click(window, Named(window, "UndoButton"));
+        AssertTexts(block, "Line 1!", "Line 2");
+    }));
+
+    [TestMethod]
+    public Task Fit_SaysWhenSomethingStillDoesNotFit() => HeadlessSession.Run(() => WithBlock((window, block) =>
+    {
+        Click(window, FitButton(window));
+
+        AssertTexts(block, new string('m', 30));
+        Assert.AreEqual(1, Flags(window));
+        Assert.AreEqual("Some text still doesn't fit", Status(window));
+        Assert.IsFalse(Vm(window).UndoStack.CanUndo);
+
+        Click(window, RowButtons(window, "Split to fit").Single());
+        Assert.AreEqual("Some text still doesn't fit", Status(window));
+        Assert.IsFalse(Vm(window).UndoStack.CanUndo);
+    }, block =>
+    {
+        block.Items.RemoveAt(1);
+        Box(block, 0).Text = new string('m', 30);
+    }));
 }

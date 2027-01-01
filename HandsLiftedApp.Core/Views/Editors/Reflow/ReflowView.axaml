@@ -10,6 +10,13 @@
             <Setter Property="Opacity" Value="0.45" />
         </Style>
     </UserControl.Styles>
+    <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,8,8,0"
+                IsVisible="{Binding !IsEmpty}">
+        <Button Name="FitButton" Content="Fit" Focusable="False" Click="Fit_OnClick"
+                ToolTip.Tip="Fill each slide as far as its box allows, adding or removing slides" />
+        <TextBlock Name="FitStatus" Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.7" />
+    </StackPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="8" Spacing="6">
             <Button Name="AddSlideButton" Content="Add slide" Focusable="False" HorizontalAlignment="Center"
@@ -25,7 +32,7 @@
                                     <TextBlock Text="{Binding Number}" />
                                     <TextBlock Text="Hidden" FontSize="11" IsVisible="{Binding IsHidden}" />
                                 </StackPanel>
-                                <Grid Grid.Column="1" Classes="content">
+                                <Grid Grid.Column="1" Classes="content" RowDefinitions="*,Auto">
                                     <TextBox Text="{Binding Draft, Mode=TwoWay}" IsVisible="{Binding HasText}"
                                              AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap"
                                              MinHeight="135" LostFocus="Box_OnLostFocus" />
@@ -33,6 +40,12 @@
                                         <TextBlock Text="{Binding Label}" Opacity="0.7" />
                                         <Button Content="Add text" Focusable="False" IsVisible="{Binding CanAddText}"
                                                 Click="AddText_OnClick" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
+                                                IsVisible="{Binding HasWarning}">
+                                        <TextBlock Text="{Binding Warning}" Foreground="#d08a2e"
+                                                   VerticalAlignment="Center" />
+                                        <Button Content="Split to fit" Focusable="False" Click="SplitToFit_OnClick" />
                                     </StackPanel>
                                 </Grid>
                                 <Grid Grid.Column="2" Classes="content" Width="240" Height="135" Margin="8,0"
@@ -57,4 +70,5 @@
             </ItemsControl>
         </StackPanel>
     </ScrollViewer>
+    </DockPanel>
 </UserControl>

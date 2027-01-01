@@ -23,6 +23,8 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
         // the list subscribed to: closing the block's window gives the group another one
         private readonly INotifyCollectionChanged _items;
 
+        private string _status = "";
+
         public ReflowViewModel(MediaGroupItem group)
         {
             Group = group;
@@ -40,10 +42,18 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
 
         public bool IsEmpty => Rows.Count == 0;
 
+        /// <summary>What the last Fit did. Set it after the edit: any later change clears it.</summary>
+        public string Status
+        {
+            get => _status;
+            set => this.RaiseAndSetIfChanged(ref _status, value);
+        }
+
         /// <summary>Reads the slides again, keeping unwritten typing.</summary>
         // Incremental: this runs while a box is being typed in, and rebuilding the rows would take its focus.
         public void Refresh()
         {
+            Status = "";
             var known = Rows.ToDictionary(r => r.Item);
             var wanted = Group.Items.Select(i => known.TryGetValue(i, out var r) ? r : new ReflowRow(i)).ToList();
 
@@ -67,7 +77,7 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
         {
             var index = Group.Items.IndexOf(row.Item);
             if (index < 0 || !row.IsDirty) return;
-            SlideReflow.SetText(Group, index, row.Draft);
+            if (SlideReflow.SetText(Group, index, row.Draft)) Status = "";
             row.Sync(index + 1);
         }
 
@@ -97,6 +107,7 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
         private string _draft = "";
         private CustomSlide? _preview;
         private string? _mediaPath;
+        private string? _warning;
 
         internal ReflowRow(MediaGroupItem.GroupItem item) => Item = item;
 
@@ -144,6 +155,20 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
                 UpdatePreview();
             }
         }
+
+        /// <summary>Why the draft is too much for its box (see <see cref="ReflowFit.Warning"/>), or null.</summary>
+        public string? Warning
+        {
+            get => _warning;
+            private set
+            {
+                if (_warning == value) return;
+                this.RaiseAndSetIfChanged(ref _warning, value);
+                this.RaisePropertyChanged(nameof(HasWarning));
+            }
+        }
+
+        public bool HasWarning => Warning != null;
 
         public bool IsDirty => HasText && SlideReflow.Normalize(_draft) != _saved;
 
@@ -194,6 +219,7 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
             if (!HasText)
             {
                 Preview = slide.SlideData;
+                Warning = null;
                 return;
             }
 
@@ -202,6 +228,8 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
             SlideSnapshot.Of(slide.SlideData).WriteTo(preview);
             SlideReflow.MainBox(preview)!.Text = SlideReflow.Normalize(_draft);
             Preview = preview;
+            // the slide's own box, not the copy's: only its words differ
+            Warning = ReflowFit.Warning(SlideReflow.MainBox(slide.SlideData)!, _draft);
         }
     }
 }
