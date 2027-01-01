@@ -21,6 +21,8 @@ public static class ReflowFit
     private static readonly char[] Cut = { ' ', '\t', '\n' };
     private static readonly Regex Gap = new(@"[ \t\n]+", RegexOptions.Compiled);
 
+    private static readonly Regex BlankRun = new(@"\n([ \t]*\n){2,}", RegexOptions.Compiled);
+
     // best last, so the ranks compare
     private enum Break { Word, Clause, Line, Sentence, Blank }
 
@@ -53,7 +55,7 @@ public static class ReflowFit
         lines * CustomSlideTextLayout.LineHeightAt(el, font.Size) > el.Height + 0.5f;
 
     /// <summary>
-    /// The texts of a run of slides (\n line breaks), split again into slide-sized pieces in one pass. Only spaces and
+    /// The texts of a run of slides (\n line breaks), split again into slide-sized pieces. Only spaces and
     /// line breaks differ from what went in. Texts without any words come back as they are.
     /// </summary>
     public static IReadOnlyList<string> Pages(TextElement box, IReadOnlyList<string> texts)
@@ -80,10 +82,11 @@ public static class ReflowFit
             if (texts.Count == 1 && Fits(Prepare(texts[0])))
                 return new[] { Prepare(texts[0]) };                        // untouched unless a line is too wide
 
-            // one text, remembering where the slides were
+            // one text, remembering where the slides were. A break between slides reads as one blank line, so a wider
+            // gap inside a slide cannot be worth more than one.
             var joined = "";
-            var seams = new HashSet<int>();
-            foreach (var part in texts.Select(t => t.Trim(Cut)).Where(t => t.Length > 0))
+            var seams = new SortedSet<int>();
+            foreach (var part in texts.Select(t => BlankRun.Replace(t.Trim(Cut), "\n\n")).Where(t => t.Length > 0))
             {
                 if (joined.Length > 0)
                 {
@@ -94,39 +97,62 @@ public static class ReflowFit
                 joined += part;
             }
 
-            var pages = new List<string>();
-            var start = 0;
-            while (start < joined.Length)
+            // Where the slides break: to begin with where they do now, then where the last pass put them. A break
+            // between slides ranks with a blank line and is measured as one, so the next Fit sees what this one saw.
+            // Only the positions are carried over; the text is not, so a pass never loses a blank line of yours.
+            var gaps = Gap.Matches(joined);
+            while (true)
             {
-                var rest = Prepare(joined[start..]);
-                if (Fits(rest))
+                var pages = new List<string>();
+                var found = new SortedSet<int>();
+
+                // joined[from..to], as it measures with the slide breaks inside it
+                bool FitsOnOne(int from, int to)
                 {
-                    pages.Add(rest);
-                    break;
+                    var part = joined[from..to];
+                    // from the end, so that the earlier places stay where they are
+                    foreach (var gap in gaps.Reverse().Where(g => g.Index > from && g.Index < to && seams.Contains(g.Index)))
+                        if (gap.Value.Count(c => c == '\n') < 2)
+                            part = part.Remove(gap.Index - from, gap.Length).Insert(gap.Index - from, "\n\n");
+                    return Fits(Prepare(part));
                 }
 
-                (int At, int Length, Break Rank)? best = null;
-                foreach (Match gap in Gap.Matches(joined, start))
+                var start = 0;
+                while (start < joined.Length)
                 {
-                    var fits = Fits(Prepare(joined[start..gap.Index]));
-                    // the first gap is taken even if too much, so that every pass moves on
-                    if (!fits && best != null) break;
-                    var rank = seams.Contains(gap.Index) ? Break.Blank : RankOf(joined, gap);
-                    if (best == null || rank >= best.Value.Rank) best = (gap.Index, gap.Length, rank);
-                    if (!fits) break;
+                    if (FitsOnOne(start, joined.Length))
+                    {
+                        pages.Add(Prepare(joined[start..]));
+                        break;
+                    }
+
+                    (int At, int Length, Break Rank)? best = null;
+                    foreach (var gap in gaps.Where(g => g.Index >= start))
+                    {
+                        var fits = FitsOnOne(start, gap.Index);
+                        // the first gap is taken even if too much, so that every page moves on
+                        if (!fits && best != null) break;
+                        var rank = seams.Contains(gap.Index) ? Break.Blank : RankOf(joined, gap);
+                        if (best == null || rank >= best.Value.Rank) best = (gap.Index, gap.Length, rank);
+                        if (!fits) break;
+                    }
+
+                    if (best == null)
+                    {
+                        pages.Add(Prepare(joined[start..]));
+                        break;
+                    }
+
+                    pages.Add(Prepare(joined[start..best.Value.At].TrimEnd(Cut)));
+                    found.Add(best.Value.At);
+                    start = best.Value.At + best.Value.Length;
                 }
 
-                if (best == null)
-                {
-                    pages.Add(rest);
-                    break;
-                }
-
-                pages.Add(Prepare(joined[start..best.Value.At].TrimEnd(Cut)));
-                start = best.Value.At + best.Value.Length;
+                // A changed set of breaks can make room: two slides joined leave more of it, as their break no longer
+                // counts. This ends: every page of a pass fits, so no break of the next one is earlier.
+                if (found.SetEquals(seams)) return pages;
+                seams = found;
             }
-
-            return pages;
         }
         finally
         {
@@ -141,7 +167,7 @@ public static class ReflowFit
         if (SlideReflow.MainBox(group.Items[index]) == null) return 0;
 
         using (GroupSlideEdits.BeginTransaction(group, "Split to Fit"))
-            return Write(group, index, 1, Pages);
+            return Write(group, index, 1);
     }
 
     /// <summary>
@@ -167,23 +193,8 @@ public static class ReflowFit
         using (GroupSlideEdits.BeginTransaction(group, "Fit"))
             // from the end, so the earlier runs keep their places
             for (var r = runs.Count - 1; r >= 0; r--)
-                changed += Write(group, runs[r].Start, runs[r].Count, SettledPages);
+                changed += Write(group, runs[r].Start, runs[r].Count);
         return changed;
-    }
-
-    // Pages, applied to its own result until nothing moves, so that a second Fit finds nothing to do. One pass is not
-    // enough: a slide break does not remember the blank line or sentence end that made it, and a short slide after
-    // such a break can then join the one above. This ends: every slide of a pass fits, so the next pass breaks no
-    // earlier than it did.
-    private static IReadOnlyList<string> SettledPages(TextElement box, IReadOnlyList<string> texts)
-    {
-        var pages = Pages(box, texts);
-        while (true)
-        {
-            var again = Pages(box, pages);
-            if (again.SequenceEqual(pages)) return pages;
-            pages = again;
-        }
     }
 
     // what two slides must share to be one run; null for a wall
@@ -201,14 +212,13 @@ public static class ReflowFit
         return (SlideSnapshot.Of(copy), main, item.IsHidden);
     }
 
-    // Puts the run's text, split by `split`, back into it: slides are rewritten, then copies added or spares removed.
-    private static int Write(MediaGroupItem group, int start, int count,
-        Func<TextElement, IReadOnlyList<string>, IReadOnlyList<string>> split)
+    // Puts the run's text, re-split, back into it: slides are rewritten, then copies added or spares removed.
+    private static int Write(MediaGroupItem group, int start, int count)
     {
         var box = SlideReflow.MainBox(group.Items[start])!;
         var texts = Enumerable.Range(start, count)
             .Select(i => SlideReflow.Normalize(SlideReflow.MainBox(group.Items[i])!.Text)).ToList();
-        var pages = split(box, texts);
+        var pages = Pages(box, texts);
 
         var changed = 0;
         for (var i = 0; i < Math.Min(count, pages.Count); i++)

@@ -76,16 +76,54 @@ public class ReflowFitTests
         return Task.CompletedTask;
     });
 
-    // one line too many only because of the blank line: a break there would be undone by the next Fit, as the two
-    // halves fit one slide
+    // a blank line that has to be a break stays one: the next pass sees a slide break, which counts the same
     [TestMethod]
-    public Task FitAll_ABlankLineThatNeedNotBeABreak_IsSettledTheFirstTime() => DispatcherTestThread.Run(() =>
+    public Task FitAll_ABlankLineBreak_StaysABreak() => DispatcherTestThread.Run(() =>
     {
         var g = Lines("a\nb\n\nc\nd");
 
         ReflowFit.FitAll(g);
 
-        CollectionAssert.AreEqual(new[] { "a\nb\nc\nd" }, Texts(g));
+        CollectionAssert.AreEqual(new[] { "a\nb", "c\nd" }, Texts(g));
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_DoesNotMergeVerses_WhenTheTextStillNeedsSlides() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("A\nB\n\nC\nD\n\nE\nF\nG\nH");
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(new[] { "A\nB", "C\nD", "E\nF\nG\nH" }, Texts(g));
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        return Task.CompletedTask;
+    });
+
+    // "a" and "b" join, which leaves room on that slide for "c": the blank line between b and c must survive it
+    [TestMethod]
+    public Task FitAll_KeepsABlankLine_OnASlideThatGainedRoomByAMerge() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("a", "b\n\nc\n\nd\ne\nf\ng");
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(new[] { "a\nb\n\nc", "d\ne\nf\ng" }, Texts(g));
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        return Task.CompletedTask;
+    });
+
+    // a slide break reads as one blank line afterwards, so a wider gap cannot be worth more than one: counted as two,
+    // this would break into two slides that the next Fit joins
+    [TestMethod]
+    public Task FitAll_SeveralBlankLines_CountAsOne() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("a\nb\n\n\nc");
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(new[] { "a\nb\n\nc" }, Texts(g));
         Assert.AreEqual(0, ReflowFit.FitAll(g));
         return Task.CompletedTask;
     });
@@ -182,7 +220,7 @@ public class ReflowFitTests
     {
         string[] words = { "a", "I", "of", "Grace,", "sweet.", "the", "Lord;", "amazing", "St.", "sound!\"",
             "Supercalifragilisticexpialidocious" };
-        string[] gaps = { " ", " ", " ", " ", "  ", "\n", "\n", "\n\n", "\n \n", "\t", " \n" };
+        string[] gaps = { " ", " ", " ", " ", "  ", "\n", "\n", "\n\n", "\n \n", "\n\n\n", "\t", " \n" };
         int[] widths = { 10, 250, 500, 900, 100000 };
         var random = new Random(1);
 

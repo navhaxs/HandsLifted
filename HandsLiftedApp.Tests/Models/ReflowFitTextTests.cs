@@ -74,6 +74,9 @@ public class ReflowFitTextTests
         CollectionAssert.AreEqual(new[] { "a\nb", "c\nd\ne" },
             ReflowFit.Pages(Box(), new[] { "a\nb", "c\nd\ne" }).ToArray());
         CollectionAssert.AreEqual(new[] { "a\nb\nc" }, ReflowFit.Pages(Box(), new[] { "a\nb", "c" }).ToArray());
+        // the break between them counts as a blank line, so two two-line slides are one line too many
+        CollectionAssert.AreEqual(new[] { "a\nb", "c\nd" },
+            ReflowFit.Pages(Box(), new[] { "a\nb", "c\nd" }).ToArray());
         return Task.CompletedTask;
     });
 

@@ -520,6 +520,9 @@ public class SlideBlockReflowUiTests
     // TwoSlideBlock's boxes hold two lines
     private const string Overflowing = "Line 1\nLine 2\nLine 3\nLine 4\nLine 5";
 
+    // room for the two slides' lines and the break between them, which Fit counts as a blank line
+    private static void ThreeLineBoxes(SlideBlockItem block) => Box(block, 0).Height = Box(block, 1).Height = 300;
+
     private static Button FitButton(SlideBlockEditorWindow w) => Reflow(w).FindControl<Button>("FitButton")!;
 
     private static string Status(SlideBlockEditorWindow w) => Reflow(w).FindControl<TextBlock>("FitStatus")!.Text ?? "";
@@ -584,7 +587,7 @@ public class SlideBlockReflowUiTests
         var strip = window.FindControl<MediaGroupItemEditor>("Editor")!.FindControl<ListBox>("Thumbstrip")!;
         Assert.AreEqual(1, strip.ItemCount);
         Assert.AreEqual(0, strip.SelectedIndex);
-    }));
+    }, ThreeLineBoxes));
 
     [TestMethod]
     public Task Fit_WritesUnwrittenTypingFirst() => HeadlessSession.Run(() => WithBlock((window, block) =>
@@ -597,7 +600,7 @@ public class SlideBlockReflowUiTests
         CollectionAssert.AreEqual(new[] { "Line 1!\nLine 2" }, BoxTexts(window));
         Click(window, Named(window, "UndoButton"));
         AssertTexts(block, "Line 1!", "Line 2");
-    }));
+    }, ThreeLineBoxes));
 
     [TestMethod]
     public Task Fit_SaysWhenSomethingStillDoesNotFit() => HeadlessSession.Run(() => WithBlock((window, block) =>
