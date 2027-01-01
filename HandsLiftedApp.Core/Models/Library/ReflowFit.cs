@@ -22,6 +22,7 @@ public static class ReflowFit
     private static readonly char[] Cut = { ' ', '\t', '\n' };
     private static readonly Regex Gap = new(@"[ \t\n]+", RegexOptions.Compiled);
 
+    private static readonly Regex LeadingBlank = new(@"^([ \t]*\n)+", RegexOptions.Compiled);
     private static readonly Regex BlankRun = new(@"\n([ \t]*\n){2,}", RegexOptions.Compiled);
 
     // best last, so the ranks compare
@@ -56,8 +57,9 @@ public static class ReflowFit
         lines * CustomSlideTextLayout.LineHeightAt(el, font.Size) > el.Height + 0.5f;
 
     /// <summary>
-    /// The texts of a run of slides (\n line breaks), split again into slide-sized pieces. Only spaces and
-    /// line breaks differ from what went in. Texts without any words come back as they are.
+    /// The texts of a run of slides (\n line breaks), split again into slide-sized pieces. Only spaces, tabs and
+    /// line breaks differ from what went in. Texts without any words come back as they are, as does a slide that is
+    /// neither joined nor split and fits.
     /// </summary>
     public static IReadOnlyList<string> Pages(TextElement box, IReadOnlyList<string> texts)
     {
@@ -71,32 +73,62 @@ public static class ReflowFit
         {
             string Prepare(string s) => autofit ? BreakWideLines(s, el.Width, font) : s;
 
+            // whether Prepare(s) fits
             bool Fits(string s)
             {
-                var lines = CustomSlideTextLayout.Layout(el with { Text = s }, font).Count;
-                // autofit also counts a line of nothing but spaces, which the layout leaves out
-                if (autofit) lines = Math.Max(lines, s.Count(c => c == '\n') + 1);
-                return !TooTall(el, font, lines);
+                if (!autofit) return !TooTall(el, font, CustomSlideTextLayout.Layout(el with { Text = s }, font).Count);
+
+                // Line by line, stopping at the first one too many: breaking the whole of a very long text for every
+                // page took seconds. Every line counts, also one of nothing but spaces, as autofit counts them.
+                var lines = 0;
+                foreach (var _ in s.Split('\n').SelectMany(line => BreakWideLine(line, el.Width, font)))
+                    if (TooTall(el, font, ++lines))
+                        return false;
+                return true;
             }
 
             if (!Fits("x")) return texts;                                  // not even one line
-            if (texts.Count == 1 && Fits(Prepare(texts[0])))
+            // Whether a slide can keep its text as it is. The drawing code wraps on spaces only, so tabs can stay only
+            // where nothing is flagged; text that is joined or split gets spaces for them.
+            bool AsItIs(string s) => Fits(s) && (!s.Contains('\t') || Warning(box, s) == null);
+
+            if (texts.Count == 1 && AsItIs(texts[0]))
                 return new[] { Prepare(texts[0]) };                        // untouched unless a line is too wide
 
             // one text, remembering where the slides were. A break between slides reads as one blank line, so a wider
             // gap inside a slide cannot be worth more than one.
             var joined = "";
             var seams = new SortedSet<int>();
-            foreach (var part in texts.Select(t => BlankRun.Replace(t.Trim(Cut), "\n\n")).Where(t => t.Length > 0))
+            // each slide's text as it was, by where its words start and end in joined
+            var originals = new Dictionary<(int, int), string>();
+            int WordsFrom(int at)
             {
+                while (at < joined.Length && Cut.Contains(joined[at])) at++;
+                return at;
+            }
+
+            foreach (var original in texts)
+            {
+                // indentation stays; blank lines at the edges go
+                var part = LeadingBlank.Replace(BlankRun.Replace(original.Replace('\t', ' '), "\n\n"), "").TrimEnd(Cut);
+                if (part.Length == 0) continue;
+
                 if (joined.Length > 0)
                 {
                     seams.Add(joined.Length);
                     joined += "\n";
                 }
 
+                var at = joined.Length;
                 joined += part;
+                originals[(WordsFrom(at), joined.Length)] = original;
             }
+
+            // the slide text for joined[from..to]: a slide's own, edges and all, where that is what it is
+            string Page(int from, int to) =>
+                Prepare(originals.TryGetValue((WordsFrom(from), to), out var original) && AsItIs(original)
+                    ? original
+                    : joined[from..to]);
 
             // Where the slides break: to begin with where they do now, then where the last pass put them. A break
             // between slides ranks with a blank line and is measured as one, so the next Fit sees what this one saw.
@@ -115,7 +147,7 @@ public static class ReflowFit
                     foreach (var gap in gaps.Reverse().Where(g => g.Index > from && g.Index < to && seams.Contains(g.Index)))
                         if (gap.Value.Count(c => c == '\n') < 2)
                             part = part.Remove(gap.Index - from, gap.Length).Insert(gap.Index - from, "\n\n");
-                    return Fits(Prepare(part));
+                    return Fits(part);
                 }
 
                 var start = 0;
@@ -123,12 +155,13 @@ public static class ReflowFit
                 {
                     if (FitsOnOne(start, joined.Length))
                     {
-                        pages.Add(Prepare(joined[start..]));
+                        pages.Add(Page(start, joined.Length));
                         break;
                     }
 
                     (int At, int Length, Break Rank)? best = null;
-                    foreach (var gap in gaps.Where(g => g.Index >= start))
+                    // not one before any word: indentation at the very start is not a place to break
+                    foreach (var gap in gaps.Where(g => g.Index > start))
                     {
                         var fits = FitsOnOne(start, gap.Index);
                         // the first gap is taken even if too much, so that every page moves on
@@ -140,11 +173,11 @@ public static class ReflowFit
 
                     if (best == null)
                     {
-                        pages.Add(Prepare(joined[start..]));
+                        pages.Add(Page(start, joined.Length));
                         break;
                     }
 
-                    pages.Add(Prepare(joined[start..best.Value.At].TrimEnd(Cut)));
+                    pages.Add(Page(start, start + joined[start..best.Value.At].TrimEnd(Cut).Length));
                     found.Add(best.Value.At);
                     start = best.Value.At + best.Value.Length;
                 }
@@ -210,9 +243,23 @@ public static class ReflowFit
         var copy = new CustomSlide();
         SlideSnapshot.Of(slide).WriteTo(copy);
         ((TextElement)copy.SlideElements[main]).Text = "";
-        foreach (var element in copy.SlideElements) element.FromTheme = false;
+        foreach (var element in copy.SlideElements)
+        {
+            element.FromTheme = false;
+            if (element is not TextElement text) continue;
+
+            // 1.20 and 1.2 are one number but not the same text, which the snapshots compare. Set through another
+            // value: to the property they are equal.
+            var (height, ratio) = (text.LineHeightEm, text.AutofitMinFontSizeRatio);
+            (text.LineHeightEm, text.AutofitMinFontSizeRatio) = (0, 0);
+            (text.LineHeightEm, text.AutofitMinFontSizeRatio) = (Plain(height), Plain(ratio));
+        }
+
         return (SlideSnapshot.Of(copy), main, item.IsHidden);
     }
+
+    // without trailing zeros
+    private static decimal Plain(decimal d) => d / 1.0000000000000000000000000000m;
 
     // Puts the run's text, re-split, back into it: slides are rewritten, then copies added or spares removed.
     private static int Write(MediaGroupItem group, int start, int count)

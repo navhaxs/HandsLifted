@@ -61,17 +61,19 @@ The poll treats a locked file as not ready yet.
   "no visible node matched text='x'". Sending the text as the request body works.
 - **Evidence:** seen while driving the running app (commit `665b9576`).
 
-## 7. Reflow Fit: minor gaps (all low)
+## 7. Reflow Fit: minor gaps (four fixed, one open)
 
 Found in review of the Fit work (branch `claude/slide-block-reflow-8c702d`).
 
-- Tabs are Fit break points, but the drawer (`CustomSlideTextLayout.WrapText`) wraps only on spaces, so tabbed text can
-  stay flagged.
-- Merging a run strips leading indentation and blank lines at the edges of each slide.
-- A 2000-word autofit slide takes about 3 s to Fit, on the UI thread.
-- A line height or autofit minimum of `1.2` on one slide and `1.20` on another makes identical slides look different to
-  Fit (`SlideSnapshot` key), so they are not one run.
-- `TooTall` ignores descenders, which the drawer can clip at line height 1.0. Read from the code, not reproduced.
+Fixed: tabbed text that could stay flagged (tabs become spaces in text Fit rewrites, or that does not fit); indentation
+and edge blank lines stripped from slides Fit did not join or split; a 2000-word autofit slide taking seconds (now under
+1 s); `1.2` and `1.20` counting as different slides. Still so: a slide that starts after a split loses its indentation,
+and joined slides lose the blank lines at their edges.
+
+Open, needs a decision: the drawer clips a box's text to the box, and below a line height of about 1.12 (Arial) the last
+line's descenders fall outside it. Bottom-aligned boxes do so however few the lines, so flagging or splitting cannot
+help; the fix would be in the drawing (clip with room for descenders, or place the last line higher). Read from the
+code, not reproduced.
 
 ## 8. Theme designer: two quick drags undo as one step
 

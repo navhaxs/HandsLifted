@@ -200,6 +200,57 @@ public class ReflowFitTests
         return Task.CompletedTask;
     });
 
+    // the drawing code wraps on spaces only, so a long tabbed line could never be broken
+    [TestMethod]
+    public Task FitAll_TurnsTabsIntoSpaces_WhereTheTextDoesNotFit() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("Hallelujah\tHallelujah\tHallelujah\tHallelujah", "a\tb");
+        Box(g, 0).Width = Box(g, 1).Width = 700;
+
+        ReflowFit.FitAll(g);
+
+        Assert.IsTrue(Texts(g).Select((t, i) => ReflowFit.Warning(Box(g, i), t)).All(w => w == null));
+        Assert.IsTrue(Texts(g)[^1].EndsWith("a\tb"), "text that fits keeps its tabs");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_LeavesASlideItDoesNotJoinOrSplit_Untouched() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("  1\n2\n3\n4", "\n\nlower", "  5\n6\n7\n8");
+
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_KeepsIndentationWhenItJoinsSlides() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("  1. one\n", "  2. two");
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(new[] { "  1. one\n  2. two" }, Texts(g));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_TreatsTheSameNumberWrittenDifferentlyAsTheSame() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("1", "2");
+        Box(g, 0).LineHeightEm = 1.20m;
+        Box(g, 1).LineHeightEm = 0;
+        Box(g, 1).LineHeightEm = 1.2m;
+        Box(g, 0).AutofitMinFontSizeRatio = 0.60m;
+        Box(g, 1).AutofitMinFontSizeRatio = 0;
+        Box(g, 1).AutofitMinFontSizeRatio = 0.6m;
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(new[] { "1\n2" }, Texts(g));
+        return Task.CompletedTask;
+    });
+
     [TestMethod]
     public Task FitAll_KeepsEveryWord() => DispatcherTestThread.Run(() =>
     {
