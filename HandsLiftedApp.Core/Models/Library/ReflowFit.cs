@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using HandsLiftedApp.Core.Render.Skia;
+using HandsLiftedApp.Core.Undo;
+using HandsLiftedApp.Data.Data.Models.Slides;
+using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Rendering;
 using HandsLiftedApp.Rendering.Builders;
@@ -129,6 +132,98 @@ public static class ReflowFit
         {
             font.Typeface?.Dispose();
         }
+    }
+
+    /// <summary>Re-splits the text of one slide, adding copies of it below. Returns how many slides changed or were
+    /// added. One undo step.</summary>
+    public static int SplitToFit(MediaGroupItem group, int index)
+    {
+        if (SlideReflow.MainBox(group.Items[index]) == null) return 0;
+
+        using (GroupSlideEdits.BeginTransaction(group, "Split to Fit"))
+            return Write(group, index, 1, Pages);
+    }
+
+    /// <summary>
+    /// Re-splits every run of slides that differ only in their main text. Returns how many slides changed, were added
+    /// or were removed. One undo step, none if 0.
+    /// </summary>
+    public static int FitAll(MediaGroupItem group)
+    {
+        var runs = new List<(int Start, int Count)>();
+        (SlideSnapshot Look, int Main, bool Hidden)? previous = null;
+        for (var i = 0; i < group.Items.Count; i++)
+        {
+            var look = LookOf(group.Items[i]);
+            // the tuples compare by value, the looks by what the slides hold
+            if (look != null && Equals(look, previous))
+                runs[^1] = (runs[^1].Start, runs[^1].Count + 1);
+            else if (look != null)
+                runs.Add((i, 1));
+            previous = look;
+        }
+
+        var changed = 0;
+        using (GroupSlideEdits.BeginTransaction(group, "Fit"))
+            // from the end, so the earlier runs keep their places
+            for (var r = runs.Count - 1; r >= 0; r--)
+                changed += Write(group, runs[r].Start, runs[r].Count, SettledPages);
+        return changed;
+    }
+
+    // Pages, applied to its own result until nothing moves, so that a second Fit finds nothing to do. One pass is not
+    // enough: a slide break does not remember the blank line or sentence end that made it, and a short slide after
+    // such a break can then join the one above. This ends: every slide of a pass fits, so the next pass breaks no
+    // earlier than it did.
+    private static IReadOnlyList<string> SettledPages(TextElement box, IReadOnlyList<string> texts)
+    {
+        var pages = Pages(box, texts);
+        while (true)
+        {
+            var again = Pages(box, pages);
+            if (again.SequenceEqual(pages)) return pages;
+            pages = again;
+        }
+    }
+
+    // what two slides must share to be one run; null for a wall
+    private static (SlideSnapshot Look, int Main, bool Hidden)? LookOf(MediaGroupItem.GroupItem item)
+    {
+        var box = SlideReflow.MainBox(item);
+        if (box == null || string.IsNullOrWhiteSpace(box.Text)) return null;
+
+        var slide = ((MediaGroupItem.SlideItem)item).SlideData;
+        var main = slide.SlideElements.IndexOf(box);
+        var copy = new CustomSlide();
+        SlideSnapshot.Of(slide).WriteTo(copy);
+        ((TextElement)copy.SlideElements[main]).Text = "";
+        foreach (var element in copy.SlideElements) element.FromTheme = false;
+        return (SlideSnapshot.Of(copy), main, item.IsHidden);
+    }
+
+    // Puts the run's text, split by `split`, back into it: slides are rewritten, then copies added or spares removed.
+    private static int Write(MediaGroupItem group, int start, int count,
+        Func<TextElement, IReadOnlyList<string>, IReadOnlyList<string>> split)
+    {
+        var box = SlideReflow.MainBox(group.Items[start])!;
+        var texts = Enumerable.Range(start, count)
+            .Select(i => SlideReflow.Normalize(SlideReflow.MainBox(group.Items[i])!.Text)).ToList();
+        var pages = split(box, texts);
+
+        var changed = 0;
+        for (var i = 0; i < Math.Min(count, pages.Count); i++)
+            if (SlideReflow.SetText(group, start + i, pages[i]))
+                changed++;
+
+        for (var i = count; i < pages.Count; i++, changed++)
+            GroupSlideEdits.Insert(group, start + i,
+                SlideReflow.CopyWithText((MediaGroupItem.SlideItem)group.Items[start + i - 1], pages[i]),
+                "Fit", regenerate: false);
+
+        for (var i = count - 1; i >= pages.Count; i--, changed++)
+            GroupSlideEdits.RemoveAt(group, start + i, "Fit", regenerate: false);
+
+        return changed;
     }
 
     private static Break RankOf(string text, Match gap)

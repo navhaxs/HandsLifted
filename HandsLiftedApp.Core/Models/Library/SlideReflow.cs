@@ -150,7 +150,7 @@ public static class SlideReflow
     private static MediaGroupItem.SlideItem SlideAt(MediaGroupItem group, int index) =>
         (MediaGroupItem.SlideItem)group.Items[index];
 
-    private static MediaGroupItem.SlideItem CopyWithText(MediaGroupItem.SlideItem source, string text)
+    internal static MediaGroupItem.SlideItem CopyWithText(MediaGroupItem.SlideItem source, string text)
     {
         var copy = (MediaGroupItem.SlideItem)source.Clone();
         MainBox(copy.SlideData)!.Text = text;

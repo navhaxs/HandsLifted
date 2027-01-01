@@ -1,0 +1,249 @@
+using System;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using HandsLiftedApp.Core.Models.Library;
+using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Tests.TestSupport;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static HandsLiftedApp.Tests.TestSupport.ReflowBlocks;
+
+namespace HandsLiftedApp.Tests.Models;
+
+[TestClass]
+public class ReflowFitTests
+{
+    // four lines of 100 pt fit
+    private static Group Lines(params string[] texts)
+    {
+        var g = Block(texts);
+        foreach (var i in Enumerable.Range(0, texts.Length))
+        {
+            var box = Box(g, i);
+            box.Width = 100000;
+            box.FontSize = 100;
+            box.LineHeightEm = 1;
+        }
+
+        return g;
+    }
+
+    private static string[] Words(Group g) =>
+        string.Join(" ", Texts(g)).Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+    [TestMethod]
+    public Task SplitToFit_AddsCopiesBelow_AsOneStep() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("1\n2\n3\n4\n5\n6\n7\n8\n9", "next");
+        var first = Slide(g, 0);
+
+        Assert.AreEqual(3, ReflowFit.SplitToFit(g, 0));
+
+        CollectionAssert.AreEqual(new[] { "1\n2\n3\n4", "5\n6\n7\n8", "9", "next" }, Texts(g));
+        Assert.AreSame(first, Slide(g, 0));
+        g.UndoStack.Undo();
+        CollectionAssert.AreEqual(new[] { "1\n2\n3\n4\n5\n6\n7\n8\n9", "next" }, Texts(g));
+        Assert.IsFalse(g.UndoStack.CanUndo);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task SplitToFit_LeavesALockedRowAlone() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("1");
+        g.Items.Add(new MediaGroupItem.MediaItem { SourceMediaFilePath = "a.png" });
+
+        Assert.AreEqual(0, ReflowFit.SplitToFit(g, 1));
+        Assert.IsFalse(g.UndoStack.CanUndo);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_MergesSpares_AndIsIdempotent() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("1", "2", "3\n4\n5\n6\n7");
+
+        Assert.IsTrue(ReflowFit.FitAll(g) > 0);
+        CollectionAssert.AreEqual(new[] { "1\n2", "3\n4\n5\n6", "7" }, Texts(g));
+        var after = Texts(g);
+
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        CollectionAssert.AreEqual(after, Texts(g));
+        g.UndoStack.Undo();
+        CollectionAssert.AreEqual(new[] { "1", "2", "3\n4\n5\n6\n7" }, Texts(g));
+        Assert.IsFalse(g.UndoStack.CanUndo, "the second Fit recorded nothing");
+        return Task.CompletedTask;
+    });
+
+    // one line too many only because of the blank line: a break there would be undone by the next Fit, as the two
+    // halves fit one slide
+    [TestMethod]
+    public Task FitAll_ABlankLineThatNeedNotBeABreak_IsSettledTheFirstTime() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("a\nb\n\nc\nd");
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(new[] { "a\nb\nc\nd" }, Texts(g));
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        return Task.CompletedTask;
+    });
+
+    // the first pass ends a slide at "a.", which leaves the next one short enough to join it
+    [TestMethod]
+    public Task FitAll_AShortSlideAfterASentence_IsSettledTheFirstTime() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("a.\nb\nc d e f g h");
+        Box(g, 0).Width = 10;
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(new[] { "a.\nb", "c d e f", "g h" }, Texts(g));
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_RemovesSlidesThatAreNoLongerNeeded() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("1", "2", "3");
+        Assert.AreEqual(3, ReflowFit.FitAll(g)); // one rewritten, two removed
+        CollectionAssert.AreEqual(new[] { "1\n2\n3" }, Texts(g));
+        g.UndoStack.Undo();
+        CollectionAssert.AreEqual(new[] { "1", "2", "3" }, Texts(g));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_StopsAtWalls() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("heading", "1", "2", "", "3", "4", "5", "6");
+        Box(g, 0).FontSize = 120;                                      // another style
+        g.Items[4].IsHidden = g.Items[5].IsHidden = true;              // hidden flag
+        g.Items.Insert(7, new MediaGroupItem.MediaItem { SourceMediaFilePath = "a.png" }); // before "6"
+
+        ReflowFit.FitAll(g);
+
+        var shape = g.Items.Select(i => SlideReflow.MainBox(i)?.Text ?? "(media)").ToArray();
+        CollectionAssert.AreEqual(new[] { "heading", "1\n2", "", "3\n4", "5", "(media)", "6" }, shape);
+        Assert.IsTrue(g.Items[3].IsHidden);
+        return Task.CompletedTask;
+    });
+
+    // the same two boxes, but the words are in a different one: joining them would move words between boxes
+    [TestMethod]
+    public Task FitAll_DoesNotJoinSlidesWhoseMainBoxDiffers() => DispatcherTestThread.Run(() =>
+    {
+        var g = Lines("", "");
+        foreach (var i in new[] { 0, 1 })
+        {
+            Box(g, i).Role = TextRole.None;
+            Slide(g, i).SlideElements.Add(new TextElement { Width = 10, Height = 10 });
+        }
+
+        var first = (TextElement)Slide(g, 0).SlideElements[0];
+        var second = (TextElement)Slide(g, 1).SlideElements[1];
+        ((TextElement)Slide(g, 0).SlideElements[1]).FromTheme = false;
+        // slide 2: the big box is the theme's, so the small one is its main box
+        var big = (TextElement)Slide(g, 1).SlideElements[0];
+        big.FromTheme = true;
+        first.Text = "one";
+        second.Width = 100000;
+        second.Height = 400;
+        var small = (TextElement)Slide(g, 0).SlideElements[1];
+        small.Width = 100000;
+        small.Height = 400;
+        small.FontSize = second.FontSize = 100;
+        second.Text = "two";
+
+        Assert.AreEqual(0, ReflowFit.FitAll(g));
+        Assert.AreEqual(2, g.Items.Count);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task FitAll_KeepsEveryWord() => DispatcherTestThread.Run(() =>
+    {
+        const string text = "The Lord is my shepherd; I shall not want.\nHe makes me lie down in green pastures.";
+        var g = Block(text, "He leads me beside still waters.");
+        var words = Words(g);
+
+        ReflowFit.FitAll(g);
+
+        CollectionAssert.AreEqual(words, Words(g));
+        return Task.CompletedTask;
+    });
+
+    // Random words, breaks, box sizes and autofit (seeded, so a failure repeats): no word or capital ever changes,
+    // and neither Fit nor Split to fit finds anything to do a second time.
+    [TestMethod]
+    public Task Fit_KeepsWordsAndSettles_OnAnyText() => DispatcherTestThread.Run(() =>
+    {
+        string[] words = { "a", "I", "of", "Grace,", "sweet.", "the", "Lord;", "amazing", "St.", "sound!\"",
+            "Supercalifragilisticexpialidocious" };
+        string[] gaps = { " ", " ", " ", " ", "  ", "\n", "\n", "\n\n", "\n \n", "\t", " \n" };
+        int[] widths = { 10, 250, 500, 900, 100000 };
+        var random = new Random(1);
+
+        string Text()
+        {
+            var text = new StringBuilder(random.Next(8) == 0 ? "  " : "");
+            var count = random.Next(1, 25);
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0) text.Append(gaps[random.Next(gaps.Length)]);
+                text.Append(words[random.Next(words.Length)]);
+            }
+
+            if (random.Next(6) == 0) text.Append(gaps[random.Next(gaps.Length)]);
+            return text.ToString();
+        }
+
+        for (var n = 0; n < 300; n++)
+        {
+            var texts = Enumerable.Range(0, random.Next(1, 5)).Select(_ => Text()).ToArray();
+            var width = widths[random.Next(widths.Length)];
+            var height = random.Next(1, 7) * 100;
+            var autofit = random.Next(2) == 0;
+
+            Group Make()
+            {
+                var g = Lines(texts);
+                foreach (var i in Enumerable.Range(0, texts.Length))
+                {
+                    var box = Box(g, i);
+                    box.Width = width;
+                    box.Height = height;
+                    box.AutofitEnabled = autofit;
+                    box.AutofitMinFontSizeRatio = 0.5M;
+                }
+
+                return g;
+            }
+
+            var what = $"case {n}, width {width}, height {height}, autofit {autofit}: " +
+                       string.Join(" | ", texts.Select(t => t.Replace("\n", "\\n").Replace("\t", "\\t")));
+
+            var fitted = Make();
+            var before = Words(fitted);
+            ReflowFit.FitAll(fitted);
+            CollectionAssert.AreEqual(before, Words(fitted), what);
+            var after = Texts(fitted);
+            Assert.AreEqual(0, ReflowFit.FitAll(fitted), "second Fit, " + what);
+            CollectionAssert.AreEqual(after, Texts(fitted), what);
+            for (var i = 0; i < fitted.Items.Count; i++)
+                Assert.AreEqual(0, ReflowFit.SplitToFit(fitted, i), $"Split to fit after Fit, slide {i}, {what}");
+
+            var split = Make();
+            var added = split.Items.Count;
+            ReflowFit.SplitToFit(split, 0);
+            added = split.Items.Count - added;
+            CollectionAssert.AreEqual(before, Words(split), what);
+            for (var i = 0; i <= added; i++)
+                Assert.AreEqual(0, ReflowFit.SplitToFit(split, i), $"second Split to fit, slide {i}, {what}");
+        }
+
+        return Task.CompletedTask;
+    });
+}
