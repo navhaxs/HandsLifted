@@ -117,9 +117,17 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         }
 
         // One handle drag is one undo step, and the history compares states once at its end, not at every pointer move.
+        // It never merges with a step before or after it, which the stack would do for two quick drags.
         private IDisposable? _gesture;
+        private UndoStack? _gestureStack;
 
-        private void BeginGesture() => _gesture ??= _activeHistory?.BeginBatch(null);
+        private void BeginGesture()
+        {
+            if (_gesture != null || _activeHistory == null) return;
+            _gestureStack = _activeHistory.Stack;
+            _gestureStack.EndMerge();
+            _gesture = _activeHistory.BeginBatch(null);
+        }
 
         /// <summary>
         /// A handle drag or resize is still held. Undo and redo must wait: the drag is recorded when it ends, which
@@ -132,7 +140,10 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         {
             var gesture = _gesture;
             _gesture = null;
-            gesture?.Dispose();
+            if (gesture == null) return;
+            gesture.Dispose();              // records the drag
+            _gestureStack?.EndMerge();
+            _gestureStack = null;
         }
 
         private void DeactivateHistory()

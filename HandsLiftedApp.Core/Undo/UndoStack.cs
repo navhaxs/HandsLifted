@@ -186,6 +186,12 @@ namespace HandsLiftedApp.Core.Undo
             return removed;
         }
 
+        /// <summary>
+        /// The next step recorded stays a step of its own, however soon it comes: for the two ends of an edit that is
+        /// complete in itself, such as one drag.
+        /// </summary>
+        public void EndMerge() => _lastRecordedAt = DateTime.MinValue;
+
         /// <summary>Forgets all history (playlist loaded / new).</summary>
         public void Clear()
         {

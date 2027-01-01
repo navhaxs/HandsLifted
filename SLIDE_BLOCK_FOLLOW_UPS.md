@@ -75,7 +75,8 @@ box, unless the text is too tall for it). Chinese and Japanese text with no spac
 it now breaks after punctuation first and between characters only if it must. Fit writes those breaks as line breaks;
 text typed without Fit still does not wrap. Neither checked in the running app.
 
-## 8. Theme designer: two quick drags undo as one step
+## 8. Theme designer: two quick drags undo as one step (fixed)
 
-Seen in a headless test while fixing 2: two drags of the same box, one straight after the other, were one undo step.
-Probably the recorder merging edits close in time; not checked in the running app, or in the slide editor.
+Confirmed by test: the undo stack merged the second drag into the first, both being "Move Element" within 1.5 s. A drag or
+resize is now always a step of its own. The fix is in the slide editor control, so it also covers the custom slide editor
+and the block window; only the theme designer has a test.

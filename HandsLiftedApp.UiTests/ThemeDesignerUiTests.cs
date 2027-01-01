@@ -192,6 +192,37 @@ public class ThemeDesignerUiTests
         Assert.AreEqual(held, (host.Box(TextRole.Body).X, host.Box(TextRole.Body).Y), "the drag was not kept");
     });
 
+    // the history merges edits made close together (typing), which two separate drags must not
+    [TestMethod]
+    public Task TwoQuickDrags_AreTwoUndoSteps() => HeadlessSession.Run(() =>
+    {
+        var song = Theme("Worship", SlideThemeType.SongTheme);
+        using var host = Open(song);
+        host.Select("songDesignsListBox", song);
+        host.ClickTab("Stanza");
+        (int, int) Position() => (host.Box(TextRole.Body).X, host.Box(TextRole.Body).Y);
+        var unedited = Position();
+        host.DragBox(host.Box(TextRole.Body));
+        var once = Position();
+        host.DragBox(host.Box(TextRole.Body));
+        var twice = Position();
+        Assert.AreNotEqual(unedited, once, "the first drag did not move the box");
+        Assert.AreNotEqual(once, twice, "the second drag did not move the box");
+
+        void Press(string button)
+        {
+            host.Get<Button>(button).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            UiTestHelpers.Settle();
+        }
+
+        Press("UndoButton");
+        Assert.AreEqual(once, Position());
+        Press("UndoButton");
+        Assert.AreEqual(unedited, Position());
+        Press("RedoButton");
+        Assert.AreEqual(once, Position());
+    });
+
     [TestMethod]
     public Task RoleFlyout_ListsTheLayoutsRoles() => HeadlessSession.Run(() =>
     {
