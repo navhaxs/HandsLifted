@@ -6,7 +6,7 @@ namespace HandsLiftedApp.Core.Undo
 {
     /// <summary>
     /// Marks a slide as being changed from outside its editor: an open <see cref="CustomSlideEditRecorder"/> then
-    /// drops its history instead of recording the change. UI thread only.
+    /// does not record the change, and drops its history unless that history is shared. UI thread only.
     /// </summary>
     internal static class ExternalSlideEdit
     {

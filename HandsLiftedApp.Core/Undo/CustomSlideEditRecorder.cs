@@ -33,11 +33,15 @@ namespace HandsLiftedApp.Core.Undo
         private readonly List<SlideElement> _hooked = new();
         private ObservableCollection<SlideElement>? _elements;
         private SlideSnapshot _last;
+        private readonly bool _sharedStack;
 
-        public CustomSlideEditRecorder(UndoStack stack, CustomSlide slide)
+        /// <param name="sharedStack">The stack also holds other steps (other slides, the window's own): this recorder
+        /// then never clears it.</param>
+        public CustomSlideEditRecorder(UndoStack stack, CustomSlide slide, bool sharedStack = false)
         {
             _stack = stack;
             _slide = slide;
+            _sharedStack = sharedStack;
             _last = SlideSnapshot.Of(slide);
 
             slide.PropertyChanged += OnSlideChanged;
@@ -128,9 +132,10 @@ namespace HandsLiftedApp.Core.Undo
         {
             if (ExternalSlideEdit.IsEditing(_slide))
             {
-                // Not this editor's edit. Its steps hold whole-slide states and would take it back: drop them.
+                // Not this editor's edit. A history of this slide alone holds whole-slide states that would take it
+                // back, so drop them. A shared history also holds the step that made this change, in order.
                 _last = SlideSnapshot.Of(_slide);
-                _stack.Clear();
+                if (!_sharedStack) _stack.Clear();
                 return;
             }
 
@@ -191,7 +196,8 @@ namespace HandsLiftedApp.Core.Undo
 
         public bool TryMerge(IUndoableAction next)
         {
-            if (next is not SlideStateAction n || n._elements != _elements) return false;
+            // _write is bound to one recorder: steps of different slides never merge
+            if (next is not SlideStateAction n || !n._write.Equals(_write) || n._elements != _elements) return false;
 
             // A resize writes X, Y, Width and Height one property at a time, so one drag alternates between
             // "move" and "resize" snapshots: geometry edits merge with each other, and the step is a resize if
