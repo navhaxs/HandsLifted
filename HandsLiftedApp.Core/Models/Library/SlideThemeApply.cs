@@ -33,7 +33,8 @@ public static class SlideThemeApply
                 : item).ToList(),
         };
 
-        var action = ApplyThemeAction.Run(targets, s => SlideThemeApplier.Apply(s, layout, kind), out var changed);
+        var action = SlideEditsAction.Run(targets, s => SlideThemeApplier.Apply(s, layout, kind), "Apply Theme",
+            out var changed);
         if (action != null) stack.Record(action);
         return changed;
     }

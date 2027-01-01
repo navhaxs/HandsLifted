@@ -68,7 +68,7 @@ public class SharedSlideHistoryTests
         using var recorder = new CustomSlideEditRecorder(stack, slide, sharedStack: true);
         Box(slide).Text = "typed";
 
-        var action = ApplyThemeAction.Run(new[] { slide }, s => Box(s).X = 300, out _);
+        var action = SlideEditsAction.Run(new[] { slide }, s => Box(s).X = 300, "Apply Theme", out _);
         stack.Record(action!);
         Box(slide).Text = "after";
 

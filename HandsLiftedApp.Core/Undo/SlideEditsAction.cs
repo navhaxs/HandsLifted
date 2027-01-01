@@ -35,10 +35,11 @@ namespace HandsLiftedApp.Core.Undo
     }
 
     /// <summary>
-    /// One "Apply theme" over several slides. Recorded after the fact (see <see cref="Run"/>), not executed. Slides are
-    /// held by reference: undoing a slide delete in a group puts the same object back.
+    /// One edit of the content of some slides from outside their editors (Apply theme, Reflow). Recorded after the
+    /// fact (see <see cref="Run"/>), not executed. Slides are held by reference: undoing a slide delete in a group
+    /// puts the same object back.
     /// </summary>
-    internal sealed class ApplyThemeAction : IUndoableAction
+    internal sealed class SlideEditsAction : IUndoableAction
     {
         private sealed class Change
         {
@@ -49,16 +50,21 @@ namespace HandsLiftedApp.Core.Undo
 
         private readonly List<Change> _changes;
 
-        private ApplyThemeAction(List<Change> changes) => _changes = changes;
+        private SlideEditsAction(List<Change> changes, string description)
+        {
+            _changes = changes;
+            Description = description;
+        }
 
-        public string Description => "Apply Theme";
+        public string Description { get; }
 
         /// <summary>
         /// Applies <paramref name="edit"/> to each slide it would change; null if there are none. A slide is left
         /// untouched (and its editor's history kept) when the edit leaves a copy of it as it was: an edit may remove
         /// and re-add equal elements, which a recorder could not tell from a change.
         /// </summary>
-        public static ApplyThemeAction? Run(IEnumerable<CustomSlide> slides, Action<CustomSlide> edit, out int changed)
+        public static SlideEditsAction? Run(IEnumerable<CustomSlide> slides, Action<CustomSlide> edit, string description,
+            out int changed)
         {
             var changes = new List<Change>();
             foreach (var slide in slides)
@@ -75,7 +81,7 @@ namespace HandsLiftedApp.Core.Undo
             }
 
             changed = changes.Count;
-            return changed == 0 ? null : new ApplyThemeAction(changes);
+            return changed == 0 ? null : new SlideEditsAction(changes, description);
         }
 
         // Each direction remembers what it replaces, so later edits in a slide editor come back with the other one.
