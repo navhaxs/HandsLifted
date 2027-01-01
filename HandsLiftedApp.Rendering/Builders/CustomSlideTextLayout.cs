@@ -42,7 +42,7 @@ public static class CustomSlideTextLayout
     }
 
     // The element's line height, scaled with the text when autofit has shrunk it.
-    private static float LineHeightAt(TextElementSnapshot el, float size) =>
+    public static float LineHeightAt(TextElementSnapshot el, float size) =>
         el.LineHeight > 0 && el.FontSize > 0 ? el.LineHeight * size / el.FontSize : size * 1.2f;
 
     public static IReadOnlyList<LayoutLine> Layout(TextElementSnapshot el, SKFont font)
