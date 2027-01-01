@@ -55,7 +55,7 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
         {
             Status = "";
             var known = Rows.ToDictionary(r => r.Item);
-            var wanted = Group.Items.Select(i => known.TryGetValue(i, out var r) ? r : new ReflowRow(i)).ToList();
+            var wanted = Group.Items.Select(i => known.TryGetValue(i, out var r) ? r : NewRow(i)).ToList();
 
             for (var i = Rows.Count - 1; i >= 0; i--)
                 if (!wanted.Contains(Rows[i]))
@@ -80,6 +80,8 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
             if (SlideReflow.SetText(Group, index, row.Draft)) Status = "";
             row.Sync(index + 1);
         }
+
+        private ReflowRow NewRow(MediaGroupItem.GroupItem item) => new(item) { Typed = () => Status = "" };
 
         public void CommitAll()
         {
@@ -146,12 +148,16 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
         public string HideLabel => IsHidden ? "Show" : "Hide";
 
         /// <summary>What the text box holds. The slide gets it on <see cref="ReflowViewModel.Commit"/>.</summary>
+        /// <summary>Called when the box holds typing the slide does not have yet.</summary>
+        internal Action? Typed { get; init; }
+
         public string Draft
         {
             get => _draft;
             set
             {
                 this.RaiseAndSetIfChanged(ref _draft, value ?? "");
+                if (IsDirty) Typed?.Invoke();
                 UpdatePreview();
             }
         }

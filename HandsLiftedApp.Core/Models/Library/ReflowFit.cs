@@ -17,6 +17,7 @@ namespace HandsLiftedApp.Core.Models.Library;
 public static class ReflowFit
 {
     private const float ShrunkBelow = 0.75f;
+    private const int MaxPasses = 50;
     private const string ClauseEnds = ",;:—–";
     private static readonly char[] Cut = { ' ', '\t', '\n' };
     private static readonly Regex Gap = new(@"[ \t\n]+", RegexOptions.Compiled);
@@ -101,7 +102,7 @@ public static class ReflowFit
             // between slides ranks with a blank line and is measured as one, so the next Fit sees what this one saw.
             // Only the positions are carried over; the text is not, so a pass never loses a blank line of yours.
             var gaps = Gap.Matches(joined);
-            while (true)
+            for (var pass = 1; ; pass++)
             {
                 var pages = new List<string>();
                 var found = new SortedSet<int>();
@@ -149,8 +150,9 @@ public static class ReflowFit
                 }
 
                 // A changed set of breaks can make room: two slides joined leave more of it, as their break no longer
-                // counts. This ends: every page of a pass fits, so no break of the next one is earlier.
-                if (found.SetEquals(seams)) return pages;
+                // counts. This ends: every page of a pass fits, so no break of the next one is earlier. The limit is only
+                // so that a case that argument misses cannot hang the window.
+                if (found.SetEquals(seams) || pass == MaxPasses) return pages;
                 seams = found;
             }
         }

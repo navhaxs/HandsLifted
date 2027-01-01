@@ -156,8 +156,8 @@ public class ReflowViewModelTests
         vm.Commit(row);
         Assert.AreEqual("Changed 1 slide", vm.Status, "nothing was written");
         row.Draft = "new";
+        Assert.AreEqual("", vm.Status, "typing is a change too");
         vm.Commit(row);
-        Assert.AreEqual("", vm.Status);
 
         vm.Status = "Changed 1 slide";
         g.UndoStack.Undo();
