@@ -147,11 +147,19 @@ namespace HandsLiftedApp.Core.Views.Editors
                         : Editor.FindControl<ListBox>("Thumbstrip")?.SelectedIndex ?? -1;
                 };
                 vm.UndoStack.Stepped += () => ShowChangedSlide(vm);
+                vm.UndoStack.PropertyChanged += (_, _) => ShowUndoTips(vm.UndoStack);
+                ShowUndoTips(vm.UndoStack);
 
                 // after the handlers above: the rows refresh on Stepped too, and focus is posted until they have
                 _reflowVm = new ReflowViewModel(vm.Editing);
                 Reflow.Attach(_reflowVm);
             }
+        }
+
+        private void ShowUndoTips(UndoStack stack)
+        {
+            ToolTip.SetTip(UndoButton, $"{stack.UndoMenuText} (Ctrl+Z)");
+            ToolTip.SetTip(RedoButton, $"{stack.RedoMenuText} (Ctrl+Y)");
         }
 
         // Selects the slide an undo or redo changed. Selecting rebuilds the slide editor, which may be the caller (its

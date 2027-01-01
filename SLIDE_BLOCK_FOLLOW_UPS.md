@@ -1,7 +1,7 @@
 # Slide block follow-ups
 
 Small bugs and gaps found on 2027-01-01 while building "one undo history" in the slide block editor
-(branch `claude/slide-block-reflow-8c702d`). None is fixed. Line numbers are as of commit `0b71b235`.
+(branch `claude/slide-block-reflow-8c702d`). Items marked fixed are closed. Line numbers are as of commit `0b71b235`.
 
 ## 1. Data loss: playlist hover "+" on a slide block, then Undo in the block window
 
@@ -26,17 +26,23 @@ Worst one here. Older than the one-history work.
   (`CustomSlideEditor.IsGestureOpen`). Undo mid-drag could lose the redo step.
 - **Evidence:** read from the code, not tested.
 
-## 3. Block editor: blank after removing the selected slide
+## 3. Block editor: blank after removing the selected slide (fixed)
+
+The group editor now selects the neighbouring slide.
 
 - Removing the selected slide from its thumbnail menu leaves nothing selected and the editor area blank, until a slide is
   clicked or the removal is undone.
 - Seen in the running app. Not checked whether it predates this branch.
 
-## 4. Block editor: Undo / Redo buttons have no tooltip
+## 4. Block editor: Undo / Redo buttons have no tooltip (fixed)
+
+The tooltip names the step and its key.
 
 Seen in the running app.
 
-## 5. Flaky test: `AddedBlock_EditedInEditor_UpdatesBothPlaylistsInstances`
+## 5. Flaky test: `AddedBlock_EditedInEditor_UpdatesBothPlaylistsInstances` (fixed)
+
+The poll treats a locked file as not ready yet.
 
 - **Where:** `HandsLiftedApp.UiTests/SlideBlockLibraryUiTests.cs`, line 149.
 - **What:** it polls `File.ReadAllText` on the block file, which throws `IOException` if the block's debounced save is
@@ -44,7 +50,9 @@ Seen in the running app.
 - **Evidence:** failed once in a full run, then the class passed 10 runs in a row.
 - **Likely fix:** catch `IOException` inside the poll.
 
-## 6. Devtools: `/type?text=...` does not work
+## 6. Devtools: `/type?text=...` does not work (fixed)
+
+`text=` is the text to type; with a request body it selects the node.
 
 - **Where:** `HandsLiftedApp.DevTools`, the `/type` endpoint.
 - **What:** `text=` is both the text to type and a node selector, so `post "/type?text=x"` answers

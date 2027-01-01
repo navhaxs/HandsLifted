@@ -438,6 +438,35 @@ public class SlideBlockEditorUiTests
             window.Close();
         }));
 
+    [TestMethod]
+    [DataRow(0, DisplayName = "the first slide")]
+    [DataRow(1, DisplayName = "a middle slide")]
+    [DataRow(2, DisplayName = "the last slide")]
+    public Task RemovingTheShownSlide_ShowsItsNeighbour_AndKeysStillWork(int removed) => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+            var vm = (SlideBlockEditorViewModel)window.DataContext!;
+            GroupSlideEdits.Insert(vm.Editing, 2,
+                new MediaGroupItem.SlideItem { SlideData = new CustomSlide() }, "Add Custom Slide", regenerate: false);
+            UiTestHelpers.Settle();
+            MediaGroupItemEditor.SelectItemIn(window, removed);
+            UiTestHelpers.Settle();
+
+            var delete = OpenSlideMenu(window, removed).Items.OfType<MenuItem>()
+                .Single(m => Equals(m.Header, "Remove"));
+            delete.ClickInPopup();
+            UiTestHelpers.Settle();
+
+            Assert.AreEqual(2, block.Items.Count);
+            Assert.AreEqual(Math.Min(removed, 1), Strip(window).SelectedIndex, "nothing is shown");
+            PressCtrl(window, PhysicalKey.Z);
+            Assert.AreEqual(3, block.Items.Count, "Ctrl+Z was lost");
+            window.Close();
+        }));
+
     // Undo or redo in the middle of a drag would take another slide's step; the window would then switch to that
     // slide, which ends the drag and records it on top, losing the step for good.
     [TestMethod]
@@ -690,6 +719,27 @@ public class SlideBlockEditorUiTests
 
     // Nothing in this window replaces the slide list today (the group editor's Import is hidden for a block). If
     // something ever does, the history is about slides that are gone: undo would appear to do nothing.
+    [TestMethod]
+    public Task UndoButtons_SayWhatTheyWouldUndo() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+            var vm = (SlideBlockEditorViewModel)window.DataContext!;
+            var undo = window.FindByText<Button>("Undo")!;
+            var redo = window.FindByText<Button>("Redo")!;
+            Assert.AreEqual("Undo (Ctrl+Z)", ToolTip.GetTip(undo));
+            Assert.AreEqual("Redo (Ctrl+Y)", ToolTip.GetTip(redo));
+
+            GroupSlideEdits.RemoveAt(vm.Editing, 1, "Delete Slide", regenerate: false);
+            UiTestHelpers.Settle();
+            Assert.AreEqual("Undo Delete Slide (Ctrl+Z)", ToolTip.GetTip(undo));
+            vm.UndoStack.Undo();
+            Assert.AreEqual("Redo Delete Slide (Ctrl+Y)", ToolTip.GetTip(redo));
+            window.Close();
+        }));
+
     [TestMethod]
     public Task ReplacingTheBlockEditorsSlides_DropsTheApplyStep() => HeadlessSession.Run(() =>
         WithThemes((dir, theme) =>

@@ -87,6 +87,28 @@ public class DevToolsApiTests
     }
 
     [TestMethod]
+    public async Task Type_With_Text_Param_Types_It_Into_The_Selected_Node()
+    {
+        await HeadlessSession.Run(async () =>
+        {
+            var window = UiTestHelpers.OpenMainWindow();
+            Surfaces.WindowProvider = () => [window];
+            var box = new TextBox { Name = "TypeTarget" };
+            var host = new Window { Content = box };
+            host.Show();
+            Surfaces.WindowProvider = () => [host];
+            UiTestHelpers.Settle();
+
+            var typed = await Call("/type?text=hello&name=TypeTarget", post: true);
+
+            Assert.AreEqual(200, typed.Status, typed.BodyText);
+            Assert.AreEqual("hello", box.Text);
+            host.Close();
+            window.Close();
+        });
+    }
+
+    [TestMethod]
     public async Task Pointer_Raises_Press_And_Release_With_Button_And_Modifiers()
     {
         await HeadlessSession.Run(async () =>

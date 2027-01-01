@@ -41,10 +41,37 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
         {
             InitializeComponent();
             SetupDnd();
+            Thumbstrip.SelectionChanged += (_, _) => KeepASlideSelected();
             // Import / Export (a MediaGroupItem file) and GenerateSlides mean nothing for a library slide block,
             // which saves itself: they would only suggest a second, separate way of saving.
             DataContextChanged += (_, _) =>
                 LegacyToolbar.IsVisible = DataContext is not Core.Models.RuntimeData.Items.SlideBlockEditingInstance;
+        }
+
+        private object? _lastSelected;
+        private int _lastSelectedIndex;
+
+        // Removing the shown slide leaves the list with no selection and the editor blank: show its neighbour.
+        private void KeepASlideSelected()
+        {
+            if (Thumbstrip.SelectedIndex >= 0)
+            {
+                _lastSelected = Thumbstrip.SelectedItem;
+                _lastSelectedIndex = Thumbstrip.SelectedIndex;
+                return;
+            }
+
+            if (_lastSelected == null) return;
+
+            // posted: the list is still changing
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (Thumbstrip.SelectedIndex >= 0 || Thumbstrip.ItemCount == 0) return;
+
+                // still there if it was only moved
+                var at = Thumbstrip.Items.IndexOf(_lastSelected);
+                SelectItem(at >= 0 ? at : Math.Min(_lastSelectedIndex, Thumbstrip.ItemCount - 1));
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
         }
 
         private void SetupDnd()
