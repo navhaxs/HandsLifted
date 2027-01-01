@@ -326,6 +326,118 @@ public class SlideBlockEditorUiTests
             window.Close();
         }));
 
+    // two slides, slide 2's box moved in its own editor, slide 1 shown
+    private static SlideBlockEditorWindow EditedSecondSlide(string dir, out SlideBlockItem block)
+    {
+        block = TwoSlideBlock(dir);
+        var window = SlideBlockEditorWindow.Open(block);
+        UiTestHelpers.Settle();
+        MediaGroupItemEditor.SelectItemIn(window, 1);
+        UiTestHelpers.Settle();
+        FirstBox(block, 1).X = 300;
+        MediaGroupItemEditor.SelectItemIn(window, 0);
+        UiTestHelpers.Settle();
+        return window;
+    }
+
+    private static void PressCtrl(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.Control);
+        UiTestHelpers.Settle();
+    }
+
+    private static CustomSlideEditor ShownEditor(Window window) =>
+        window.GetVisualDescendants().OfType<CustomSlideEditor>().Single();
+
+    [TestMethod]
+    public Task Undo_ShowsTheSlideItChanged() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var window = EditedSecondSlide(dir, out var block);
+
+            window.Click(window.FindByText<Button>("Undo")!);
+            UiTestHelpers.Settle();
+
+            Assert.AreEqual(1, Strip(window).SelectedIndex);
+            Assert.AreEqual(20, FirstBox(block, 1).X);
+            // a second Ctrl+Z / Ctrl+Y must still reach the window from the newly shown slide
+            PressCtrl(window, PhysicalKey.Y);
+            Assert.AreEqual(300, FirstBox(block, 1).X);
+            window.Close();
+        }));
+
+    // the button belongs to the editor that the selection change throws away
+    [TestMethod]
+    public Task SlideToolbarUndo_ShowsTheSlideItChanged_AndKeysStillWork() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var window = EditedSecondSlide(dir, out var block);
+            var editor = ShownEditor(window);
+            var undo = editor.GetVisualDescendants().OfType<CustomSlideToolbar>().Single()
+                .FindControl<Button>("UndoButton")!;
+
+            window.Click(undo);
+            UiTestHelpers.Settle();
+
+            Assert.AreEqual(1, Strip(window).SelectedIndex);
+            Assert.AreEqual(20, FirstBox(block, 1).X);
+            Assert.AreNotSame(editor, ShownEditor(window), "the editor was not rebuilt: this test proves nothing");
+            PressCtrl(window, PhysicalKey.Y);
+            Assert.AreEqual(300, FirstBox(block, 1).X, "Ctrl+Y was lost");
+            PressCtrl(window, PhysicalKey.Z);
+            Assert.AreEqual(20, FirstBox(block, 1).X, "Ctrl+Z was lost");
+            window.Close();
+        }));
+
+    // Ctrl+Z pressed on the canvas is handled by the slide editor itself, which the step then replaces
+    [TestMethod]
+    public Task CtrlZ_OnTheCanvas_ShowsTheSlideItChanged_AndKeysStillWork() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var window = EditedSecondSlide(dir, out var block);
+            var editor = ShownEditor(window);
+            var zoom = editor.GetVisualDescendants().OfType<Avalonia.Controls.PanAndZoom.ZoomBorder>().Single();
+            zoom.Focus();
+            Assert.IsTrue(zoom.IsFocused, "the canvas did not take focus");
+
+            PressCtrl(window, PhysicalKey.Z);
+
+            Assert.AreEqual(1, Strip(window).SelectedIndex);
+            Assert.AreEqual(20, FirstBox(block, 1).X);
+            Assert.AreNotSame(editor, ShownEditor(window), "the editor was not rebuilt: this test proves nothing");
+            PressCtrl(window, PhysicalKey.Y);
+            Assert.AreEqual(300, FirstBox(block, 1).X, "Ctrl+Y was lost");
+            PressCtrl(window, PhysicalKey.Z);
+            Assert.AreEqual(20, FirstBox(block, 1).X, "Ctrl+Z was lost");
+            window.Close();
+        }));
+
+    // the step removes the shown slide and the focused canvas with it
+    [TestMethod]
+    public Task CtrlZ_ThatRemovesTheShownSlide_KeepsTheKeysWorking() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+            var vm = (SlideBlockEditorViewModel)window.DataContext!;
+            GroupSlideEdits.Insert(vm.Editing, 2,
+                new MediaGroupItem.SlideItem { SlideData = new CustomSlide() }, "Add Custom Slide", regenerate: false);
+            UiTestHelpers.Settle();
+            MediaGroupItemEditor.SelectItemIn(window, 2);
+            UiTestHelpers.Settle();
+            window.GetVisualDescendants().OfType<Avalonia.Controls.PanAndZoom.ZoomBorder>().Single().Focus();
+
+            PressCtrl(window, PhysicalKey.Z);
+
+            Assert.AreEqual(2, block.Items.Count);
+            Assert.AreEqual(1, Strip(window).SelectedIndex);
+            PressCtrl(window, PhysicalKey.Y);
+            Assert.AreEqual(3, block.Items.Count, "Ctrl+Y was lost");
+            Assert.AreEqual(2, Strip(window).SelectedIndex);
+            window.Close();
+        }));
+
     private static ListBox Strip(Window window) =>window.GetVisualDescendants().OfType<MediaGroupItemEditor>().First()
         .FindControl<ListBox>("Thumbstrip")!;
 

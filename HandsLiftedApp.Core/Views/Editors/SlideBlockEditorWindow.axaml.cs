@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models.Library;
@@ -30,6 +31,9 @@ namespace HandsLiftedApp.Core.Views.Editors
     public partial class SlideBlockEditorWindow : Window
     {
         private static readonly Dictionary<Guid, SlideBlockEditorWindow> Open_ = new();
+
+        // the slide list as it was when the running undo or redo started
+        private IReadOnlyList<SlideStepSelection.Row>? _beforeStep;
 
         public SlideBlockEditorWindow()
         {
@@ -85,7 +89,27 @@ namespace HandsLiftedApp.Core.Views.Editors
 
                 // one history: the slide editor records on the same stack as the window's own steps
                 CustomSlideEditHistories.UseSharedStack(this, vm.UndoStack);
+
+                // the stack is the view model's, which belongs to this window: nothing to unsubscribe
+                vm.UndoStack.Stepping += () => _beforeStep = SlideStepSelection.Capture(vm.Block.Items);
+                vm.UndoStack.Stepped += () => ShowChangedSlide(vm);
             }
+        }
+
+        // Selects the slide an undo or redo changed. Selecting rebuilds the slide editor, which may be the caller (its
+        // toolbar button or its Ctrl+Z), so nothing of the old editor is used afterwards.
+        private void ShowChangedSlide(SlideBlockEditorViewModel vm)
+        {
+            if (_beforeStep == null) return;
+            var index = SlideStepSelection.Changed(_beforeStep, SlideStepSelection.Capture(vm.Block.Items));
+            _beforeStep = null;
+
+            var strip = Editor.FindControl<ListBox>("Thumbstrip");
+            if (index == null || strip == null || strip.SelectedIndex == index) return;
+
+            Editor.SelectItem(index.Value);
+            // the focused control may have gone with the old slide: keep Ctrl+Z coming here
+            Dispatcher.UIThread.Post(() => strip.ContainerFromIndex(index.Value)?.Focus(), DispatcherPriority.Loaded);
         }
 
         private void UndoButton_OnClick(object? sender, RoutedEventArgs e)
