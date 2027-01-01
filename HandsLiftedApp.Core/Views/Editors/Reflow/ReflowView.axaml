@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:HandsLiftedApp.Core.ViewModels.Editor"
+             xmlns:customSlide="clr-namespace:HandsLiftedApp.Core.Render.CustomSlide"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             x:Class="HandsLiftedApp.Core.Views.Editors.Reflow.ReflowView"
+             x:DataType="vm:ReflowViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.row.hidden Grid.content">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="8" Spacing="6">
+            <Button Name="AddSlideButton" Content="Add slide" Focusable="False" HorizontalAlignment="Center"
+                    IsVisible="{Binding IsEmpty}" Click="AddSlide_OnClick" />
+            <!-- not virtualised: focus has to survive, and a block is short -->
+            <ItemsControl Name="RowList" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReflowRow">
+                        <Border Classes="row" Classes.hidden="{Binding IsHidden}" Focusable="True" Padding="4"
+                                BorderBrush="#33808080" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="56,*,256,120">
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="{Binding Number}" />
+                                    <TextBlock Text="Hidden" FontSize="11" IsVisible="{Binding IsHidden}" />
+                                </StackPanel>
+                                <Grid Grid.Column="1" Classes="content">
+                                    <TextBox Text="{Binding Draft, Mode=TwoWay}" IsVisible="{Binding HasText}"
+                                             AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap"
+                                             MinHeight="135" LostFocus="Box_OnLostFocus" />
+                                    <StackPanel IsVisible="{Binding !HasText}" VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock Text="{Binding Label}" Opacity="0.7" />
+                                        <Button Content="Add text" Focusable="False" IsVisible="{Binding CanAddText}"
+                                                Click="AddText_OnClick" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Grid.Column="2" Classes="content" Width="240" Height="135" Margin="8,0"
+                                      VerticalAlignment="Top" Background="Black"
+                                      DoubleTapped="Thumbnail_OnDoubleTapped">
+                                    <customSlide:CustomSlideThumbnail RenderWidth="480" DataContext="{Binding Preview}" />
+                                    <Image asyncImageLoader:ImageLoader.Source="{Binding MediaPath}" />
+                                </Grid>
+                                <StackPanel Grid.Column="3" Spacing="2">
+                                    <Button Name="HideButton" Focusable="False" Click="ToggleHidden_OnClick"
+                                            Content="{Binding HideLabel}" />
+                                    <Button Content="Delete" Focusable="False" Click="Delete_OnClick" />
+                                    <Button Content="Add below" Focusable="False" IsVisible="{Binding HasText}"
+                                            Click="AddBelow_OnClick" />
+                                    <Button Content="Move up" Focusable="False" Click="MoveUp_OnClick" />
+                                    <Button Content="Move down" Focusable="False" Click="MoveDown_OnClick" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

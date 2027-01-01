@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:mediaGroupItemEditor="clr-namespace:HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor"
         xmlns:editor="clr-namespace:HandsLiftedApp.Core.ViewModels.Editor"
+        xmlns:reflow="clr-namespace:HandsLiftedApp.Core.Views.Editors.Reflow"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         Width="1500"
         Height="800"
@@ -30,12 +31,20 @@
                     <Button Name="UndoButton" Content="Undo" Focusable="False" Click="UndoButton_OnClick" />
                     <Button Name="RedoButton" Content="Redo" Focusable="False" Click="RedoButton_OnClick" />
                 </StackPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
+                    <RadioButton Name="SlidesMode" Content="Slides" GroupName="BlockMode" IsChecked="True"
+                                 Focusable="False" />
+                    <RadioButton Name="ReflowMode" Content="Reflow" GroupName="BlockMode" Focusable="False" />
+                </StackPanel>
                 <TextBlock VerticalAlignment="Center"
                            Text="Changes here update every playlist using this slide block." />
             </DockPanel>
         </Border>
         <TextBox DockPanel.Dock="Top" Name="TitleBox" Margin="8,4" Watermark="Slide block title"
                  Text="{Binding Editing.Title}" />
-        <mediaGroupItemEditor:MediaGroupItemEditor Name="Editor" DataContext="{Binding Editing}" />
+        <Panel>
+            <mediaGroupItemEditor:MediaGroupItemEditor Name="Editor" DataContext="{Binding Editing}" />
+            <reflow:ReflowView Name="Reflow" IsVisible="False" />
+        </Panel>
     </DockPanel>
 </Window>

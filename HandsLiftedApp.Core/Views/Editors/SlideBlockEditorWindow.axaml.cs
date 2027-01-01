@@ -36,6 +36,8 @@ namespace HandsLiftedApp.Core.Views.Editors
         private IReadOnlyList<SlideStepSelection.Row>? _beforeStep;
         private int _shownBeforeStep;
 
+        private ReflowViewModel? _reflowVm;
+
         public SlideBlockEditorWindow()
         {
             InitializeComponent();
@@ -45,9 +47,53 @@ namespace HandsLiftedApp.Core.Views.Editors
                 {
                     if (Open_.TryGetValue(vm.Block.UUID, out var w) && ReferenceEquals(w, this))
                         Open_.Remove(vm.Block.UUID);
+                    _reflowVm?.Dispose(); // first: disposing the view model swaps the slide list
                     vm.Dispose();
                 }
             };
+            ReflowMode.IsCheckedChanged += (_, _) => SetReflow(ReflowMode.IsChecked == true);
+            Reflow.OpenSlide += index =>
+            {
+                SetReflow(false);
+                Editor.SelectItem(index);
+            };
+        }
+
+        internal bool IsReflow => Reflow.IsVisible;
+
+        /// <summary>Switches between the slide editor and the Reflow view, keeping the same slide.</summary>
+        internal void SetReflow(bool reflow)
+        {
+            if (reflow == IsReflow || _reflowVm == null) return;
+
+            var strip = Editor.FindControl<ListBox>("Thumbstrip")!;
+            CommitTyping();
+            if (reflow)
+                foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.EndEditing();
+            var index = reflow ? strip.SelectedIndex : Reflow.CurrentIndex;
+
+            Reflow.IsVisible = reflow;
+            Editor.IsVisible = !reflow;
+            (reflow ? ReflowMode : SlidesMode).IsChecked = true;
+
+            if (reflow)
+            {
+                _reflowVm.Refresh(); // the slides' content may have changed in the slide editor
+                Reflow.FocusRow(index);
+            }
+            else
+            {
+                Editor.SelectItem(index);
+                // the focus was in the view just hidden: keep Ctrl+Z coming here
+                Dispatcher.UIThread.Post(() => strip.ContainerFromIndex(strip.SelectedIndex)?.Focus(),
+                    DispatcherPriority.Loaded);
+            }
+        }
+
+        protected override void OnClosing(WindowClosingEventArgs e)
+        {
+            base.OnClosing(e);
+            if (!e.Cancel) CommitTyping();
         }
 
         /// <summary>Opens the editor for a block, or brings the existing window for that block to the front.</summary>
@@ -75,6 +121,7 @@ namespace HandsLiftedApp.Core.Views.Editors
         private void SaveButton_OnClick(object? sender, RoutedEventArgs e)
         {
             if (DataContext is not SlideBlockEditorViewModel vm) return;
+            CommitTyping();
             Globals.Instance.SlideBlockIndex.SaveNow(vm.Block.UUID);
             var path = Globals.Instance.SlideBlockIndex.FilePathOf(vm.Block.UUID);
             SaveStatus.Text = path == null ? "Not in a library" : $"Saved to library: {System.IO.Path.GetFileName(path)}";
@@ -95,9 +142,15 @@ namespace HandsLiftedApp.Core.Views.Editors
                 vm.UndoStack.Stepping += () =>
                 {
                     _beforeStep = SlideStepSelection.Capture(vm.Block.Items);
-                    _shownBeforeStep = Editor.FindControl<ListBox>("Thumbstrip")?.SelectedIndex ?? -1;
+                    _shownBeforeStep = IsReflow
+                        ? Reflow.CurrentIndex
+                        : Editor.FindControl<ListBox>("Thumbstrip")?.SelectedIndex ?? -1;
                 };
                 vm.UndoStack.Stepped += () => ShowChangedSlide(vm);
+
+                // after the handlers above: the rows refresh on Stepped too, and focus is posted until they have
+                _reflowVm = new ReflowViewModel(vm.Editing);
+                Reflow.Attach(_reflowVm);
             }
         }
 
@@ -111,7 +164,16 @@ namespace HandsLiftedApp.Core.Views.Editors
             _beforeStep = null;
 
             var strip = Editor.FindControl<ListBox>("Thumbstrip");
-            if (index == null || strip == null || strip.SelectedIndex == index) return;
+            if (index == null || strip == null) return;
+
+            if (IsReflow)
+            {
+                Editor.SelectItem(index.Value); // so switching back shows it
+                Reflow.FocusRow(index.Value);
+                return;
+            }
+
+            if (strip.SelectedIndex == index) return;
 
             Editor.SelectItem(index.Value);
             // the focused control may have gone with the old slide: keep Ctrl+Z coming here
@@ -135,10 +197,11 @@ namespace HandsLiftedApp.Core.Views.Editors
             (DataContext as SlideBlockEditorViewModel)?.UndoStack.Redo();
         }
 
-        // the buttons take no focus, so an open text box on the slide has not been written yet
+        // the buttons take no focus, so an open text box (on the slide, or in Reflow) has not been written yet
         private void CommitTyping()
         {
             foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.CommitInlineEdit();
+            Reflow.CommitAll();
         }
 
         internal const string NoThemes = "No themes in this playlist";
@@ -179,6 +242,7 @@ namespace HandsLiftedApp.Core.Views.Editors
 
             // commit what is being typed, so it is part of the "before" state
             foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.EndEditing();
+            Reflow.CommitAll();
 
             try
             {
@@ -200,7 +264,16 @@ namespace HandsLiftedApp.Core.Views.Editors
                     { Title = "Couldn't apply the theme", Content = ex.Message });
             }
 
+            _reflowVm?.Refresh();
+
             // so that Ctrl+Z still reaches this window's history
+            if (IsReflow)
+            {
+                var row = Reflow.CurrentIndex;
+                Reflow.FocusRow(row, row < 0 ? 0 : _reflowVm!.Rows[row].Draft.Length);
+                return;
+            }
+
             // (the ListBox itself takes no focus; its selected item does)
             var strip = Editor.FindControl<ListBox>("Thumbstrip");
             strip?.ContainerFromIndex(strip.SelectedIndex)?.Focus();
@@ -224,6 +297,7 @@ namespace HandsLiftedApp.Core.Views.Editors
 
             e.Handled = true;
             if (IsDragging) return;
+            CommitTyping();
 
             if (undo) vm.UndoStack.Undo();
             else vm.UndoStack.Redo();

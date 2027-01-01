@@ -182,7 +182,8 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
             MediaPath = (Item as MediaGroupItem.MediaItem)?.SourceMediaFilePath;
             HasText = box != null;
             _saved = SlideReflow.Normalize(box?.Text);
-            if (!dirty) Draft = _saved;
+            // once written, also drop any \r\n pasted into the box: cursor positions are counted in \n
+            if (!dirty || SlideReflow.Normalize(_draft) == _saved) Draft = _saved;
             UpdatePreview();
         }
 
