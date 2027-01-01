@@ -82,6 +82,12 @@ public static class CustomSlideDrawer
 
             canvas.Save();
             var clip = new SKRect(el.X, el.Y, el.X + el.Width, el.Y + el.Height);
+            // Below a line height of about 1.12 the last line's descenders reach under a box the text fills: let them.
+            // Not for text that is too tall, which would show the tops of the next line there.
+            font.GetFontMetrics(out var metrics);
+            var lineHeight = CustomSlideTextLayout.LineHeightAt(el, font.Size);
+            if (lines.Count * lineHeight <= el.Height + 0.5f)
+                clip.Bottom += Math.Max(0, metrics.Descent - metrics.Ascent - lineHeight);
             if (el.Shadow is { } s)
             {
                 // Widened so the shadow is not cut at the box edge.

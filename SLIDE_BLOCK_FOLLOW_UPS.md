@@ -61,7 +61,7 @@ The poll treats a locked file as not ready yet.
   "no visible node matched text='x'". Sending the text as the request body works.
 - **Evidence:** seen while driving the running app (commit `665b9576`).
 
-## 7. Reflow Fit: minor gaps (four fixed, one open)
+## 7. Reflow Fit: minor gaps (fixed)
 
 Found in review of the Fit work (branch `claude/slide-block-reflow-8c702d`).
 
@@ -70,10 +70,10 @@ and edge blank lines stripped from slides Fit did not join or split; a 2000-word
 1 s); `1.2` and `1.20` counting as different slides. Still so: a slide that starts after a split loses its indentation,
 and joined slides lose the blank lines at their edges.
 
-Open, needs a decision: the drawer clips a box's text to the box, and below a line height of about 1.12 (Arial) the last
-line's descenders fall outside it. Bottom-aligned boxes do so however few the lines, so flagging or splitting cannot
-help; the fix would be in the drawing (clip with room for descenders, or place the last line higher). Read from the
-code, not reproduced.
+Also fixed: the last line's descenders were cut below a line height of about 1.12 (the drawer now lets them under the
+box, unless the text is too tall for it). Chinese and Japanese text with no spaces was neither wrapped nor split by Fit:
+it now breaks after punctuation first and between characters only if it must. Fit writes those breaks as line breaks;
+text typed without Fit still does not wrap. Neither checked in the running app.
 
 ## 8. Theme designer: two quick drags undo as one step
 

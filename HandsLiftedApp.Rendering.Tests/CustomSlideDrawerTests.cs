@@ -78,6 +78,24 @@ public class CustomSlideDrawerTests
         Assert.IsTrue(CountNot(bmp, 100, 185, 600, 50, Bg) > 0, "the shadow is visible below the box");
     }
 
+    // At a line height equal to the font size, descenders reach under the last line. A box the text fills shows them;
+    // text too tall for its box is still cut at the edge.
+    [TestMethod]
+    public void Descenders_OfTheLastLine_AreNotCut_UnlessTheTextIsTooTall()
+    {
+        var el = Text("gjpqy", 100, 100, 600, 60) with
+        {
+            Background = SKColors.Transparent, LineHeight = 60, VerticalAlign = VerticalAlign.Top,
+        };
+
+        using var fits = Render(new CustomSlideSnapshot(Bg, null, new ElementSnapshot[] { el }));
+        using var tooTall = Render(new CustomSlideSnapshot(Bg, null,
+            new ElementSnapshot[] { el with { Text = "gjpqy\ngjpqy" } }));
+
+        Assert.IsTrue(CountNot(fits, 100, 160, 600, 20, Bg) > 0, "descenders below the box");
+        Assert.AreEqual(0, CountNot(tooTall, 100, 160, 600, 20, Bg));
+    }
+
     [TestMethod]
     public void BackgroundOpacity_BlendsTheGraphicOverTheColour()
     {

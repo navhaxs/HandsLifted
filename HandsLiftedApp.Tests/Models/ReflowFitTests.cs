@@ -3,8 +3,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using HandsLiftedApp.Core.Models.Library;
+using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Rendering.Builders;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static HandsLiftedApp.Tests.TestSupport.ReflowBlocks;
@@ -31,6 +33,67 @@ public class ReflowFitTests
 
     private static string[] Words(Group g) =>
         string.Join(" ", Texts(g)).Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+    // Lines, in boxes as wide as this many Chinese characters
+    private static Group Narrow(int characters, bool autofit, params string[] texts)
+    {
+        var g = Lines(texts);
+        foreach (var i in Enumerable.Range(0, texts.Length))
+        {
+            var box = Box(g, i);
+            box.AutofitEnabled = autofit;
+            box.AutofitMinFontSizeRatio = 0.99m;
+            using var font = CustomSlideTextLayout.CreateFont(box.ToSnapshot() with { Text = "" });
+            box.Width = (int)Math.Ceiling(font.MeasureText(new string('一', characters)));
+            font.Typeface?.Dispose();
+        }
+
+        return g;
+    }
+
+    [DataTestMethod]
+    // after Chinese punctuation rather than later between two characters
+    [DataRow(8, "一二三，四五六七八九", "一二三，\n四五六七八九")]
+    [DataRow(8, "一二三。四五六七八九", "一二三。\n四五六七八九")]
+    [DataRow(8, "一二三\u3000四五六七八九", "一二三\u3000\n四五六七八九")]
+    // between characters where there is nothing better
+    [DataRow(4, "一二三四五六七八九十", "一二三四\n五六七八\n九十")]
+    // no line starts with closing punctuation or ends with an opening one
+    [DataRow(4, "一二三四。五", "一二三\n四。五")]
+    [DataRow(4, "一二三「四五」", "一二三\n「四五」")]
+    // English words stay whole
+    [DataRow(4, "一二三hello四", "一二三\nhello四")]
+    public Task Fit_BreaksChinese(int width, string text, string expected) => DispatcherTestThread.Run(() =>
+    {
+        foreach (var autofit in new[] { false, true })
+        {
+            var g = Narrow(width, autofit, text);
+
+            ReflowFit.FitAll(g);
+
+            Assert.AreEqual(expected, string.Join("|", Texts(g)), $"autofit {autofit}");
+            Assert.AreEqual(0, ReflowFit.FitAll(g), "a second Fit");
+        }
+
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task SplitToFit_SpreadsChineseOverSlides() => DispatcherTestThread.Run(() =>
+    {
+        var text = "一二三四五六七八九十甲乙丙丁戊己庚辛壬癸";
+        foreach (var autofit in new[] { false, true })
+        {
+            var g = Narrow(4, autofit, text);
+
+            Assert.AreEqual(2, ReflowFit.SplitToFit(g, 0), $"autofit {autofit}");
+
+            CollectionAssert.AreEqual(new[] { "一二三四\n五六七八\n九十甲乙\n丙丁戊己", "庚辛壬癸" }, Texts(g));
+            Assert.AreEqual(0, ReflowFit.FitAll(g));
+        }
+
+        return Task.CompletedTask;
+    });
 
     [TestMethod]
     public Task SplitToFit_AddsCopiesBelow_AsOneStep() => DispatcherTestThread.Run(() =>

@@ -18,7 +18,13 @@ public static class ReflowFit
 {
     private const float ShrunkBelow = 0.75f;
     private const int MaxPasses = 50;
-    private const string ClauseEnds = ",;:—–";
+    // the last is the ideographic space, which Chinese lyrics use between phrases
+    private const string ClauseEnds = ",;:—–，、；：\u3000";
+    private const string SentenceEnds = ".!?…。！？";
+    private const string Closers = "\"')]”’」』）》】";
+    // Chinese and Japanese punctuation that may not start, or may not end, a line
+    private const string NotAtStart = "，。、！？；：」』）》】〉”’…";
+    private const string NotAtEnd = "「『（《【〈“‘";
     private static readonly char[] Cut = { ' ', '\t', '\n' };
     private static readonly Regex Gap = new(@"[ \t\n]+", RegexOptions.Compiled);
 
@@ -26,7 +32,10 @@ public static class ReflowFit
     private static readonly Regex BlankRun = new(@"\n([ \t]*\n){2,}", RegexOptions.Compiled);
 
     // best last, so the ranks compare
-    private enum Break { Word, Clause, Line, Sentence, Blank }
+    private enum Break { Character, Word, Clause, Line, Sentence, Blank }
+
+    // somewhere a slide can end: a run of spaces and line breaks, or nothing at all between two Chinese characters
+    private readonly record struct Place(int Index, int Length, int Newlines);
 
     private static TextElementSnapshot Snapshot(TextElement box, string text) =>
         box.ToSnapshot() with { Text = text, LineHeight = (int)(box.FontSize * box.LineHeightEm) };
@@ -71,12 +80,15 @@ public static class ReflowFit
         using var font = CustomSlideTextLayout.CreateFont(el);
         try
         {
-            string Prepare(string s) => autofit ? BreakWideLines(s, el.Width, font) : s;
+            // Without autofit the drawing code wraps, except in Chinese or Japanese text, which has no spaces to
+            // wrap at.
+            string Prepare(string s) => BreakWideLines(s, el.Width, font, autofit);
 
             // whether Prepare(s) fits
             bool Fits(string s)
             {
-                if (!autofit) return !TooTall(el, font, CustomSlideTextLayout.Layout(el with { Text = s }, font).Count);
+                if (!autofit)
+                    return !TooTall(el, font, CustomSlideTextLayout.Layout(el with { Text = Prepare(s) }, font).Count);
 
                 // Line by line, stopping at the first one too many: breaking the whole of a very long text for every
                 // page took seconds. Every line counts, also one of nothing but spaces, as autofit counts them.
@@ -133,7 +145,7 @@ public static class ReflowFit
             // Where the slides break: to begin with where they do now, then where the last pass put them. A break
             // between slides ranks with a blank line and is measured as one, so the next Fit sees what this one saw.
             // Only the positions are carried over; the text is not, so a pass never loses a blank line of yours.
-            var gaps = Gap.Matches(joined);
+            var gaps = PlacesIn(joined);
             for (var pass = 1; ; pass++)
             {
                 var pages = new List<string>();
@@ -144,8 +156,8 @@ public static class ReflowFit
                 {
                     var part = joined[from..to];
                     // from the end, so that the earlier places stay where they are
-                    foreach (var gap in gaps.Reverse().Where(g => g.Index > from && g.Index < to && seams.Contains(g.Index)))
-                        if (gap.Value.Count(c => c == '\n') < 2)
+                    foreach (var gap in gaps.AsEnumerable().Reverse().Where(g => g.Index > from && g.Index < to && seams.Contains(g.Index)))
+                        if (gap.Newlines < 2)
                             part = part.Remove(gap.Index - from, gap.Length).Insert(gap.Index - from, "\n\n");
                     return Fits(part);
                 }
@@ -285,45 +297,85 @@ public static class ReflowFit
         return changed;
     }
 
-    private static Break RankOf(string text, Match gap)
-    {
-        var newlines = gap.Value.Count(c => c == '\n');
-        if (newlines > 1) return Break.Blank;
+    private static List<Place> PlacesIn(string text) =>
+        Gap.Matches(text).Select(m => new Place(m.Index, m.Length, m.Value.Count(c => c == '\n')))
+            .Concat(Enumerable.Range(1, Math.Max(0, text.Length - 1))
+                .Where(i => CanBreakInside(text, i))
+                .Select(i => new Place(i, 0, 0)))
+            .OrderBy(p => p.Index)
+            .ToList();
 
-        var before = text[..gap.Index].TrimEnd('"', '\'', ')', ']', '”', '’');
-        var last = before.Length > 0 ? before[^1] : ' ';
-        if (".!?…".Contains(last)) return Break.Sentence;
-        if (newlines == 1) return Break.Line;
-        return ClauseEnds.Contains(last) ? Break.Clause : Break.Word;
+    private static Break RankOf(string text, Place gap)
+    {
+        if (gap.Newlines > 1) return Break.Blank;
+
+        var last = LastBefore(text, gap.Index);
+        if (SentenceEnds.Contains(last)) return Break.Sentence;
+        if (gap.Newlines == 1) return Break.Line;
+        if (ClauseEnds.Contains(last)) return Break.Clause;
+        return gap.Length > 0 ? Break.Word : Break.Character;
     }
 
-    // Autofit shrinks before it wraps, so a long typed line would stay small: wrap it here.
-    private static string BreakWideLines(string text, int width, SKFont font) =>
-        string.Join("\n", text.Split('\n').SelectMany(line => BreakWideLine(line, width, font)));
+    // the last character before a break, looking past closing quotes and brackets
+    private static char LastBefore(string text, int at)
+    {
+        while (at > 0 && Closers.Contains(text[at - 1])) at--;
+        return at > 0 ? text[at - 1] : ' ';
+    }
 
-    // At the last clause that fits, else the last word. The spaces at a break go, as autofit would measure them. A
-    // word wider than the box stays on a line of its own.
+    // Chinese and Japanese (not Korean, which has spaces); a high surrogate of U+20000 up is a rare Han character
+    private static bool IsCjk(char c) =>
+        c is >= '\u3000' and <= '\u30FF' or >= '\u3400' and <= '\u4DBF' or >= '\u4E00' and <= '\u9FFF'
+            or >= '\uF900' and <= '\uFAFF' or >= '\uFF00' and <= '\uFF60' or >= '\uD840' and <= '\uD87F';
+
+    // Whether a line may end between text[i - 1] and text[i] where there is no space.
+    private static bool CanBreakInside(string text, int i)
+    {
+        char before = text[i - 1], after = text[i];
+        if (before == '\u3000') return !char.IsWhiteSpace(after);
+        if (char.IsWhiteSpace(before) || char.IsWhiteSpace(after) || char.IsLowSurrogate(after)) return false;
+        if (NotAtEnd.Contains(before) || NotAtStart.Contains(after)) return false;
+        // the character ending at i - 1 may be the second half of a surrogate pair
+        var first = char.IsLowSurrogate(before) && i > 1 ? text[i - 2] : before;
+        return IsCjk(first) || IsCjk(after);
+    }
+
+    // Autofit shrinks before it wraps, so a long typed line would stay small: wrap it here. Without autofit only a
+    // line the drawing code cannot wrap is broken: one with Chinese or Japanese text wider than the box.
+    private static string BreakWideLines(string text, int width, SKFont font, bool all) =>
+        string.Join("\n", text.Split('\n').SelectMany(line =>
+            all || line.Split(' ').Any(word => word.Any(IsCjk) && font.MeasureText(word) > width)
+                ? BreakWideLine(line, width, font)
+                : new[] { line }));
+
+    // At the last clause that fits, else the last word, else between two Chinese characters. The spaces at a break
+    // go, as autofit would measure them. A word wider than the box stays on a line of its own.
     private static IEnumerable<string> BreakWideLine(string line, int width, SKFont font)
     {
         while (font.MeasureText(line) > width)
         {
             line = line.TrimEnd(' ');           // or an over-wide last word would be "broken" before nothing
-            int space = -1, clause = -1, cut = -1;
+            int character = -1, space = -1, clause = -1, cut = -1;
             for (var i = 1; i <= line.Length; i++)
             {
-                if (i < line.Length && line[i] != ' ') continue;
+                var atSpace = i < line.Length && line[i] == ' ';
+                var inside = i < line.Length && !atSpace && CanBreakInside(line, i);
+                if (i < line.Length && !atSpace && !inside) continue;
 
-                if (space >= 0 && font.MeasureText(line[..i].TrimEnd(' ')) > width)
+                if ((clause >= 0 || space >= 0 || character >= 0) &&
+                    font.MeasureText(line[..i].TrimEnd(' ')) > width)
                 {
-                    cut = clause >= 0 ? clause : space;
+                    cut = clause >= 0 ? clause : space >= 0 ? space : character;
                     break;
                 }
 
-                if (i < line.Length && line[i - 1] != ' ')
-                {
-                    space = i;
-                    if (ClauseEnds.Contains(line[i - 1])) clause = i;
-                }
+                if (i == line.Length || line[i - 1] == ' ') continue;
+
+                // Chinese punctuation ends a clause or a sentence without a space after it
+                var last = LastBefore(line, i);
+                if (ClauseEnds.Contains(last) || (inside && SentenceEnds.Contains(last))) clause = i;
+                else if (atSpace) space = i;
+                else character = i;
             }
 
             if (cut < 0)
