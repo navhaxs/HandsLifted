@@ -257,13 +257,14 @@ namespace HandsLiftedApp.Core.Views.Editors.Reflow
             _vm.CommitAll();
             var at = CurrentIndex;
             Report(ReflowFit.FitAll(_vm.Group));
-            if (at >= 0) FocusRow(Math.Min(at, _vm.Rows.Count - 1));
+            if (at >= 0) FocusRow(Math.Min(at, _vm.Rows.Count - 1), int.MaxValue);
         }
 
         private void SplitToFit_OnClick(object? sender, RoutedEventArgs e) => OnRow(sender, (_, i) =>
         {
             Report(ReflowFit.SplitToFit(_vm!.Group, i));
-            FocusRow(i);
+            // at the end: at the start, a Backspace would merge the row upward
+            FocusRow(i, int.MaxValue);
         });
 
         private void Report(int changed)

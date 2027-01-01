@@ -550,7 +550,7 @@ public class SlideBlockReflowUiTests
             Assert.AreEqual(0, Flags(window));
             Assert.AreEqual(0, RowButtons(window, "Split to fit").Length);
             Assert.AreEqual("Changed 3 slides", Status(window));
-            AssertFocus(window, 0, 0);
+            AssertFocus(window, 0, "Line 1\nLine 2".Length); // at the end, so that Backspace does not merge upward
 
             Click(window, Named(window, "UndoButton"));
 
@@ -598,6 +598,7 @@ public class SlideBlockReflowUiTests
 
         AssertTexts(block, "Line 1!\nLine 2");
         CollectionAssert.AreEqual(new[] { "Line 1!\nLine 2" }, BoxTexts(window));
+        AssertFocus(window, 0, "Line 1!\nLine 2".Length);
         Click(window, Named(window, "UndoButton"));
         AssertTexts(block, "Line 1!", "Line 2");
     }, ThreeLineBoxes));
