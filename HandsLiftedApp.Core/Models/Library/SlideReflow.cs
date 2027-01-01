@@ -64,6 +64,29 @@ public static class SlideReflow
         return above.Length + glue.Length;
     }
 
+    /// <summary>
+    /// What to ask before joining <c>upper + 1</c> into <paramref name="upper"/>, or null if nothing is lost and no
+    /// words change between shown and hidden. The joined slide keeps the upper one's hidden flag.
+    /// </summary>
+    public static string? MergeWarning(MediaGroupItem group, int upper)
+    {
+        var above = SlideAt(group, upper);
+        var below = SlideAt(group, upper + 1);
+        var warnings = new List<string>();
+
+        var lost = WouldLose(above.SlideData, below.SlideData);
+        if (lost.Count > 0) warnings.Add($"Merging these slides removes {string.Join(", ", lost)}.");
+
+        if (above.IsHidden != below.IsHidden && !string.IsNullOrWhiteSpace(MainBox(below.SlideData)!.Text))
+            warnings.Add(above.IsHidden
+                ? "The joined slide stays hidden, so the words from the lower slide will no longer be shown " +
+                  "when presenting."
+                : "The lower slide is hidden but the joined slide is not, so its words will be shown " +
+                  "when presenting.");
+
+        return warnings.Count > 0 ? string.Join(" ", warnings) : null;
+    }
+
     public static IReadOnlyList<string> WouldLose(CustomSlide survivor, CustomSlide removed)
     {
         var lost = new List<string>();

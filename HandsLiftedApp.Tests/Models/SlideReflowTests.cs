@@ -16,6 +16,40 @@ namespace HandsLiftedApp.Tests.Models;
 public class SlideReflowTests
 {
     [TestMethod]
+    public Task MergeWarning_SpeaksUpWhenWordsChangeVisibility() => DispatcherTestThread.Run(() =>
+    {
+        var g = Block("one", "two");
+        Assert.IsNull(SlideReflow.MergeWarning(g, 0), "both shown");
+        g.Items[0].IsHidden = g.Items[1].IsHidden = true;
+        Assert.IsNull(SlideReflow.MergeWarning(g, 0), "both hidden");
+
+        g.Items[1].IsHidden = false;
+        StringAssert.Contains(SlideReflow.MergeWarning(g, 0), "will no longer be shown");
+
+        g.Items[0].IsHidden = false;
+        g.Items[1].IsHidden = true;
+        StringAssert.Contains(SlideReflow.MergeWarning(g, 0), "will be shown");
+
+        Box(g, 1).Text = "";
+        Assert.IsNull(SlideReflow.MergeWarning(g, 0), "no words move");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task MergeWarning_SaysBothWhatIsLostAndWhatChangesVisibility() => DispatcherTestThread.Run(() =>
+    {
+        var g = Block("one", "two");
+        g.Items[1].IsHidden = true;
+        Slide(g, 1).SlideElements.Add(new ImageElement { FilePath = "cross.png" });
+
+        var warning = SlideReflow.MergeWarning(g, 0)!;
+
+        StringAssert.StartsWith(warning, "Merging these slides removes the picture \"cross.png\". ");
+        StringAssert.Contains(warning, "will be shown");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task Split_MakesACopyBelow_AsOneStep() => DispatcherTestThread.Run(() =>
     {
         var g = Block("one\ntwo", "last");

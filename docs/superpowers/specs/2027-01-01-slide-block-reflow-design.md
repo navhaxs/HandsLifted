@@ -52,7 +52,9 @@ The cursor moves to the start of the new box. At the very start or end, one of t
 
 **Merge.** Backspace at the start of a box joins it to the row above; Delete at the end joins the row below. The upper
 slide survives and the texts are joined with a line break. Nothing merges across a locked row. If the removed slide has
-a picture, a text box or a background picture that the survivor lacks, a prompt names it and offers Cancel.
+a picture, a text box or a background picture that the survivor lacks, a prompt names it and offers Cancel. The prompt
+also warns when only one of the two slides is hidden and words are moving: the joined slide keeps the upper one's flag,
+so they stop or start being shown.
 
 **Row actions.** Hide or show sets whether the slide is skipped when presenting. The block is shared, so this applies in
 every playlist that uses it. It goes through `GroupSlideEdits.SetHidden`. Delete removes the slide without a prompt (Undo restores it). Add blank slide below is a split with
