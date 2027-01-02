@@ -54,10 +54,11 @@ $work = Join-Path ([IO.Path]::GetTempPath()) "HandsLiftedTestRun-$PID"
 New-Item -ItemType Directory -Force $work | Out-Null
 
 # One build for everything, projects side by side: `dotnet test` on each project in turn would build each on its own.
+# DefaultTargets matters: without it MSBuild runs the first target only (Restore), and the tests run stale binaries.
 if (!$NoBuild) {
     $traversal = Join-Path $work 'build.proj'
     $items = ($projects | ForEach-Object { "$repo\$_\$_.csproj" }) -join ';'
-    Set-Content $traversal -Encoding utf8 "<Project><ItemGroup><P Include=`"$items`" /></ItemGroup><Target Name=`"Restore`"><MSBuild Projects=`"@(P)`" Targets=`"Restore`" /></Target><Target Name=`"Build`"><MSBuild Projects=`"@(P)`" BuildInParallel=`"true`" /></Target></Project>"
+    Set-Content $traversal -Encoding utf8 "<Project DefaultTargets=`"Build`"><ItemGroup><P Include=`"$items`" /></ItemGroup><Target Name=`"Restore`"><MSBuild Projects=`"@(P)`" Targets=`"Restore`" /></Target><Target Name=`"Build`"><MSBuild Projects=`"@(P)`" BuildInParallel=`"true`" /></Target></Project>"
     $out = & dotnet build $traversal --nologo -v q '-clp:ErrorsOnly' 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) {
         $out | Where-Object { $_ -match 'error' } | ForEach-Object { Write-Host $_ }
@@ -70,9 +71,11 @@ if (!$NoBuild) {
 $runs = @()
 foreach ($i in 1..$Repeat) {
     foreach ($p in $projects) {
-        $filters = if ($Filter) { @("FullyQualifiedName~$Filter") }
-                   elseif ($maxTestsPerBatch[$p]) { @(Get-TestBatchFilters "$repo\$p" $maxTestsPerBatch[$p]) }
-                   else { @('') }
+        # @( ) around the whole `if`: PowerShell would otherwise unwrap a one-item list to a string, and
+        # $filters[0] would be its first character.
+        $filters = @(if ($Filter) { "FullyQualifiedName~$Filter" }
+                     elseif ($maxTestsPerBatch[$p]) { Get-TestBatchFilters "$repo\$p" $maxTestsPerBatch[$p] }
+                     else { '' })
         foreach ($b in 0..($filters.Count - 1)) {
             $label = if ($Repeat -gt 1) { "$p [run $i/$Repeat]" } else { $p }
             if ($filters.Count -gt 1) { $label += " [batch $($b + 1)/$($filters.Count)]" }

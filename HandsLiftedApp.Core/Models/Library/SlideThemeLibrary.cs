@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Reactive.Subjects;
 using Avalonia.Threading;
-using DebounceThrottle;
 using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Utils;
@@ -29,7 +28,7 @@ namespace HandsLiftedApp.Core.Models.Library
             public string LastName = "";
             public byte[] LastBytes = Array.Empty<byte>();
             public IDisposable? ChangedSubscription;
-            public readonly DebounceDispatcher Debouncer = new(500);
+            public readonly SaveDebouncer Debouncer = new(500);
         }
 
         private readonly Dictionary<Guid, Entry> _entries = new();

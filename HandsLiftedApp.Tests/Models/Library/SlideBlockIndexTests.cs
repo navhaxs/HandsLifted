@@ -163,10 +163,6 @@ namespace HandsLiftedApp.Tests.Models.Library
             CollectionAssert.AreEqual(new[] { block.UUID }, changed);
             Assert.IsTrue(WaitFor(() => SharedFile.ReadAllText(file).Contains("After")), "debounced save never landed");
 
-            // KNOWN BUG, worked around here: DebounceDispatcher drops a call made while its previous action is still
-            // running, so an edit made while the first save is writing is never saved. Let that save finish first.
-            Thread.Sleep(500);
-
             block.Items.Add(new MediaGroupItem.SlideItem());
             Assert.AreEqual(2, changed.Count, "an in-place slide edit is announced too");
             Assert.IsTrue(WaitFor(() => ParseFile(file).Items.Count == 1), "added slide was not written through");
