@@ -63,11 +63,12 @@ public class JustifiedWrapPanelTests
     }
 
     [TestMethod]
-    public void AspectMode_NarrowerThanItemWidth_UsesOneColumnAtItemWidth()
+    public void AspectMode_NarrowerThanItemWidth_ShrinksToFit()
     {
         var panel = Make(3);
         Layout(panel, 60);
-        Assert.AreEqual(100, panel.Children[0].Bounds.Width, 1e-9);
+        Assert.AreEqual(60, panel.Children[0].Bounds.Width, 1e-9);
+        Assert.AreEqual(30, panel.Children[0].Bounds.Height, 1e-9);
     }
 
     [TestMethod]
