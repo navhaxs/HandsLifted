@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkiaSharp;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Data.SlideTheme;
@@ -19,22 +20,63 @@ public static class ThemePreviewSpecBuilder
     public const string SampleLyrics =
         "Shine Jesus shine\nFill this land\nWith the Father's glory\nBlaze Spirit blaze\nSet our hearts on fire";
 
-    private const string SampleVerseText =
+    public const string SampleTitle = "Shine Jesus Shine";
+
+    public const string SampleCopyright = "Words and music by Graham Kendrick\n\u00a9 1987 Make Way Music";
+
+    public const string SampleVerseText =
         "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.";
 
-    private const string SampleVerseHeader = "John 3:16";
+    public const string SampleVerseHeader = "John 3:16";
 
     public static SlideRenderSpec Build(BaseSlideTheme? theme)
     {
         if (theme == null)
             return new SlideRenderSpec(new SolidBackground(SKColors.Black), Array.Empty<RenderElement>());
 
-        var spec = theme.Type == SlideThemeType.ScriptureTheme
+        return theme.Type == SlideThemeType.ScriptureTheme
             ? BuildScripture(theme)
             : BuildSong(theme);
+    }
 
-        // Colour/image only, whatever the slide instance resolved: the motion video itself is not drawn.
-        return spec with { Background = ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground: false) };
+    /// <summary>One layout of the theme as a slide with sample text: the theme designer's preview.</summary>
+    public static SlideRenderSpec Build(BaseSlideTheme theme, ThemeLayoutKind kind)
+    {
+        switch (kind)
+        {
+            case ThemeLayoutKind.SongTitle:
+                return HandsLiftedApp.Rendering.Builders.SongTitleSlideSpecBuilder.Build(
+                    SampleTitle, SampleCopyright, theme.ToSnapshot(), hasMotionBackground: false);
+            case ThemeLayoutKind.FirstSlide:
+            case ThemeLayoutKind.FollowingSlides:
+                var pages = SampleReadingPages(theme);
+                var page = pages[kind == ThemeLayoutKind.FirstSlide ? 0 : Math.Min(1, pages.Count - 1)];
+                return ScriptureParagraphSpecBuilder.Build(theme, page.Lines, page.FontSize);
+            default:
+                return BuildSong(theme);
+        }
+    }
+
+    private const string SampleReadingHeader = "John 3:16-18";
+
+    private static readonly string[] SampleReading =
+    {
+        SampleVerseText,
+        "For God sent not his Son into the world to condemn the world, but that the world through him might be saved.",
+        "He that believeth on him is not condemned: but he that believeth not is condemned already.",
+    };
+
+    // A reading long enough to have a following slide, however much the theme fits on the first.
+    private static List<ScriptureParagraphPage> SampleReadingPages(BaseSlideTheme theme)
+    {
+        for (var repeats = 1; ; repeats *= 2)
+        {
+            var verses = Enumerable.Range(0, repeats * SampleReading.Length)
+                .Select(i => new ScriptureVerseRef(3, 16 + i, SampleReading[i % SampleReading.Length]))
+                .ToList();
+            var pages = ScriptureParagraphLayoutEngine.Paginate(verses, SampleReadingHeader, theme);
+            if (pages.Count > 1 || repeats >= 8) return pages;
+        }
     }
 
     // Both use the pure spec-builder overloads: a runtime slide instance would subscribe itself to the theme (a leak that

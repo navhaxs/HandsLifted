@@ -107,7 +107,10 @@ namespace HandsLiftedApp.Controls
             int columns = ColumnsFor(availableWidth);
             if (double.IsNaN(availableWidth) || double.IsInfinity(availableWidth))
                 return ItemWidth;
-            if (columns > 1 || AspectMode)
+            // An ItemWidth wider than the panel (saved size, then a narrower window) must not be cut off.
+            if (AspectMode && columns == 1)
+                return SnapToDevicePixels(availableWidth);
+            if (columns > 1)
                 return Math.Max(ItemWidth, SnapToDevicePixels((availableWidth - (columns - 1) * Spacing) / columns));
             return ItemWidth;
         }

@@ -29,16 +29,19 @@ public class SlideGridMetricsNotchTests
     }
 
     [TestMethod]
-    public void ColumnNotches_NarrowWidth_StillHasOneNotch()
+    public void ColumnNotches_NarrowWidth_StillHasOneNotchThatFits()
     {
-        // W=100 still yields 3 notches above the 10 clamp (3 columns at ~10.1); use truly narrow widths.
-        var notches = SlideGridMetrics.ColumnNotches(40, 290);
+        var notches = SlideGridMetrics.ColumnNotches(100, 290);
         Assert.AreEqual(1, notches.Length);
-        Assert.IsTrue(notches[0] >= 10);
+        Assert.IsTrue(290 * notches[0] / 100 <= 100);
+    }
 
-        var tiny = SlideGridMetrics.ColumnNotches(5, 290);
-        Assert.AreEqual(1, tiny.Length);
-        Assert.IsTrue(tiny[0] >= 10);
+    [TestMethod]
+    public void ColumnNotches_NeverGoBelowMinSlotWidth()
+    {
+        var notches = SlideGridMetrics.ColumnNotches(900, 290);
+        Assert.AreEqual(6, notches.Length);
+        Assert.IsTrue(290 * notches[0] / 100 >= SlideGridMetrics.MinSlotWidth);
     }
 
     [TestMethod]
@@ -53,28 +56,6 @@ public class SlideGridMetricsNotchTests
     {
         var notches = SlideGridMetrics.ColumnNotches(3400, 290);
         Assert.AreEqual(SlideGridMetrics.DefaultMaxColumns, notches.Length);
-    }
-
-    [TestMethod]
-    public void NextNotch_StepsPastValueBetweenNotches()
-    {
-        var n = new[] { 50.0, 75, 100 };
-        Assert.AreEqual(100, SlideGridMetrics.NextNotch(n, 80, 1));
-        Assert.AreEqual(75, SlideGridMetrics.NextNotch(n, 80, -1));
-    }
-
-    [TestMethod]
-    public void NextNotch_AtEndsStays()
-    {
-        var n = new[] { 50.0, 75, 100 };
-        Assert.AreEqual(100, SlideGridMetrics.NextNotch(n, 100, 1));
-        Assert.AreEqual(50, SlideGridMetrics.NextNotch(n, 50, -1));
-    }
-
-    [TestMethod]
-    public void NextNotch_EmptyReturnsValue()
-    {
-        Assert.AreEqual(42, SlideGridMetrics.NextNotch(System.Array.Empty<double>(), 42, 1));
     }
 
     [TestMethod]

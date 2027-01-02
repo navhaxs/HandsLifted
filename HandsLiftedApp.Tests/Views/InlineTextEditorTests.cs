@@ -107,6 +107,66 @@ public class InlineTextEditorTests
         return Task.CompletedTask;
     });
 
+    private static TextElement AutofitElement() => new()
+    {
+        Text = "A fairly long single line of text that cannot fit at full size", FontFamilyAsText = "Arial",
+        Width = 900, Height = 600, FontSize = 100, AutofitEnabled = true, AutofitMinFontSizeRatio = 0.3M,
+    };
+
+    // The model's LineHeight, which CreateFont reads, follows FontSize asynchronously.
+    private static void SettleLineHeight(TextElement el)
+    {
+        var expected = (int)(el.FontSize * el.LineHeightEm);
+        var deadline = System.DateTime.UtcNow.AddSeconds(5);
+        while (el.LineHeight != expected && System.DateTime.UtcNow < deadline)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            System.Threading.Thread.Sleep(1);
+        }
+        Assert.AreEqual(expected, el.LineHeight, "derived line height settled");
+    }
+
+    [TestMethod]
+    public Task ApplyStyle_WithAutofit_UsesTheSizeTheSlideIsDrawnAt() => DispatcherTestThread.Run(() =>
+    {
+        AvaloniaTextRendering.EnsureInitialized();
+        var el = AutofitElement();
+        SettleLineHeight(el);
+        var box = new TextBox();
+
+        InlineTextEditor.ApplyStyle(box, el);
+
+        using var font = HandsLiftedApp.Core.Render.Skia.Builders.CustomSlideTextLayout.CreateFont(el);
+        using var typeface = font.Typeface;
+        Assert.IsTrue(box.FontSize < 100, $"size {box.FontSize}");
+        Assert.AreEqual(font.Size, box.FontSize);
+        Assert.AreEqual(font.Size, box.LineHeight, 0.01, "line height shrinks with the text");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Typing_WithAutofit_RefitsTheTypedText() => DispatcherTestThread.Run(() =>
+    {
+        AvaloniaTextRendering.EnsureInitialized();
+        var el = AutofitElement();
+        var box = new InlineTextEditor();
+
+        box.Begin(el, selectAll: false);
+        Assert.IsTrue(box.FontSize < 100);
+
+        box.Text = "Short";
+        Assert.AreEqual(100, box.FontSize);
+
+        el.AutofitEnabled = false;
+        box.Text = el.Text;
+        Assert.AreEqual(100, box.FontSize);
+
+        el.AutofitEnabled = true;
+        Assert.IsTrue(box.FontSize < 100, "switching autofit on refits what is in the box");
+        box.Cancel();
+        return Task.CompletedTask;
+    });
+
     // Metric-level check that the box's text lands where the Skia layout draws it, for left/centre/right x
     // top/centre/bottom, at the default line height and at a taller one. It lays the text out with the box's own
     // properties and applies the box's padding and vertical content alignment the way the TextBox template does

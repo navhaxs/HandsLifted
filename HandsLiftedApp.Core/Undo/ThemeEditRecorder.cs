@@ -4,10 +4,13 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Reactive.Disposables;
 using System.Threading;
+using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Utils;
+using HandsLiftedApp.Core.Views.Designer;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.SlideTheme;
-using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Undo
 {
@@ -23,7 +26,8 @@ namespace HandsLiftedApp.Core.Undo
     ///    back with the same Id, so everything that referred to it (songs, scripture, defaults) points at it again.
     ///
     /// Undo writes back through the themes themselves, so the library saves, renames and deletes the files as it
-    /// would for any edit. Not recorded: changes while an undo/redo is running, or on another thread.
+    /// would for any edit. Not recorded: changes while an undo/redo is running, on another thread, or made by another
+    /// history (<see cref="ExternalThemeEdit"/>), though what those leave behind is what later edits compare with.
     /// </summary>
     public sealed class ThemeEditRecorder : IDisposable
     {
@@ -86,7 +90,8 @@ namespace HandsLiftedApp.Core.Undo
                 return;
             }
 
-            var record = !_stack.IsApplying && Environment.CurrentManagedThreadId == _ownerThread;
+            var record = !_stack.IsApplying && !ExternalThemeEdit.IsActive
+                         && Environment.CurrentManagedThreadId == _ownerThread;
             var steps = new List<IUndoableAction>();
 
             if (e.OldItems != null)
@@ -134,14 +139,52 @@ namespace HandsLiftedApp.Core.Undo
                     || propertyName == nameof(BaseSlideTheme.LineHeight)))
                 return;
 
+            if (ExternalThemeEdit.IsActive)
+            {
+                _last[theme.Id] = ThemeSnapshot.Of(theme);
+                return;
+            }
+
+            if (_batchDepth > 0) _changedInBatch.Add(theme);
+            else Flush(theme, null);
+        }
+
+        // only the themes a batch touched are compared at its end: a snapshot is not cheap, and there may be many themes
+        private readonly HashSet<BaseSlideTheme> _changedInBatch = new();
+        private int _batchDepth;
+        private string? _batchDescription;
+
+        /// <summary>
+        /// Everything changed inside the returned scope becomes ONE step per theme changed, with the given description
+        /// (null: named after what changed).
+        /// </summary>
+        public IDisposable BeginBatch(string? description)
+        {
+            if (_batchDepth == 0) _batchDescription = description;
+            _batchDepth++;
+            return Disposable.Create(() =>
+            {
+                if (--_batchDepth > 0) return;
+                var d = _batchDescription;
+                _batchDescription = null;
+                var changed = _themes.Where(_changedInBatch.Contains).ToList();
+                _changedInBatch.Clear();
+                if (_stack.IsApplying) return;
+                foreach (var theme in changed) Flush(theme, d);
+            });
+        }
+
+        private void Flush(BaseSlideTheme theme, string? forcedDescription)
+        {
             var now = ThemeSnapshot.Of(theme);
             _last.TryGetValue(theme.Id, out var old);
             _last[theme.Id] = now;
             if (old == null || old.Equals(now)) return;
             if (Environment.CurrentManagedThreadId != _ownerThread) return;
 
-            _stack.Record(new ThemeEditAction(_themes, theme.Id, old, now, Label(old.Template, now.Template),
-                snapshot => _last[theme.Id] = snapshot));
+            var (description, layoutTarget) = Label(old, now);
+            _stack.Record(new ThemeEditAction(_themes, theme.Id, old, now, forcedDescription ?? description,
+                layoutTarget, snapshot => _last[theme.Id] = snapshot));
         }
 
         // Named by what actually differs between the two states, not by which change notification happened to
@@ -185,13 +228,39 @@ namespace HandsLiftedApp.Core.Undo
             }),
         };
 
-        private static string Label(BaseSlideTheme before, BaseSlideTheme after)
+        // LayoutTarget says which boxes of which layout a step changed (null when it changed no layout), so that edits
+        // of different boxes don't merge.
+        private static (string Description, string? LayoutTarget) Label(ThemeSnapshot before, ThemeSnapshot after)
         {
             var labels = Groups
-                .Where(g => g.Properties.Any(p => !Equals(Read(before, p), Read(after, p))))
+                .Where(g => g.Properties.Any(p => !Equals(Read(before.Template, p), Read(after.Template, p))))
                 .Select(g => g.Label)
                 .ToList();
-            return labels.Count == 1 ? labels[0] : "Edit Theme";
+            var flat = labels.Count == 1 ? labels[0] : "Edit Theme";
+            if (before.LayoutsXml == after.LayoutsXml) return (flat, null);
+
+            // A layout that was not saved before is compared with what the editor showed in its place, so that the edit
+            // which saved it is named, and merges, like any other edit of that box.
+            var changed = before.Template.LayoutSlides().Zip(after.Template.LayoutSlides(), (b, a) => (
+                    b.Kind,
+                    Before: b.Slide != null ? SlideSnapshot.Of(b.Slide)
+                        : a.Slide != null ? SlideSnapshot.Of(ThemeLayoutDrafts.Pristine(before.Template, b.Kind))
+                        : null,
+                    After: a.Slide == null ? null : SlideSnapshot.Of(a.Slide)))
+                .Where(l => !Equals(l.Before, l.After))
+                .ToList();
+
+            var target = string.Join(";", changed.Select(l =>
+                l.Before != null && l.After != null
+                    ? $"{l.Kind}:{SlideSnapshot.ChangedElements(l.Before, l.After)}"
+                    : $"{l.Kind}"));
+
+            if (labels.Count > 0) return ("Edit Theme", target);
+
+            var description = changed is [{ Before: { } from, After: { } to }]
+                ? SlideSnapshot.Describe(from, to)
+                : "Edit Layout";
+            return (description == "Edit Slide" ? "Edit Layout" : description, target);
         }
 
         private static object? Read(BaseSlideTheme theme, string property) => property switch
@@ -209,10 +278,12 @@ namespace HandsLiftedApp.Core.Undo
         private readonly ThemeSnapshot _before;
         private ThemeSnapshot _after;
         private readonly Action<ThemeSnapshot> _resync;
+        private readonly string? _layoutTarget;
 
         public ThemeEditAction(ObservableCollection<BaseSlideTheme> themes, Guid id, ThemeSnapshot before,
-            ThemeSnapshot after, string description, Action<ThemeSnapshot> resync)
+            ThemeSnapshot after, string description, string? layoutTarget, Action<ThemeSnapshot> resync)
         {
+            _layoutTarget = layoutTarget;
             _themes = themes;
             _id = id;
             _before = before;
@@ -221,35 +292,63 @@ namespace HandsLiftedApp.Core.Undo
             _resync = resync;
         }
 
-        public string Description { get; }
+        public string Description { get; private set; }
 
         public void Do() => Write(_after);
         public void Undo() => Write(_before);
 
         private void Write(ThemeSnapshot snapshot)
         {
-            var theme = _themes.FirstOrDefault(t => t.Id == _id)
-                        ?? throw new InvalidOperationException($"Theme {_id} is no longer in the library");
-            theme.CopyFrom(snapshot.Template);
+            // removed from another history (the design gallery): there is nothing to write to
+            var theme = _themes.FirstOrDefault(t => t.Id == _id);
+            if (theme == null) return;
+
+            var source = snapshot.Template;
+            // A step that did not move the theme leaves it where it is now: it may have been moved from another
+            // history since.
+            if (_before.Template.Type == _after.Template.Type && source.Type != theme.Type)
+            {
+                source = new BaseSlideTheme();
+                source.CopyFrom(snapshot.Template);
+                source.Type = theme.Type;
+            }
+
+            theme.CopyFrom(source);
             // the writes above raised change events; tell the recorder what the theme looks like now
             _resync(ThemeSnapshot.Of(theme));
         }
 
         public bool TryMerge(IUndoableAction next)
         {
-            if (next is not ThemeEditAction n || n._id != _id || n.Description != Description) return false;
+            if (next is not ThemeEditAction n || n._id != _id || n._layoutTarget != _layoutTarget) return false;
+
+            // Layout edits merge as the custom slide editor's do (a resize alternates between "move" and "resize");
+            // a theme's own settings merge with the same kind of change.
+            var geometry = _layoutTarget != null && SlideStateAction.IsGeometry(Description)
+                                                 && SlideStateAction.IsGeometry(n.Description);
+            var sameKind = n.Description == Description
+                           && (_layoutTarget == null || SlideStateAction.IsMergeable(Description));
+            if (!geometry && !sameKind) return false;
+
             _after = n._after;
+            if (geometry && (Description == "Resize Element" || n.Description == "Resize Element"))
+                Description = "Resize Element";
             return true;
         }
     }
 
-    /// <summary>A theme added to or removed from the library.</summary>
+    /// <summary>
+    /// A theme added to or removed from the library. The library has more than one history (the designer window's
+    /// and the playlist's), so the theme may not be where this step left it: one removed elsewhere stays removed, and
+    /// one already there is not added again.
+    /// </summary>
     internal sealed class ThemeStructureAction : IUndoableAction
     {
         private readonly ObservableCollection<BaseSlideTheme> _themes;
-        private readonly ThemeSnapshot _snapshot;
+        private ThemeSnapshot _snapshot;
         private readonly int _index;
         private readonly bool _add;
+        private bool _removedElsewhere;
 
         public ThemeStructureAction(ObservableCollection<BaseSlideTheme> themes, ThemeSnapshot snapshot, int index,
             bool add, string description)
@@ -277,6 +376,8 @@ namespace HandsLiftedApp.Core.Undo
 
         private void Insert()
         {
+            if (_removedElsewhere || _themes.Any(t => t.Id == _snapshot.Template.Id)) return;
+
             // a fresh theme object with the saved settings and the same Id
             var theme = new BaseSlideTheme();
             theme.CopyFrom(_snapshot.Template);
@@ -285,8 +386,12 @@ namespace HandsLiftedApp.Core.Undo
 
         private void Remove()
         {
-            var theme = _themes.FirstOrDefault(t => t.Id == _snapshot.Template.Id)
-                        ?? throw new InvalidOperationException($"Theme {_snapshot.Template.Id} is no longer in the library");
+            var theme = _themes.FirstOrDefault(t => t.Id == _snapshot.Template.Id);
+            _removedElsewhere = theme == null;
+            if (theme == null) return;
+
+            // it may have been edited since, outside this history: that is what comes back
+            _snapshot = ThemeSnapshot.Of(theme);
             _themes.Remove(theme);
         }
     }
@@ -296,8 +401,9 @@ namespace HandsLiftedApp.Core.Undo
     {
         private readonly string _key;
 
-        private ThemeSnapshot(BaseSlideTheme template, string key)
+        private ThemeSnapshot(BaseSlideTheme template, string? layoutsXml, string key)
         {
+            LayoutsXml = layoutsXml;
             Template = template;
             _key = key;
         }
@@ -305,12 +411,18 @@ namespace HandsLiftedApp.Core.Undo
         /// <summary>A private copy of the theme (never shown anywhere), used both to compare and to restore from.</summary>
         public BaseSlideTheme Template { get; }
 
+        /// <summary>The layouts as saved; serialized once, as it is not cheap.</summary>
+        public string? LayoutsXml { get; }
+
         public static ThemeSnapshot Of(BaseSlideTheme theme)
         {
             var copy = new BaseSlideTheme();
             copy.CopyFrom(theme);
 
-            return new ThemeSnapshot(copy, KeyOf(copy));
+            var layouts = copy.LayoutsXml;
+            var key = new System.Text.StringBuilder(KeyOf(copy));
+            Append(key, nameof(BaseSlideTheme.LayoutsXml), layouts);
+            return new ThemeSnapshot(copy, layouts, key.ToString());
         }
 
         // The real settings only: the writable properties and public fields CopyFrom copies, minus the derived
@@ -319,7 +431,10 @@ namespace HandsLiftedApp.Core.Undo
         private static readonly System.Reflection.PropertyInfo[] KeyProperties = typeof(BaseSlideTheme)
             .GetProperties()
             .Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0
-                        && !p.Name.StartsWith("Calculated", StringComparison.Ordinal))
+                        && !p.Name.StartsWith("Calculated", StringComparison.Ordinal)
+                        // layouts are compared as one string, LayoutsXml, appended by Of
+                        && p.PropertyType != typeof(CustomSlide)
+                        && p.Name != nameof(BaseSlideTheme.LayoutsXml))
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .ToArray();
 

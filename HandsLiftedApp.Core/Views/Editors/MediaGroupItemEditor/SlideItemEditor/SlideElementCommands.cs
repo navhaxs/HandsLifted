@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Xml.Serialization;
 using HandsLiftedApp.Data.Data.Models.Slides;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.Models.SlideElement;
 
 namespace HandsLiftedApp.Core.Views.Editors;
@@ -29,12 +31,37 @@ public static class SlideElementCommands
             copy = serializer.Deserialize(reader) as SlideElement;
         }
         if (copy == null) return null;
+        // a copy is the user's own: the next "Apply theme" leaves it alone
+        copy.FromTheme = false;
+        // a slide has at most one box per role
+        if (copy is TextElement text) text.Role = TextRole.None;
 
         copy.X = Math.Max(0, Math.Min(source.X + DuplicateOffset, slide.SlideWidth - copy.Width));
         copy.Y = Math.Max(0, Math.Min(source.Y + DuplicateOffset, slide.SlideHeight - copy.Height));
         slide.SlideElements.Insert(index, copy);
         return copy;
     }
+
+    /// <summary>Gives a box a placeholder role, taking it from any other box: a slide has at most one box per role.</summary>
+    public static void SetRole(CustomSlide slide, TextElement element, TextRole role)
+    {
+        if (role != TextRole.None)
+            foreach (var other in slide.SlideElements.OfType<TextElement>())
+            {
+                if (ReferenceEquals(other, element) || other.Role != role) continue;
+                // one with text in it is the user's from now on: without its role, "Apply theme" would remove it
+                if (other.Text.Length > 0) other.FromTheme = false;
+                other.Role = TextRole.None;
+            }
+
+        // as is a box they give a role
+        element.FromTheme = false;
+        element.Role = role;
+    }
+
+    /// <summary>Marks (or unmarks) a slide's body box.</summary>
+    public static void SetBody(CustomSlide slide, TextElement element, bool body) =>
+        SetRole(slide, element, body ? TextRole.Body : TextRole.None);
 
     public static bool Delete(CustomSlide slide, SlideElement? element)
         => element != null && slide.SlideElements.Remove(element);
@@ -92,7 +119,13 @@ public static class SlideElementCommands
 
     public static TextElement AddText(CustomSlide slide)
     {
-        var element = new TextElement { Text = "Text", Width = DefaultTextWidth, Height = DefaultTextHeight };
+        // No fill: the model's purple default matches a new slide's colour, so it only showed once a theme changed it.
+        // Set here rather than on the model, so that loading existing slides is unaffected.
+        var element = new TextElement
+        {
+            Text = "Text", Width = DefaultTextWidth, Height = DefaultTextHeight,
+            BackgroundArgb = ArgbColor.Transparent
+        };
         AddCentred(slide, element);
         return element;
     }

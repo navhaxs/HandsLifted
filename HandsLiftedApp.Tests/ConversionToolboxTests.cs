@@ -49,7 +49,7 @@ public class ConversionToolboxTests
     [TestMethod]
     public void Run_missing_input_throws()
     {
-        Assert.ThrowsException<FileNotFoundException>(() =>
+        Assert.ThrowsExactly<FileNotFoundException>(() =>
             ConversionToolbox.Run(ToolboxConversion.PdfToPngs, Path.Combine(_root, "nope.pdf"), _root));
     }
 }

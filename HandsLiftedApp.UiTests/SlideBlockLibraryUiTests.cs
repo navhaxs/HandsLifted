@@ -146,7 +146,12 @@ public class SlideBlockLibraryUiTests
             Assert.IsFalse(playlistA.UndoStack.CanUndo, "block edit leaked into playlist A history");
             Assert.IsFalse(playlistB.UndoStack.CanUndo, "block edit leaked into playlist B history");
             var file = Directory.GetFiles(dir, "*.slideblock.xml").Single();
-            Assert.IsTrue(WaitFor(() => File.ReadAllText(file).Split("SlideData").Length > 4),
+            Assert.IsTrue(WaitFor(() =>
+                {
+                    // the debounced save may be writing it right now
+                    try { return File.ReadAllText(file).Split("SlideData").Length > 4; }
+                    catch (IOException) { return false; }
+                }),
                 "the file on disk did not change");
 
             window.Close();

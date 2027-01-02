@@ -1,0 +1,5 @@
+SolidBackground { Color = #ff14213d }
+50,432,1541,540 90 Amazing grace, how sweet the sound
+  colour #ffffffff shadow 5,5 blur 8 #ff000000 font Arial weight 400 width 5 Upright
+50,540,1170,648 90 That saved a wretch like me
+  colour #ffffffff shadow 5,5 blur 8 #ff000000 font Arial weight 400 width 5 Upright

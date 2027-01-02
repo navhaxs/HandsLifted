@@ -33,11 +33,15 @@ namespace HandsLiftedApp.Core.Undo
         private readonly List<SlideElement> _hooked = new();
         private ObservableCollection<SlideElement>? _elements;
         private SlideSnapshot _last;
+        private readonly bool _sharedStack;
 
-        public CustomSlideEditRecorder(UndoStack stack, CustomSlide slide)
+        /// <param name="sharedStack">The stack also holds other steps (other slides, the window's own): this recorder
+        /// then never clears it.</param>
+        public CustomSlideEditRecorder(UndoStack stack, CustomSlide slide, bool sharedStack = false)
         {
             _stack = stack;
             _slide = slide;
+            _sharedStack = sharedStack;
             _last = SlideSnapshot.Of(slide);
 
             slide.PropertyChanged += OnSlideChanged;
@@ -100,8 +104,11 @@ namespace HandsLiftedApp.Core.Undo
         private int _batchDepth;
         private string? _batchDescription;
 
-        /// <summary>Everything changed inside the returned scope becomes ONE step with the given description.</summary>
-        public IDisposable BeginBatch(string description)
+        /// <summary>
+        /// Everything changed inside the returned scope becomes ONE step with the given description (null: named after
+        /// what changed).
+        /// </summary>
+        public IDisposable BeginBatch(string? description)
         {
             if (_batchDepth == 0) _batchDescription = description;
             _batchDepth++;
@@ -123,6 +130,15 @@ namespace HandsLiftedApp.Core.Undo
 
         private void OnChanged()
         {
+            if (ExternalSlideEdit.IsEditing(_slide))
+            {
+                // Not this editor's edit. A history of this slide alone holds whole-slide states that would take it
+                // back, so drop them. A shared history also holds the step that made this change, in order.
+                _last = SlideSnapshot.Of(_slide);
+                if (!_sharedStack) _stack.Clear();
+                return;
+            }
+
             if (_stack.IsApplying || _batchDepth > 0) return;
             Flush(null);
         }
@@ -135,42 +151,18 @@ namespace HandsLiftedApp.Core.Undo
             if (old.Equals(now)) return;
             if (Environment.CurrentManagedThreadId != _ownerThread) return;
 
-            _stack.Record(new SlideStateAction(old, now, forcedDescription ?? SlideSnapshot.Describe(old, now), Write));
+            _stack.Record(new SlideStateAction(old, now, forcedDescription ?? SlideSnapshot.Describe(old, now), Write)
+                { Slide = _slide });
         }
 
         private void Write(SlideSnapshot target)
         {
-            if (_slide.BackgroundArgb != target.Background) _slide.BackgroundArgb = target.Background;
-            if (_slide.BackgroundGraphicFilePath != target.BackgroundGraphic)
-                _slide.BackgroundGraphicFilePath = target.BackgroundGraphic;
-
-            var elements = _slide.SlideElements;
-
-            // same kind at the same position: update in place; otherwise replace; then trim or extend
-            for (var i = 0; i < target.Elements.Count; i++)
-            {
-                var t = target.Elements[i];
-                if (i < elements.Count && t.AppliesTo(elements[i]))
-                {
-                    t.CopyTo(elements[i]);
-                }
-                else if (i < elements.Count)
-                {
-                    elements[i] = t.Create();
-                }
-                else
-                {
-                    elements.Add(t.Create());
-                }
-            }
-
-            while (elements.Count > target.Elements.Count) elements.RemoveAt(elements.Count - 1);
-
+            target.WriteTo(_slide);
             _last = SlideSnapshot.Of(_slide);
         }
     }
 
-    internal sealed class SlideStateAction : IUndoableAction
+    internal sealed class SlideStateAction : IUndoableAction, ISlideRewrite
     {
         // continuous edits (drags, typing, colour pickers) merge into the previous step when recorded soon after it
         private static readonly HashSet<string> Mergeable = new()
@@ -196,14 +188,21 @@ namespace HandsLiftedApp.Core.Undo
 
         public string Description { get; private set; }
 
+        public CustomSlide? Slide { get; init; }
+
+        public bool Rewrites(CustomSlide slide) => ReferenceEquals(Slide, slide);
+
         public void Do() => _write(_after);
         public void Undo() => _write(_before);
 
-        private static bool IsGeometry(string d) => d is "Move Element" or "Resize Element";
+        internal static bool IsGeometry(string d) => d is "Move Element" or "Resize Element";
+
+        internal static bool IsMergeable(string d) => Mergeable.Contains(d);
 
         public bool TryMerge(IUndoableAction next)
         {
-            if (next is not SlideStateAction n || n._elements != _elements) return false;
+            // _write is bound to one recorder: steps of different slides never merge
+            if (next is not SlideStateAction n || !n._write.Equals(_write) || n._elements != _elements) return false;
 
             // A resize writes X, Y, Width and Height one property at a time, so one drag alternates between
             // "move" and "resize" snapshots: geometry edits merge with each other, and the step is a resize if
@@ -224,21 +223,56 @@ namespace HandsLiftedApp.Core.Undo
     {
         public ArgbColor Background { get; }
         public string? BackgroundGraphic { get; }
+        public int BackgroundOpacity { get; }
         public IReadOnlyList<ElementState> Elements { get; }
         private readonly string _key;
 
-        private SlideSnapshot(ArgbColor background, string? graphic, IReadOnlyList<ElementState> elements)
+        private SlideSnapshot(ArgbColor background, string? graphic, int opacity,
+            IReadOnlyList<ElementState> elements)
         {
             Background = background;
             BackgroundGraphic = graphic;
+            BackgroundOpacity = opacity;
             Elements = elements;
-            _key = $"{background}|{graphic ?? "~"}|" + string.Join("\u0002", elements.Select(e => e.Key));
+            _key = $"{background}|{graphic ?? "~"}|{opacity}|" + string.Join("\u0002", elements.Select(e => e.Key));
         }
 
         public static SlideSnapshot Of(CustomSlide slide) => new(
             slide.BackgroundArgb,
             slide.BackgroundGraphicFilePath,
+            slide.BackgroundOpacity,
             slide.SlideElements.Select(ElementState.Of).ToList());
+
+        /// <summary>Makes <paramref name="slide"/> match this state, changing only what differs.</summary>
+        public void WriteTo(CustomSlide slide)
+        {
+            if (slide.BackgroundArgb != Background) slide.BackgroundArgb = Background;
+            if (slide.BackgroundGraphicFilePath != BackgroundGraphic)
+                slide.BackgroundGraphicFilePath = BackgroundGraphic;
+            if (slide.BackgroundOpacity != BackgroundOpacity) slide.BackgroundOpacity = BackgroundOpacity;
+
+            var elements = slide.SlideElements;
+
+            // same kind at the same position: update in place; otherwise replace; then trim or extend
+            for (var i = 0; i < Elements.Count; i++)
+            {
+                var t = Elements[i];
+                if (i < elements.Count && t.AppliesTo(elements[i]))
+                {
+                    t.CopyTo(elements[i]);
+                }
+                else if (i < elements.Count)
+                {
+                    elements[i] = t.Create();
+                }
+                else
+                {
+                    elements.Add(t.Create());
+                }
+            }
+
+            while (elements.Count > Elements.Count) elements.RemoveAt(elements.Count - 1);
+        }
 
         public bool Equals(SlideSnapshot? other) => other != null && _key == other._key;
         public override bool Equals(object? obj) => Equals(obj as SlideSnapshot);
@@ -254,7 +288,8 @@ namespace HandsLiftedApp.Core.Undo
         public static string Describe(SlideSnapshot a, SlideSnapshot b)
         {
             var kinds = new List<string>();
-            if (a.Background != b.Background || a.BackgroundGraphic != b.BackgroundGraphic) kinds.Add("Change Background");
+            if (a.Background != b.Background || a.BackgroundGraphic != b.BackgroundGraphic
+                || a.BackgroundOpacity != b.BackgroundOpacity) kinds.Add("Change Background");
 
             if (a.Elements.Count < b.Elements.Count) kinds.Add("Add Element");
             else if (a.Elements.Count > b.Elements.Count) kinds.Add("Delete Element");
@@ -286,6 +321,7 @@ namespace HandsLiftedApp.Core.Undo
         public int Y { get; init; }
         public int Width { get; init; }
         public int Height { get; init; }
+        public bool FromTheme { get; init; }
 
         public abstract string Key { get; }
         public abstract bool AppliesTo(SlideElement element);
@@ -297,6 +333,7 @@ namespace HandsLiftedApp.Core.Undo
             if (element.Y != Y) element.Y = Y;
             if (element.Width != Width) element.Width = Width;
             if (element.Height != Height) element.Height = Height;
+            if (element.FromTheme != FromTheme) element.FromTheme = FromTheme;
         }
 
         public static ElementState Of(SlideElement element) => element switch
@@ -307,9 +344,16 @@ namespace HandsLiftedApp.Core.Undo
                 FontWeight = t.FontWeight, FontSize = t.FontSize, TextAlignment = t.TextAlignment,
                 VerticalAlignment = t.VerticalAlignment, Foreground = t.ForegroundArgb,
                 Background = t.BackgroundArgb, LineHeightEm = t.LineHeightEm,
-                Italic = t.Italic, Underline = t.Underline
+                Italic = t.Italic, Underline = t.Underline, Role = t.Role, ShadowEnabled = t.ShadowEnabled,
+                ShadowOffsetX = t.ShadowOffsetX, ShadowOffsetY = t.ShadowOffsetY, ShadowBlurRadius = t.ShadowBlurRadius,
+                Shadow = t.ShadowArgb, AutofitEnabled = t.AutofitEnabled, AutofitMinRatio = t.AutofitMinFontSizeRatio,
+                FromTheme = t.FromTheme
             },
-            ImageElement i => new ImageState { X = i.X, Y = i.Y, Width = i.Width, Height = i.Height, FilePath = i.FilePath },
+            ImageElement i => new ImageState
+            {
+                X = i.X, Y = i.Y, Width = i.Width, Height = i.Height, FilePath = i.FilePath,
+                FromTheme = i.FromTheme
+            },
             _ => throw new NotSupportedException($"Unknown slide element type {element.GetType().Name}")
         };
 
@@ -326,7 +370,11 @@ namespace HandsLiftedApp.Core.Undo
                 if (ta.Foreground != tb.Foreground || ta.Background != tb.Background) kinds.Add("Change Colour");
                 if (ta.FontFamily != tb.FontFamily || ta.FontWeight != tb.FontWeight || ta.FontSize != tb.FontSize
                     || ta.TextAlignment != tb.TextAlignment || ta.VerticalAlignment != tb.VerticalAlignment
-                    || ta.LineHeightEm != tb.LineHeightEm || ta.Italic != tb.Italic || ta.Underline != tb.Underline)
+                    || ta.LineHeightEm != tb.LineHeightEm || ta.Italic != tb.Italic || ta.Underline != tb.Underline
+                    || ta.Role != tb.Role || ta.ShadowEnabled != tb.ShadowEnabled || ta.ShadowOffsetX != tb.ShadowOffsetX
+                    || ta.ShadowOffsetY != tb.ShadowOffsetY || ta.ShadowBlurRadius != tb.ShadowBlurRadius
+                    || ta.Shadow != tb.Shadow || ta.AutofitEnabled != tb.AutofitEnabled
+                    || ta.AutofitMinRatio != tb.AutofitMinRatio)
                     kinds.Add("Format Text");
             }
             else if (a is ImageState ia && b is ImageState ib && ia.FilePath != ib.FilePath)
@@ -356,9 +404,17 @@ namespace HandsLiftedApp.Core.Undo
         public decimal LineHeightEm { get; init; }
         public bool Italic { get; init; }
         public bool Underline { get; init; }
+        public TextRole Role { get; init; }
+        public bool ShadowEnabled { get; init; }
+        public decimal ShadowOffsetX { get; init; }
+        public decimal ShadowOffsetY { get; init; }
+        public decimal ShadowBlurRadius { get; init; }
+        public ArgbColor Shadow { get; init; }
+        public bool AutofitEnabled { get; init; }
+        public decimal AutofitMinRatio { get; init; }
 
         public override string Key =>
-            $"T|{X}|{Y}|{Width}|{Height}|{Text.Length}:{Text}|{FontFamily}|{(int)FontWeight}|{FontSize}|{TextAlignment}|{VerticalAlignment}|{Foreground}|{Background}|{LineHeightEm}|{Italic}|{Underline}";
+            $"T|{X}|{Y}|{Width}|{Height}|{Text.Length}:{Text}|{FontFamily}|{(int)FontWeight}|{FontSize}|{TextAlignment}|{VerticalAlignment}|{Foreground}|{Background}|{LineHeightEm}|{Italic}|{Underline}|{Role}|{ShadowEnabled}|{ShadowOffsetX}|{ShadowOffsetY}|{ShadowBlurRadius}|{Shadow}|{AutofitEnabled}|{AutofitMinRatio}|{FromTheme}";
 
         public override bool AppliesTo(SlideElement element) => element is TextElement;
         public override SlideElement Create()
@@ -383,6 +439,14 @@ namespace HandsLiftedApp.Core.Undo
             if (t.LineHeightEm != LineHeightEm) t.LineHeightEm = LineHeightEm;
             if (t.Italic != Italic) t.Italic = Italic;
             if (t.Underline != Underline) t.Underline = Underline;
+            if (t.Role != Role) t.Role = Role;
+            if (t.ShadowEnabled != ShadowEnabled) t.ShadowEnabled = ShadowEnabled;
+            if (t.ShadowOffsetX != ShadowOffsetX) t.ShadowOffsetX = ShadowOffsetX;
+            if (t.ShadowOffsetY != ShadowOffsetY) t.ShadowOffsetY = ShadowOffsetY;
+            if (t.ShadowBlurRadius != ShadowBlurRadius) t.ShadowBlurRadius = ShadowBlurRadius;
+            if (t.ShadowArgb != Shadow) t.ShadowArgb = Shadow;
+            if (t.AutofitEnabled != AutofitEnabled) t.AutofitEnabled = AutofitEnabled;
+            if (t.AutofitMinFontSizeRatio != AutofitMinRatio) t.AutofitMinFontSizeRatio = AutofitMinRatio;
         }
     }
 
@@ -390,7 +454,7 @@ namespace HandsLiftedApp.Core.Undo
     {
         public string FilePath { get; init; } = "";
 
-        public override string Key => $"I|{X}|{Y}|{Width}|{Height}|{FilePath.Length}:{FilePath}";
+        public override string Key => $"I|{X}|{Y}|{Width}|{Height}|{FilePath.Length}:{FilePath}|{FromTheme}";
         public override bool AppliesTo(SlideElement element) => element is ImageElement;
         public override SlideElement Create()
         {

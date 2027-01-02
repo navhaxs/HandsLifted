@@ -1,0 +1,134 @@
+SolidBackground { Color = #ff14213d }
+603.5,80,1316.5,220.4 117/117/117 John 3:17-21
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 700 width 5 Upright
+    run [John] size 117 baseline 0
+    run [ ] size 117 baseline 0
+    run [3:17-21] size 117 baseline 0
+93.5,240.4,1826.5,348.4 54/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 17For God didn’t send his Son into the world
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [17] size 54 baseline -31.5
+    run [For] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [God] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [didn’t] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [send] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [his] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [Son] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [into] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [world] size 90 baseline 0
+92,348.4,1828,456.4 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 to judge the world, but that the world should
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [to] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [judge] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [world,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [but] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [that] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [world] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [should] size 90 baseline 0
+95.5,456.4,1824.5,564.4 90/90/90/90/90/90/90/90/54/90/90/90/90/90/90/90 be saved through him. 18He who believes in
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [be] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [saved] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [through] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [him.] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [18] size 54 baseline -31.5
+    run [He] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [who] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [believes] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [in] size 90 baseline 0
+130.5,564.4,1789.5,672.4 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 him is not judged. He who doesn’t believe
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [him] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [is] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [not] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [judged.] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [He] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [who] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [doesn’t] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [believe] size 90 baseline 0
+126,672.4,1794,780.4 90/90/90/90/90/90/90/90/90/90/90/90/90 has been judged already, because he has
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [has] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [been] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [judged] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [already,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [because] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [he] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [has] size 90 baseline 0
+147.5,780.4,1772.5,888.4 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 not believed in the name of the only born
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [not] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [believed] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [in] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [name] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [of] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [only] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [born] size 90 baseline 0
+99,888.4,1821,996.4 90/90/90/90/90/90/54/90/90/90/90/90/90/90/90/90/90/90 Son of God. 19This is the judgment, that the
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [Son] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [of] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [God.] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [19] size 54 baseline -31.5
+    run [This] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [is] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [judgment,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [that] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0

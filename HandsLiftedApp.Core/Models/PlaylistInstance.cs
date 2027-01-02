@@ -1026,11 +1026,18 @@ namespace HandsLiftedApp.Core.Models
                         // ObjectDisposedException for any other slide still referencing the same
                         // image. Thumbnail is always this slide's own private, non-shared bitmap
                         // regardless of slide type, so it's always safe to dispose directly.
+                        //
+                        // The views are still up at this point, so both properties are cleared first:
+                        // an Image left bound to a disposed bitmap throws on its next layout pass.
+                        var cached = si.Cached;
+                        var thumbnail = si.Thumbnail;
+                        si.Cached = null;
+                        si.Thumbnail = null;
                         if (slide is not ImageSlideInstance)
                         {
-                            si.Cached?.Dispose();
+                            cached?.Dispose();
                         }
-                        si.Thumbnail?.Dispose();
+                        thumbnail?.Dispose();
                     }
 
                     if (slide is IDisposable disposableSlide)

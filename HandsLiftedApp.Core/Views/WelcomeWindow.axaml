@@ -30,6 +30,10 @@
         <Style Selector="Button:pressed /template/ ContentPresenter">
             <Setter Property="Background" Value="#41285c" />
         </Style>
+        <!--  the row a context menu belongs to stays lit: the menu takes pointer and focus away  -->
+        <Style Selector="Button.menu-open /template/ ContentPresenter">
+            <Setter Property="Background" Value="#7e4ab4" />
+        </Style>
         <Style Selector="AdornerLayer">
             <Setter Property="DefaultFocusAdorner">
                 <FocusAdornerTemplate>
@@ -243,6 +247,7 @@
                                             ToolTip.Tip="{Binding FilePath}">
                                             <Button.ContextMenu>
                                                 <ContextMenu>
+                                                    <MenuItem Click="UseAsTemplate_Clicked" Header="Use as template…" />
                                                     <MenuItem Click="OpenFileLocation_Clicked" Header="Open file location" />
                                                     <MenuItem Click="RemoveFromRecents_Clicked" Header="Remove from recents" />
                                                 </ContextMenu>

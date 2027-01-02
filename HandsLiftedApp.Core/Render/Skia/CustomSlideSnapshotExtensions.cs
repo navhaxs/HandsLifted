@@ -13,7 +13,8 @@ public static class CustomSlideSnapshotExtensions
     public static CustomSlideSnapshot ToSnapshot(this CustomSlideModel slide) => new(
         Background: ThemeSnapshotExtensions.ToSkColor(slide.BackgroundArgb),
         BackgroundGraphicPath: slide.BackgroundGraphicFilePath,
-        Elements: slide.SlideElements.Select(ToSnapshot).ToArray());
+        Elements: slide.SlideElements.Select(ToSnapshot).ToArray(),
+        BackgroundOpacity: slide.BackgroundOpacity);
 
     public static ElementSnapshot ToSnapshot(this SlideElement element) => element switch
     {
@@ -27,7 +28,7 @@ public static class CustomSlideSnapshotExtensions
         el.X, el.Y, el.Width, el.Height,
         Text: el.Text,
         FontFamily: el.FontFamilyAsText,
-        Bold: el.FontWeight == SlideFontWeight.Bold,
+        FontWeight: (int)el.FontWeight,
         Italic: el.Italic,
         Underline: el.Underline,
         FontSize: el.FontSize,
@@ -35,7 +36,12 @@ public static class CustomSlideSnapshotExtensions
         TextAlign: ToTextAlign(el.TextAlignment),
         VerticalAlign: ThemeSnapshotExtensions.ToVerticalAlign(el.VerticalAlignment),
         Foreground: ThemeSnapshotExtensions.ToSkColor(el.ForegroundArgb),
-        Background: ThemeSnapshotExtensions.ToSkColor(el.BackgroundArgb));
+        Background: ThemeSnapshotExtensions.ToSkColor(el.BackgroundArgb),
+        Shadow: el.ShadowEnabled
+            ? new DropShadowSpec((float)el.ShadowOffsetX, (float)el.ShadowOffsetY, (float)el.ShadowBlurRadius,
+                ThemeSnapshotExtensions.ToSkColor(el.ShadowArgb))
+            : null,
+        AutofitMinRatio: el.AutofitEnabled ? (float)el.AutofitMinFontSizeRatio : 0);
 
     // Custom text laid out anything but Center/Right/Justify (Left, and Avalonia's Start/End) at the left edge. The theme
     // builders centre those instead, so this is deliberately not ThemeSnapshotExtensions.ToTextAlign.

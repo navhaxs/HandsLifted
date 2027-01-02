@@ -7,70 +7,63 @@ namespace HandsLiftedApp.Rendering.Builders;
 
 public static class SongTitleSlideSpecBuilder
 {
-    private const int CanvasWidth = 1920;
-    private const int CanvasHeight = 1080;
-    private const float HorizontalMargin = 80f;
-    private const float TitleVerticalMargin = 80f;
-    private const float CopyrightBottomMargin = 60f;
     private const float TitleCopyrightGap = 20f;
 
     /// <summary>Builds the spec from plain values, without a runtime slide instance.</summary>
     public static SlideRenderSpec Build(
         string? title, string? copyright, ThemeSnapshot? theme, bool hasMotionBackground, SKBitmap? videoFrame = null)
     {
-        var bg = ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground, videoFrame);
-        if (theme == null) return new SlideRenderSpec(bg, Array.Empty<RenderElement>());
+        if (theme == null)
+            return new SlideRenderSpec(ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground, videoFrame),
+                Array.Empty<RenderElement>());
 
-        var elements = new List<RenderElement>();
+        var layout = ThemeLayouts.Resolve(theme, ThemeLayoutKind.SongTitle);
+        var titleBox = LayoutRender.BoxOrDefault(layout, theme, ThemeLayoutKind.SongTitle, PlaceholderRole.Title);
+        var copyrightBox = LayoutRender.BoxOrDefault(layout, theme, ThemeLayoutKind.SongTitle, PlaceholderRole.Copyright);
 
-        float copyrightTop = !string.IsNullOrWhiteSpace(copyright)
-            ? ComputeCopyrightTop(copyright, theme)
-            : CanvasHeight;
-
-        if (!string.IsNullOrWhiteSpace(title))
-            elements.AddRange(BuildTitleElements(title, theme, copyrightTop));
-
+        var copyrightElements = new List<RenderElement>();
+        float? copyrightTop = null;
         if (!string.IsNullOrWhiteSpace(copyright))
-            elements.AddRange(BuildCopyrightElements(copyright, theme));
+            copyrightTop = BuildCopyrightElements(copyright, copyrightBox, copyrightElements);
 
-        return new SlideRenderSpec(bg, elements);
+        var elements = LayoutRender.Compose(layout,
+            p => ReferenceEquals(p, titleBox) && !string.IsNullOrWhiteSpace(title)
+                    ? BuildTitleElements(title, p, copyrightBox, copyrightTop)
+                : ReferenceEquals(p, copyrightBox) ? copyrightElements
+                : Array.Empty<RenderElement>(),
+            titleBox, copyrightBox);
+
+        return new SlideRenderSpec(ThemeBackgroundSpecBuilder.Build(layout, hasMotionBackground, videoFrame), elements);
     }
 
-    private static List<RenderElement> BuildTitleElements(string title, ThemeSnapshot theme, float copyrightTop)
+    private static List<RenderElement> BuildTitleElements(
+        string title, PlaceholderItem box, PlaceholderItem copyrightBox, float? copyrightTop)
     {
-        using var typeface = theme.CreateTypeface();
-        using var measureFont = new SKFont(typeface, theme.TitleFontSize);
+        var (size, lines) = LayoutRender.FitWrapped(box, paint => WrapLines(title, paint, box.Rect.Width));
+
+        using var typeface = LayoutRender.CreateTypeface(box);
+        using var measureFont = new SKFont(typeface, size);
         using var measurePaint = new SKPaint(measureFont);
 
-        var lines = WrapLines(title, measurePaint, CanvasWidth - 2 * HorizontalMargin);
-
-        float titleLineHeight = theme.TitleFontSize * theme.LineHeightEm;
+        float titleLineHeight = size * box.LineHeightEm;
         float blockHeight = lines.Count * titleLineHeight;
-        // Bottom alignment must never dip into the copyright block; Center always centers on the whole slide.
-        float availableBottom = Math.Min(CanvasHeight, copyrightTop - TitleCopyrightGap);
-        float top = theme.TitleVerticalAlign switch
-        {
-            VerticalAlign.Top    => TitleVerticalMargin,
-            VerticalAlign.Bottom => Math.Min(CanvasHeight - TitleVerticalMargin, availableBottom) - blockHeight,
-            _                    => (CanvasHeight - blockHeight) / 2f, // Center / Stretch
-        };
+
+        float top = LayoutRender.Top(box, blockHeight);
+        // A bottom-aligned title never dips into a copyright block below it.
+        if (box.Style.VerticalAlign == VerticalAlign.Bottom && copyrightTop is { } limit
+            && copyrightBox.Rect.MidY > box.Rect.MidY)
+            top = Math.Min(box.Rect.Bottom, limit - TitleCopyrightGap) - blockHeight;
 
         var result = new List<RenderElement>(lines.Count);
-        var color = theme.TextColor;
         for (int i = 0; i < lines.Count; i++)
         {
             float textWidth = measurePaint.MeasureText(lines[i]);
-            float x = theme.TitleTextAlign switch
-            {
-                TextAlign.Right => CanvasWidth - textWidth - HorizontalMargin,
-                TextAlign.Left  => HorizontalMargin,
-                _               => (CanvasWidth - textWidth) / 2f, // Center / Justify
-            };
+            float x = LayoutRender.X(box, textWidth);
             float y = top + i * titleLineHeight;
             var bounds = new SKRect(x, y, x + textWidth, y + titleLineHeight);
             // Fresh typeface per element (the measurement typeface is disposed above).
-            result.Add(new TextLineElement(lines[i], bounds, theme.CreateTypeface(), theme.TitleFontSize,
-                color, theme.Shadow));
+            result.Add(new TextLineElement(lines[i], bounds, LayoutRender.CreateTypeface(box), size,
+                box.Style.Foreground, box.Style.Shadow, box.Style.Underline));
         }
         return result;
     }
@@ -100,21 +93,9 @@ public static class SongTitleSlideSpecBuilder
         return result;
     }
 
-    private static float ComputeCopyrightTop(string copyright, ThemeSnapshot theme)
-    {
-        var displayLines = WrapCopyrightLines(copyright, theme);
-        float lineHeight = theme.CopyrightFontSize * 1.2f;
-        return CanvasHeight - CopyrightBottomMargin - displayLines.Count * lineHeight;
-    }
-
-    private static List<string> WrapCopyrightLines(string copyright, ThemeSnapshot theme)
+    private static List<string> WrapCopyrightLines(string copyright, SKPaint measurePaint, float maxWidth)
     {
         var rawLines = copyright.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-        float maxWidth = CanvasWidth - 2 * HorizontalMargin;
-
-        using var typeface = theme.CreateTypeface();
-        using var measureFont = new SKFont(typeface, theme.CopyrightFontSize);
-        using var measurePaint = new SKPaint(measureFont);
 
         // Word-wrap each input line into display lines that fit within maxWidth.
         var displayLines = new List<string>();
@@ -163,39 +144,33 @@ public static class SongTitleSlideSpecBuilder
         return displayLines;
     }
 
-    private static IEnumerable<RenderElement> BuildCopyrightElements(string copyright, ThemeSnapshot theme)
+    /// <summary>Adds the copyright lines to <paramref name="result"/> and returns where the block starts.</summary>
+    private static float BuildCopyrightElements(string copyright, PlaceholderItem box, List<RenderElement> result)
     {
-        float copyrightSize = theme.CopyrightFontSize;
-        float lineHeight = copyrightSize * 1.2f;
+        var (size, displayLines) =
+            LayoutRender.FitWrapped(box, paint => WrapCopyrightLines(copyright, paint, box.Rect.Width));
+        float lineHeight = size * box.LineHeightEm;
 
-        using var typeface = theme.CreateTypeface();
-        using var measureFont = new SKFont(typeface, copyrightSize);
+        using var typeface = LayoutRender.CreateTypeface(box);
+        using var measureFont = new SKFont(typeface, size);
         using var measurePaint = new SKPaint(measureFont);
 
-        var displayLines = WrapCopyrightLines(copyright, theme);
+        // Empty lines still consume vertical space.
+        float blockTop = LayoutRender.Top(box, displayLines.Count * lineHeight);
 
-        int n = displayLines.Count;
-        var result = new List<RenderElement>(n);
-        var color = theme.TextColor;
-
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < displayLines.Count; i++)
         {
             string line = displayLines[i];
             if (string.IsNullOrEmpty(line)) continue; // empty line = spacing gap only
 
-            // Stack lines above the bottom margin; empty lines still consume vertical space.
-            float lineTop = CanvasHeight - CopyrightBottomMargin - (n - i) * lineHeight;
+            float lineTop = blockTop + i * lineHeight;
             float textWidth = measurePaint.MeasureText(line);
-            float x = theme.CopyrightTextAlign switch
-            {
-                TextAlign.Right => CanvasWidth - textWidth - HorizontalMargin,
-                TextAlign.Left  => HorizontalMargin,
-                _               => (CanvasWidth - textWidth) / 2f, // Center / Justify
-            };
+            float x = LayoutRender.X(box, textWidth);
             var bounds = new SKRect(x, lineTop, x + textWidth, lineTop + lineHeight);
-            result.Add(new TextLineElement(line, bounds, theme.CreateTypeface(), copyrightSize, color, theme.Shadow));
+            result.Add(new TextLineElement(line, bounds, LayoutRender.CreateTypeface(box), size,
+                box.Style.Foreground, box.Style.Shadow, box.Style.Underline));
         }
 
-        return result;
+        return blockTop;
     }
 }

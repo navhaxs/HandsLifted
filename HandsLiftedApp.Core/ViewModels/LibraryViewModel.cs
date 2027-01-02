@@ -72,24 +72,11 @@ namespace HandsLiftedApp.Core.ViewModels
             if (lastSavedConfig == null || lastSavedConfig.LibraryItems.Count == 0)
             {
                 // config is for loading...
-                LibraryConfig.LibraryItems.Add(new LibraryConfig.LibraryDefinition()
-                    { Label = "Songs", Directory = @"D:\data\VisionScreens\Song Library", Type = LibraryType.Song });
-                LibraryConfig.LibraryItems.Add(new LibraryConfig.LibraryDefinition()
+                foreach (var def in DefaultLibraries(Constants.DATA_DIR_OVERRIDE))
                 {
-                    Label = "Church News",
-                    Directory = @"H:\.shortcut-targets-by-id\1VCRKC34SblCDK3hzr9hkb7b5wMjUQF5R\Service Docs\Church News"
-                });
-                LibraryConfig.LibraryItems.Add(new LibraryConfig.LibraryDefinition()
-                {
-                    Label = "Sermon Media",
-                    Directory =
-                        @"H:\.shortcut-targets-by-id\1VCRKC34SblCDK3hzr9hkb7b5wMjUQF5R\Service Docs\Sermon Media"
-                });
-                LibraryConfig.LibraryItems.Add(new LibraryConfig.LibraryDefinition()
-                {
-                    Label = "Kids Talks",
-                    Directory = @"H:\.shortcut-targets-by-id\1VCRKC34SblCDK3hzr9hkb7b5wMjUQF5R\Service Docs\Kids Talks"
-                });
+                    if (Constants.DATA_DIR_OVERRIDE != null) Directory.CreateDirectory(def.Directory);
+                    LibraryConfig.LibraryItems.Add(def);
+                }
                 WriteConfig();
             }
             else
@@ -107,6 +94,44 @@ namespace HandsLiftedApp.Core.ViewModels
             }
 
             RebuildLibraries();
+        }
+
+        /// <summary>
+        /// The libraries written into a new library.yml. A redirected (test) profile gets folders of its own, so
+        /// that driving it can never write into the real libraries.
+        /// </summary>
+        internal static List<LibraryConfig.LibraryDefinition> DefaultLibraries(string? dataDirOverride)
+        {
+            if (dataDirOverride != null)
+            {
+                LibraryConfig.LibraryDefinition Own(string label, LibraryType type = LibraryType.Media) => new()
+                    { Label = label, Directory = Path.Combine(dataDirOverride, "Libraries", label), Type = type };
+
+                return new List<LibraryConfig.LibraryDefinition>
+                {
+                    Own("Songs", LibraryType.Song), Own("Church News"), Own("Sermon Media"), Own("Kids Talks")
+                };
+            }
+
+            return new List<LibraryConfig.LibraryDefinition>
+            {
+                new() { Label = "Songs", Directory = @"D:\data\VisionScreens\Song Library", Type = LibraryType.Song },
+                new()
+                {
+                    Label = "Church News",
+                    Directory = @"H:\.shortcut-targets-by-id\1VCRKC34SblCDK3hzr9hkb7b5wMjUQF5R\Service Docs\Church News"
+                },
+                new()
+                {
+                    Label = "Sermon Media",
+                    Directory = @"H:\.shortcut-targets-by-id\1VCRKC34SblCDK3hzr9hkb7b5wMjUQF5R\Service Docs\Sermon Media"
+                },
+                new()
+                {
+                    Label = "Kids Talks",
+                    Directory = @"H:\.shortcut-targets-by-id\1VCRKC34SblCDK3hzr9hkb7b5wMjUQF5R\Service Docs\Kids Talks"
+                }
+            };
         }
 
         // Rebuilds the runtime Libraries collection from the current in-memory LibraryConfig -

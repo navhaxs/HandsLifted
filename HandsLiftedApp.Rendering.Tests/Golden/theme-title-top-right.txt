@@ -1,0 +1,9 @@
+SolidBackground { Color = #ff14213d }
+228,80,1840,200 100 Come Thou Fount of Every Blessing
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+80,804,1024,858 45 Words: Robert Robinson, 1758 (public domain)
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+80,858,988,912 45 Music: Nettleton, traditional American melody
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+80,966,995,1020 45 Used with permission. CCLI Licence #000000
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright

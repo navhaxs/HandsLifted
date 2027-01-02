@@ -30,6 +30,62 @@ public class SlideElementCommandsTests
     });
 
     [TestMethod]
+    public Task SetRole_MovesTheRoleFromTheOtherBox() => DispatcherTestThread.Run(() =>
+    {
+        var a = new TextElement { Role = TextRole.Title };
+        var b = new TextElement { Role = TextRole.Body };
+        var c = new TextElement();
+        var slide = new CustomSlide();
+        foreach (var e in new[] { a, b, c }) slide.SlideElements.Add(e);
+
+        SlideElementCommands.SetRole(slide, b, TextRole.Title);
+        Assert.AreEqual(TextRole.None, a.Role);
+        Assert.AreEqual(TextRole.Title, b.Role);
+
+        // any number of boxes can have no role
+        c.Role = TextRole.Copyright;
+        SlideElementCommands.SetRole(slide, b, TextRole.None);
+        Assert.AreEqual(TextRole.None, b.Role);
+        Assert.AreEqual(TextRole.Copyright, c.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task SetBody_LeavesAtMostOneBodyBox() => DispatcherTestThread.Run(() =>
+    {
+        var slide = new CustomSlide();
+        var a = new TextElement { Role = TextRole.Body };
+        var b = new TextElement();
+        var title = new TextElement { Role = TextRole.Title };
+        slide.SlideElements.Add(a);
+        slide.SlideElements.Add(b);
+        slide.SlideElements.Add(title);
+
+        SlideElementCommands.SetBody(slide, b, true);
+        Assert.AreEqual(TextRole.None, a.Role);
+        Assert.AreEqual(TextRole.Body, b.Role);
+        Assert.AreEqual(TextRole.Title, title.Role);
+
+        SlideElementCommands.SetBody(slide, b, false);
+        Assert.AreEqual(TextRole.None, b.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task Duplicate_DropsTheRole() => DispatcherTestThread.Run(() =>
+    {
+        var slide = new CustomSlide();
+        var src = new TextElement { Role = TextRole.Body };
+        slide.SlideElements.Add(src);
+
+        var copy = (TextElement)SlideElementCommands.Duplicate(slide, src)!;
+
+        Assert.AreEqual(TextRole.None, copy.Role);
+        Assert.AreEqual(TextRole.Body, src.Role);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task Duplicate_ClampsInsideSlide() => DispatcherTestThread.Run(() =>
     {
         var slide = new CustomSlide();
@@ -146,6 +202,15 @@ public class SlideElementCommandsTests
         Assert.AreEqual("Text", el.Text);
         Assert.AreEqual(slide.SlideWidth / 2 - el.Width / 2, el.X);
         Assert.AreEqual(slide.SlideHeight / 2 - el.Height / 2, el.Y);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task AddText_HasNoFill() => DispatcherTestThread.Run(() =>
+    {
+        var el = SlideElementCommands.AddText(new CustomSlide());
+
+        Assert.AreEqual(HandsLiftedApp.Data.Data.Models.Types.ArgbColor.Transparent, el.BackgroundArgb);
         return Task.CompletedTask;
     });
 

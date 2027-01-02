@@ -9,7 +9,9 @@ using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using ByteSizeLib;
@@ -136,29 +138,6 @@ public class MainViewModel : ViewModelBase
         // The ShowOpenFileDialog interaction requests the UI to show the file open dialog.
         ShowOpenFileDialog = new Interaction<FilePickerOpenOptions?, IReadOnlyList<IStorageFile>?>();
 
-        SlideSplitFromHere = ReactiveCommand.CreateFromTask<object>(async (object x) =>
-        {
-            if (x is ReadOnlyCollection<object> parameters)
-            {
-                try
-                {
-                    // todo edge cases: active selected index?
-
-                    Slide slide = (Slide)parameters.ElementAt(0);
-                    MediaGroupItemInstance currentItem = (MediaGroupItemInstance)parameters.ElementAt(1);
-
-                    MediaGroupItemInstance newSlidesGroupItem = currentItem.slice(currentItem._Slides.IndexOf(slide));
-
-                    if (newSlidesGroupItem != null)
-                        Playlist.Items.Insert(Playlist.Items.IndexOf(currentItem) + 1, newSlidesGroupItem);
-                }
-                catch (Exception e)
-                {
-                    Log.Error(e.Message);
-                }
-            }
-        });
-
         DeleteSlideCommand = ReactiveCommand.CreateFromTask<object>(async (object x) =>
         {
             if (x is ReadOnlyCollection<object> parameters)
@@ -168,8 +147,6 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is SlideBlockItemInstance block1) { OpenBlockEditorInstead(block1); return; }
-
                     if (groupItem is MediaGroupItem group and IItemInstance)
                     {
                         // The marked slides if this one is marked, else just this one. One undo step; rebuilds the
@@ -177,7 +154,8 @@ public class MainViewModel : ViewModelBase
                         var indices = SlideMarks.Instance.ResolveIndices(slide, group);
                         if (indices.Count > 0)
                         {
-                            GroupSlideEdits.RemoveRange(group, indices, indices.Count > 1 ? "Delete Slides" : "Delete Slide");
+                            if (group is SlideBlockItemInstance block) SlideBlockEdits.Delete(block, indices);
+                            else GroupSlideEdits.RemoveRange(group, indices, indices.Count > 1 ? "Delete Slides" : "Delete Slide");
                             SlideMarks.Instance.Clear();
                         }
                     }
@@ -195,7 +173,6 @@ public class MainViewModel : ViewModelBase
             try
             {
                 var slide = (Slide)parameters.ElementAt(0);
-                if (parameters.ElementAt(1) is SlideBlockItemInstance block2) { OpenBlockEditorInstead(block2); return; }
                 if (parameters.ElementAt(1) is not MediaGroupItem group || group is not IItemInstance) return;
 
                 // The clicked slide decides the direction for every marked slide (the menu showed "Hide" or "Unhide"
@@ -204,7 +181,8 @@ public class MainViewModel : ViewModelBase
                 if (indices.Count == 0) return;
                 var hide = !slide.IsHidden;
                 // no rebuild: the live slide must stay the same object (hiding is done live, mid-service)
-                GroupSlideEdits.SetHidden(group, indices, hide, regenerate: false);
+                if (group is SlideBlockItemInstance block) SlideBlockEdits.SetHidden(block, indices, hide);
+                else GroupSlideEdits.SetHidden(group, indices, hide, regenerate: false);
                 SlideMarks.Instance.Clear();
             }
             catch (Exception e)
@@ -231,11 +209,10 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is SlideBlockItemInstance block3) { OpenBlockEditorInstead(block3); return; }
-
                     if (groupItem is MediaGroupItem group and IItemInstance groupInstance)
                     {
-                        int index = groupInstance.Slides.IndexOf(slide);
+                        var block = group as SlideBlockItemInstance;
+                        int index = block != null ? block.ItemIndexOfSlide(slide) : groupInstance.Slides.IndexOf(slide);
                         if (index < 0 || index >= group.Items.Count) return;
                         if (group.Items[index] is not MediaGroupItem.MediaItem mediaItem) return;
 
@@ -275,7 +252,8 @@ public class MainViewModel : ViewModelBase
                             return;
                         }
 
-                        GroupSlideEdits.SetMediaPath(group, index, localizedMediaPath, "Change Media");
+                        if (block != null) SlideBlockEdits.SetMediaPath(block, mediaItem, localizedMediaPath);
+                        else GroupSlideEdits.SetMediaPath(group, index, localizedMediaPath, "Change Media");
                     }
                 }
                 catch (Exception e)
@@ -295,7 +273,7 @@ public class MainViewModel : ViewModelBase
                 switch (parameters[1])
                 {
                     case SlideBlockItemInstance block:
-                        OpenBlockEditorInstead(block, target == null ? -1 : block.ItemIndexOfSlide(target));
+                        OpenBlockEditor(block, target == null ? -1 : block.ItemIndexOfSlide(target));
                         return;
                     case MediaGroupItemInstance group:
                         var groupWindow = new GenericContentEditorWindow { DataContext = group };
@@ -327,17 +305,20 @@ public class MainViewModel : ViewModelBase
                     Slide slide = (Slide)parameters.ElementAt(0);
                     object groupItem = parameters.ElementAt(1);
 
-                    if (groupItem is SlideBlockItemInstance block4) { OpenBlockEditorInstead(block4); return; }
-
                     if (groupItem is MediaGroupItem group and IItemInstance)
                     {
                         // Copies of the marked slides (or just this one) go in as one block right after the last of them.
                         var indices = SlideMarks.Instance.ResolveIndices(slide, group);
                         if (indices.Count == 0) return;
 
-                        var clones = indices.Select(i => group.Items[i].Clone()).ToList();
-                        GroupSlideEdits.InsertRange(group, indices.Max() + 1, clones,
-                            indices.Count > 1 ? "Duplicate Slides" : "Duplicate Slide");
+                        if (group is SlideBlockItemInstance block) SlideBlockEdits.Duplicate(block, indices);
+                        else
+                        {
+                            var clones = indices.Select(i => group.Items[i].Clone()).ToList();
+                            GroupSlideEdits.InsertRange(group, indices.Max() + 1, clones,
+                                indices.Count > 1 ? "Duplicate Slides" : "Duplicate Slide");
+                        }
+
                         SlideMarks.Instance.Clear();
                     }
                 }
@@ -345,29 +326,6 @@ public class MainViewModel : ViewModelBase
                 {
                     Log.Error(e.Message);
                 }
-            }
-        });
-
-        SplitGroupFromHereCommand = ReactiveCommand.Create<object>(x =>
-        {
-            if (x is not ReadOnlyCollection<object> parameters) return;
-            try
-            {
-                var slide = (Slide)parameters.ElementAt(0);
-                if (parameters.ElementAt(1) is SlideBlockItemInstance block5) { OpenBlockEditorInstead(block5); return; }
-                if (parameters.ElementAt(1) is not MediaGroupItem group) return;
-
-                var index = group is MediaGroupItemInstance mgi
-                    ? mgi.ItemIndexOfSlide(slide)
-                    : (group as IItemInstance)?.Slides.IndexOf(slide) ?? -1;
-                var playlist = GroupSlideEdits.PlaylistOf(group);
-                if (playlist == null || !SplitMediaGroupAction.CanSplit(group, index)) return;
-
-                playlist.UndoStack.Execute(new SplitMediaGroupAction(playlist, group, index));
-            }
-            catch (Exception e)
-            {
-                Log.Error(e, "Split media group failed");
             }
         });
 
@@ -431,10 +389,26 @@ public class MainViewModel : ViewModelBase
                     var result = await confirmation.TaskCompletionSource.Task;
                     if (result == UnsavedChangesConfirmationWindow.DialogResult.Save)
                     {
+                        // never saved yet: ask where to, and treat backing out of that as a cancel
+                        if (Playlist.PlaylistFilePath == null &&
+                            Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
+                                { MainWindow: { } mainWindow })
+                        {
+                            var savedPath = await PlaylistSaveService.ShowSaveAsDialog(mainWindow, Playlist);
+                            if (savedPath == null)
+                            {
+                                msg.OnCancelled?.Invoke();
+                                return;
+                            }
+
+                            MessageBus.Current.SendMessage(new UpdateLastOpenedPlaylistAction() { FilePath = savedPath });
+                        }
+
                         PlaylistDocumentService.SaveDocument(Playlist);
                     }
                     else if (result == UnsavedChangesConfirmationWindow.DialogResult.Cancel)
                     {
+                        msg.OnCancelled?.Invoke();
                         return;
                     }
                     // else discard, proceed
@@ -887,8 +861,9 @@ public class MainViewModel : ViewModelBase
                 }
                 catch (Exception e)
                 {
-                    Log.Error(e, "Moving slides failed - from {SourceItem} to {DestItem}",
-                        moveSlideCommand.SourceItemUUID, moveSlideCommand.DestItemUUID);
+                    Log.Error(e, "Moving slides failed - from {SourceItem} to {DestItem}, new group at {DestItemInsertIndex}",
+                        moveSlideCommand.SourceItemUUID, moveSlideCommand.DestItemUUID,
+                        moveSlideCommand.DestItemInsertIndex);
                 }
             });
 
@@ -907,33 +882,21 @@ public class MainViewModel : ViewModelBase
                         return;
                     }
 
-                    // files dropped on a slide block belong in the block editor (shared slides, no playlist undo)
-                    if (destItemInstance is SlideBlockItemInstance droppedOnBlock)
-                    {
-                        OpenBlockEditorInstead(droppedOnBlock);
-                        return;
-                    }
-
-                    // dropping several files is one undo step
-                    using (GroupSlideEdits.BeginTransaction(destItemInstance, "Add Media"))
-                    {
-                        foreach (var item in command.SourceFiles)
+                    // in the order given, inserted as one run: dropping several files is one undo step
+                    var added = command.SourceFiles.OfType<IStorageFile>()
+                        .Select(file => (MediaGroupItem.GroupItem)new MediaGroupItem.MediaItem
                         {
-                            if (item is IStorageFile file)
-                            {
-                                var localizedMediaPath = PortableAssetCopier.ImportIntoMediaLibrary(
-                                    file.Path.LocalPath, addFilesLibraryPath);
-                                GroupSlideEdits.Insert(destItemInstance, command.DestSlideIndex,
-                                    new MediaGroupItem.MediaItem { SourceMediaFilePath = localizedMediaPath },
-                                    "Add Media", regenerate: false);
-                            }
-                            // else if (item is IStorageFolder folder)
-                            // {
-                            // }
-                        }
-                    }
+                            SourceMediaFilePath = PortableAssetCopier.ImportIntoMediaLibrary(
+                                file.Path.LocalPath, addFilesLibraryPath)
+                        })
+                        .ToList();
 
-                    destItemInstance.GenerateSlides();
+                    // a slide block is shared, and its edits find slides by object (see SlideBlockEdits)
+                    if (destItemInstance is SlideBlockItemInstance droppedOnBlock)
+                        SlideBlockEdits.Insert(droppedOnBlock, command.DestSlideIndex, added, "Add Block Media");
+                    else
+                        GroupSlideEdits.InsertRange(destItemInstance,
+                            Math.Clamp(command.DestSlideIndex, 0, destItemInstance.Items.Count), added, "Add Media");
                 }
             });
 
@@ -957,16 +920,14 @@ public class MainViewModel : ViewModelBase
     }
 
     public Interaction<FilePickerOpenOptions?, IReadOnlyList<IStorageFile>?> ShowOpenFileDialog { get; }
-    public ReactiveCommand<object, Unit> SlideSplitFromHere { get; }
     /// <summary>The app-wide marked slides, exposed so the slide context menu (in HandsLiftedApp.Controls, which cannot see Core) can bind its headers and visibility through the window's DataContext.</summary>
     public SlideMarks SlideMarks => SlideMarks.Instance;
 
     /// <summary>
-    /// A slide block's slides are shared by every playlist that uses it, so a structural edit started from a playlist's
-    /// slide menu (delete, duplicate, hide, change media, split) opens the block's editor instead, where it is visible
-    /// to the user as a shared change and has its own undo.
+    /// Opens the editor of the block behind a playlist item ("Edit..."). Other edits from a playlist change the block
+    /// directly, through <see cref="SlideBlockEdits"/>.
     /// </summary>
-    private static void OpenBlockEditorInstead(SlideBlockItemInstance instance, int selectItemIndex = -1)
+    internal static void OpenBlockEditor(SlideBlockItemInstance instance, int selectItemIndex = -1)
     {
         if (instance.ResolvedBlock is not { } block) return;
         var window = SlideBlockEditorWindow.Open(block);
@@ -982,9 +943,6 @@ public class MainViewModel : ViewModelBase
 
     /// <summary>Hides the slide (and every marked slide) from navigation, or unhides it if it is hidden. Parameter: (slide, group).</summary>
     public ReactiveCommand<object, Unit> ToggleSlideHiddenCommand { get; }
-
-    /// <summary>Splits the slide's media group in two, the second starting at that slide. Parameter: (slide, group).</summary>
-    public ReactiveCommand<object, Unit> SplitGroupFromHereCommand { get; }
 
     private PlaylistInstance _playlist = new();
 

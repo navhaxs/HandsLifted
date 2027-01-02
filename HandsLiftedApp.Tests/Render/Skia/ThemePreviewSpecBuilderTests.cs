@@ -1,3 +1,6 @@
+using System.Linq;
+using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Data.Models.Types;
 using System;
 using System.Reflection;
@@ -104,4 +107,20 @@ public class ThemePreviewSpecBuilderTests
         Assert.IsInstanceOfType(spec.Background, typeof(SolidBackground));
         Assert.AreEqual(SKColors.Black, ((SolidBackground)spec.Background).Color);
     }
+
+    [TestMethod]
+    public Task Build_ShowsTheStanzaLayoutsPictureAndBackground() => DispatcherTestThread.Run(() =>
+    {
+        var theme = MakeTheme(SlideThemeType.SongTheme);
+        var stanza = new CustomSlide { BackgroundArgb = ArgbColor.Parse("Lime") };
+        stanza.SlideElements.Add(new ImageElement { FilePath = "logo.png", Width = 100, Height = 100 });
+        theme.SlideLayout = new CustomSlide { BackgroundArgb = ArgbColor.Parse("Blue") };
+        theme.StanzaLayout = stanza;
+
+        var spec = ThemePreviewSpecBuilder.Build(theme);
+
+        Assert.IsTrue(spec.Elements.OfType<ArtElement>().Any(a => a.Element is ImageElementSnapshot));
+        Assert.AreEqual(new SKColor(0, 255, 0), ((SolidBackground)spec.Background).Color);
+        return Task.CompletedTask;
+    });
 }

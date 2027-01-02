@@ -57,7 +57,7 @@ public class ScriptureLocalUsxStoreTests
     {
         var store = new ScriptureLocalUsxStore(_tempRoot);
 
-        await Assert.ThrowsExceptionAsync<ScriptureBookNotFoundException>(() => store.LoadBookAsync("gen"));
+        await Assert.ThrowsExactlyAsync<ScriptureBookNotFoundException>(() => store.LoadBookAsync("gen"));
     }
 
     [TestMethod]
@@ -79,6 +79,6 @@ public class ScriptureLocalUsxStoreTests
     {
         var store = new ScriptureLocalUsxStore(_tempRoot);
 
-        await Assert.ThrowsExceptionAsync<ArgumentException>(() => store.LoadBookAsync("../../etc"));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => store.LoadBookAsync("../../etc"));
     }
 }

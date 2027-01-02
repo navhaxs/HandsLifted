@@ -19,33 +19,35 @@ public static class CustomSlideDrawer
         DrawBackground(canvas, slide);
 
         for (int i = slide.Elements.Count - 1; i >= 0; i--)
+            DrawElement(canvas, slide.Elements[i], hidden: hideTextOfIndex == i);
+    }
+
+    /// <summary>One element on its own. <paramref name="hidden"/> skips a text element's glyphs.</summary>
+    internal static void DrawElement(SKCanvas canvas, ElementSnapshot element, bool hidden = false)
+    {
+        switch (element)
         {
-            switch (slide.Elements[i])
-            {
-                case ImageElementSnapshot img:
-                    DrawImage(canvas, img);
-                    break;
-                case TextElementSnapshot txt:
-                    DrawText(canvas, txt, hidden: hideTextOfIndex == i);
-                    break;
-            }
+            case ImageElementSnapshot img:
+                DrawImage(canvas, img);
+                break;
+            case TextElementSnapshot txt:
+                DrawText(canvas, txt, hidden);
+                break;
         }
     }
 
     private static void DrawBackground(SKCanvas canvas, CustomSlideSnapshot slide)
     {
-        if (!string.IsNullOrWhiteSpace(slide.BackgroundGraphicPath))
-        {
-            var bmp = SlideImageCache.Get(slide.BackgroundGraphicPath);
-            if (bmp != null)
-            {
-                canvas.DrawBitmap(bmp, new SKRect(0, 0, CanvasWidth, CanvasHeight));
-                return;
-            }
-        }
+        using var colour = new SKPaint { Color = slide.Background };
+        canvas.DrawRect(0, 0, CanvasWidth, CanvasHeight, colour);
 
-        using var bgPaint = new SKPaint { Color = slide.Background };
-        canvas.DrawRect(0, 0, CanvasWidth, CanvasHeight, bgPaint);
+        if (string.IsNullOrWhiteSpace(slide.BackgroundGraphicPath)) return;
+        var bmp = SlideImageCache.Get(slide.BackgroundGraphicPath);
+        if (bmp == null) return;
+
+        byte alpha = (byte)Math.Round(255 * Math.Clamp(slide.BackgroundOpacity, 0, 100) / 100f);
+        using var paint = new SKPaint { Color = SKColors.White.WithAlpha(alpha) };
+        canvas.DrawBitmap(bmp, new SKRect(0, 0, CanvasWidth, CanvasHeight), paint);
     }
 
     private static void DrawImage(SKCanvas canvas, ImageElementSnapshot el)
@@ -76,21 +78,29 @@ public static class CustomSlideDrawer
         {
             var lines = CustomSlideTextLayout.Layout(el, font);
             using var paint = new SKPaint { IsAntialias = true, Color = el.Foreground };
-
-            font.GetFontMetrics(out var metrics);
-            float underlineThickness = metrics.UnderlineThickness is { } t && t > 0 ? t : el.FontSize * 0.08f;
-            float underlineOffset = metrics.UnderlinePosition is { } p ? p : el.FontSize * 0.1f;
+            ShadowPaint.Apply(paint, el.Shadow, 1f);
 
             canvas.Save();
-            canvas.ClipRect(new SKRect(el.X, el.Y, el.X + el.Width, el.Y + el.Height));
+            var clip = new SKRect(el.X, el.Y, el.X + el.Width, el.Y + el.Height);
+            // Below a line height of about 1.12 the last line's descenders reach under a box the text fills: let them.
+            // Not for text that is too tall, which would show the tops of the next line there.
+            font.GetFontMetrics(out var metrics);
+            var lineHeight = CustomSlideTextLayout.LineHeightAt(el, font.Size);
+            if (lines.Count * lineHeight <= el.Height + 0.5f)
+                clip.Bottom += Math.Max(0, metrics.Descent - metrics.Ascent - lineHeight);
+            if (el.Shadow is { } s)
+            {
+                // Widened so the shadow is not cut at the box edge.
+                float reach = s.BlurRadius * 1.5f;
+                clip = new SKRect(clip.Left + Math.Min(0, s.OffsetX - reach), clip.Top + Math.Min(0, s.OffsetY - reach),
+                    clip.Right + Math.Max(0, s.OffsetX + reach), clip.Bottom + Math.Max(0, s.OffsetY + reach));
+            }
+            canvas.ClipRect(clip);
             foreach (var line in lines)
             {
                 canvas.DrawText(line.Text, line.X, line.Baseline, font, paint);
-                if (el.Underline && line.Width > 0)
-                {
-                    float top = line.Baseline + underlineOffset;
-                    canvas.DrawRect(line.X, top, line.Width, underlineThickness, paint);
-                }
+                if (el.Underline)
+                    UnderlinePaint.Draw(canvas, font, line.X, line.Baseline, line.Width, paint);
             }
             canvas.Restore();
         }

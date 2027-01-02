@@ -1,6 +1,6 @@
 # Upgrade to ReactiveUI 29
 
-Written 2027-01-02. Steps 1 to 5 are done (branch `reactiveui-29-prep`, not committed; master has moved on since it was cut). The sections
+Written 2027-01-02. Steps 1 to 5 are done (branch `reactiveui-29-prep`, with master of 2027-01-02 merged in). The sections
 up to "Steps" are the analysis made before building; "What step 3 found" says where it was wrong or short.
 
 ## Target

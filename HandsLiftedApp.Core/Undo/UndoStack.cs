@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using ReactiveUI.Reactive;
 using Serilog;
 
@@ -36,6 +37,12 @@ namespace HandsLiftedApp.Core.Undo
     public interface IPositionalAction
     {
         bool AddressesItem(Guid itemId);
+    }
+
+    /// <summary>A step that writes the saved content of custom slides.</summary>
+    internal interface ISlideRewrite
+    {
+        bool Rewrites(CustomSlide slide);
     }
 
     /// <summary>
@@ -90,6 +97,12 @@ namespace HandsLiftedApp.Core.Undo
         public ReactiveCommand<Unit, Unit> UndoCommand { get; }
         public ReactiveCommand<Unit, Unit> RedoCommand { get; }
 
+        /// <summary>Raised around every undo and redo that runs, so a view can follow what it changed.</summary>
+        public event Action? Stepping;
+
+        /// <summary>See <see cref="Stepping"/>. Not raised if the step failed (the history is cleared then).</summary>
+        public event Action? Stepped;
+
         /// <summary>Applies <paramref name="action"/> and records it. If <c>Do()</c> throws, nothing is recorded.</summary>
         public void Execute(IUndoableAction action)
         {
@@ -133,12 +146,14 @@ namespace HandsLiftedApp.Core.Undo
         {
             if (IsApplying || _transactionDepth > 0 || _undo.Count == 0) return false;
 
+            Stepping?.Invoke();
             var action = _undo[^1];
             if (!Apply(action, undo: true)) return false;
 
             _undo.RemoveAt(_undo.Count - 1);
             _redo.Add(action);
             AfterApply();
+            Stepped?.Invoke();
             return true;
         }
 
@@ -146,12 +161,14 @@ namespace HandsLiftedApp.Core.Undo
         {
             if (IsApplying || _transactionDepth > 0 || _redo.Count == 0) return false;
 
+            Stepping?.Invoke();
             var action = _redo[^1];
             if (!Apply(action, undo: false)) return false;
 
             _redo.RemoveAt(_redo.Count - 1);
             _undo.Add(action);
             AfterApply();
+            Stepped?.Invoke();
             return true;
         }
 
@@ -162,19 +179,31 @@ namespace HandsLiftedApp.Core.Undo
         /// (renames, theme changes, add/delete of the item itself) are unaffected and stay.
         /// </summary>
         /// <returns>How many steps were dropped.</returns>
-        public int DiscardStepsFor(Guid itemId)
-        {
-            bool About(IUndoableAction a) => a is IPositionalAction p && p.AddressesItem(itemId);
+        public int DiscardStepsFor(Guid itemId) =>
+            DiscardSteps(a => a is IPositionalAction p && p.AddressesItem(itemId));
 
-            var removed = _undo.RemoveAll(About) + _redo.RemoveAll(About);
+        /// <summary>Whether any step, on the undo or the redo side, matches.</summary>
+        internal bool AnyStep(Predicate<IUndoableAction> match) => _undo.Exists(match) || _redo.Exists(match);
+
+        /// <summary>Drops every step (undo and redo side) that matches.</summary>
+        /// <returns>How many steps were dropped.</returns>
+        internal int DiscardSteps(Predicate<IUndoableAction> match)
+        {
+            var removed = _undo.RemoveAll(match) + _redo.RemoveAll(match);
             if (removed == 0) return 0;
 
-            Log.Debug("[UNDO] Dropped {Count} step(s) that addressed slides of item {Item} by position: its contents were replaced",
-                removed, itemId);
+            Log.Debug("[UNDO] Dropped {Count} step(s) that no longer fit: what they edit was changed from outside",
+                removed);
             _lastRecordedAt = DateTime.MinValue; // never merge into a step that sits before a dropped one
             NotifyChanged();
             return removed;
         }
+
+        /// <summary>
+        /// The next step recorded stays a step of its own, however soon it comes: for the two ends of an edit that is
+        /// complete in itself, such as one drag.
+        /// </summary>
+        public void EndMerge() => _lastRecordedAt = DateTime.MinValue;
 
         /// <summary>Forgets all history (playlist loaded / new).</summary>
         public void Clear()
@@ -273,7 +302,7 @@ namespace HandsLiftedApp.Core.Undo
         }
 
         /// <summary>Several already-applied actions undone/redone as one step.</summary>
-        private sealed class CompositeAction : IUndoableAction, IPositionalAction
+        private sealed class CompositeAction : IUndoableAction, IPositionalAction, ISlideRewrite
         {
             private readonly IReadOnlyList<IUndoableAction> _actions;
             public CompositeAction(string description, IReadOnlyList<IUndoableAction> actions)
@@ -286,6 +315,9 @@ namespace HandsLiftedApp.Core.Undo
 
             public bool AddressesItem(Guid itemId) =>
                 _actions.Any(a => a is IPositionalAction p && p.AddressesItem(itemId));
+
+            public bool Rewrites(CustomSlide slide) =>
+                _actions.Any(a => a is ISlideRewrite r && r.Rewrites(slide));
 
             public void Do()
             {

@@ -40,6 +40,8 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             ReadClipboardPicture = ReadClipboardPictureFromSystem;
             InitializeComponent();
             VisualEditor.ElementContextMenuFactory = CreateElementContextMenu;
+            VisualEditor.GestureStarted += BeginGesture;
+            VisualEditor.GestureEnded += EndGesture;
 
             if (Design.IsDesignMode)
             {
@@ -75,12 +77,26 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         }
 
         // ---------------- undo/redo ----------------
-        // Each slide keeps its own history for as long as the editor *window* stays open. The histories live in
+        // Unless the host provides another (a theme layout is undone in the theme's history), each slide keeps its own
+        // history for as long as the editor *window* stays open. The histories live in
         // CustomSlideEditHistories, not here: the media group editor rebuilds this control whenever the selected
         // slide changes, so anything held by the control would be lost on a slide switch.
 
-        private CustomSlideEditHistory? _activeHistory;
+        private ISlideEditHistory? _activeHistory;
         private System.ComponentModel.PropertyChangedEventHandler? _activeHistoryHandler;
+
+        private Func<CustomSlide, ISlideEditHistory?>? _historyProvider;
+
+        /// <summary>Where the edits of a slide are undone; null for the slide's own history in this window.</summary>
+        public Func<CustomSlide, ISlideEditHistory?>? HistoryProvider
+        {
+            get => _historyProvider;
+            set
+            {
+                _historyProvider = value;
+                ActivateHistoryForCurrentSlide();
+            }
+        }
 
         private void ActivateHistoryForCurrentSlide()
         {
@@ -90,15 +106,49 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             var window = TopLevel.GetTopLevel(this);
             if (window == null) return;
 
-            var history = CustomSlideEditHistories.Get(window, slide);
+            var history = HistoryProvider != null
+                ? HistoryProvider(slide)
+                : CustomSlideEditHistories.Get(window, slide);
+            if (history == null) return;
             _activeHistory = history;
             _activeHistoryHandler = (_, _) => RefreshUndoButtons();
             history.Stack.PropertyChanged += _activeHistoryHandler;
             RefreshUndoButtons();
         }
 
+        // One handle drag is one undo step, and the history compares states once at its end, not at every pointer move.
+        // It never merges with a step before or after it, which the stack would do for two quick drags.
+        private IDisposable? _gesture;
+        private UndoStack? _gestureStack;
+
+        private void BeginGesture()
+        {
+            if (_gesture != null || _activeHistory == null) return;
+            _gestureStack = _activeHistory.Stack;
+            _gestureStack.EndMerge();
+            _gesture = _activeHistory.BeginBatch(null);
+        }
+
+        /// <summary>
+        /// A handle drag or resize is still held. Undo and redo must wait: the drag is recorded when it ends, which
+        /// would then sit on top of the undone state and lose the redo (and, with a shared history, the step taken may
+        /// be another slide's, whose showing ends the drag).
+        /// </summary>
+        internal bool IsGestureOpen => _gesture != null;
+
+        private void EndGesture()
+        {
+            var gesture = _gesture;
+            _gesture = null;
+            if (gesture == null) return;
+            gesture.Dispose();              // records the drag
+            _gestureStack?.EndMerge();
+            _gestureStack = null;
+        }
+
         private void DeactivateHistory()
         {
+            EndGesture();
             if (_activeHistory != null && _activeHistoryHandler != null)
                 _activeHistory.Stack.PropertyChanged -= _activeHistoryHandler;
             _activeHistory = null;
@@ -120,11 +170,13 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         {
             Toolbar.UndoRequested += (_, _) =>
             {
+                if (IsGestureOpen) return;
                 CommitInlineEdit();
                 _activeHistory?.Stack.Undo();
             };
             Toolbar.RedoRequested += (_, _) =>
             {
+                if (IsGestureOpen) return;
                 CommitInlineEdit();
                 _activeHistory?.Stack.Redo();
             };
@@ -141,6 +193,20 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             Toolbar.FitImageRequested += async (_, _) =>
             {
                 if (SelectedElement is ImageElement image) await RunLoggedAsync("fit image", () => FitImageAsync(image));
+            };
+            Toolbar.RoleChangeRequested += (element, role) =>
+            {
+                if (DataContext is not CustomSlide slide) return;
+                CommitInlineEdit();
+                // giving one box a role takes it from the previous one: one undo step
+                using (_activeHistory?.BeginBatch("Format Text"))
+                    SlideElementCommands.SetRole(slide, element, role);
+            };
+            Toolbar.WeightChangeRequested += (element, weight) =>
+            {
+                // inline editing stays open; a batch of its own keeps quick picks as separate undo steps
+                using (_activeHistory?.BeginBatch("Change Font Weight"))
+                    element.FontWeight = weight;
             };
             Toolbar.ChangeBackgroundGraphicRequested += (_, _) => ChangeSlideBgGraphic_OnClick(Toolbar, new RoutedEventArgs());
         }
@@ -159,7 +225,16 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
         /// the model. Toolbar buttons and menus cannot take focus, so clicking one does not end the edit by itself;
         /// without this a duplicate copies the old text, a delete cancels the edit, and undo throws the typing away.
         /// </summary>
-        private void CommitInlineEdit() => VisualEditor.CommitEdit();
+        internal void CommitInlineEdit() => VisualEditor.CommitEdit();
+
+        /// <summary>
+        /// Commits any inline edit and deselects, for a host about to change or cover the slide.
+        /// </summary>
+        internal void EndEditing()
+        {
+            CommitInlineEdit();
+            ListBox.SelectedItem = null;
+        }
 
         /// <summary>Add Image: asks for the picture first (an empty image box draws nothing and looks broken).</summary>
         private Task AddImageAsync() => AddImageAsync(
@@ -529,11 +604,16 @@ namespace HandsLiftedApp.Core.Views.Editors.FreeText
             var alt = (e.KeyModifiers & Avalonia.Input.KeyModifiers.Alt) != 0;
             if (!ctrl || alt) return;
 
-            if (e.Key == Avalonia.Input.Key.Z && !shift) _activeHistory.Stack.Undo();
-            else if (e.Key == Avalonia.Input.Key.Y || (e.Key == Avalonia.Input.Key.Z && shift)) _activeHistory.Stack.Redo();
-            else return;
+            var undo = e.Key == Avalonia.Input.Key.Z && !shift;
+            var redo = e.Key == Avalonia.Input.Key.Y || (e.Key == Avalonia.Input.Key.Z && shift);
+            if (!undo && !redo) return;
 
+            // swallowed during a drag, so the window does not act on it either
             e.Handled = true;
+            if (IsGestureOpen) return;
+
+            if (undo) _activeHistory.Stack.Undo();
+            else _activeHistory.Stack.Redo();
         }
 
         public void UpdateXml()

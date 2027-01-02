@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="380"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ExtendClientAreaToDecorationsHint="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        CanResize="False"
+        x:Class="HandsLiftedApp.Core.Views.Confirmation.MergeConfirmationWindow"
+        Icon="/Assets/app.ico"
+        Title="Confirm Merge">
+    <Border CornerRadius="8"
+            Background="{DynamicResource BackgroundBrush}"
+            BorderBrush="{DynamicResource WindowBorderBrush}"
+            BorderThickness="1">
+        <DockPanel Margin="15">
+            <StackPanel Margin="0 10 0 0" DockPanel.Dock="Bottom"
+                        Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5">
+                <Button Content="Merge" IsDefault="True" Click="OnConfirm" />
+                <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
+            </StackPanel>
+
+            <StackPanel>
+                <TextBlock Text="Merge slides"
+                           TextWrapping="Wrap"
+                           FontWeight="SemiBold"
+                           Margin="10 10 0 0"
+                           FontSize="14" />
+                <TextBlock x:Name="MessageText"
+                           TextWrapping="Wrap"
+                           Margin="10 10 10 0"
+                           FontSize="14" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>

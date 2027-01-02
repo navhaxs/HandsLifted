@@ -9,6 +9,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -20,13 +21,18 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Core;
+using HandsLiftedApp.Core.Controls;
+using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.Utils;
+using HandsLiftedApp.Core.ViewModels;
+using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
 using Material.Icons;
 using Material.Icons.Avalonia;
 using ReactiveUI.Reactive;
@@ -142,7 +148,102 @@ namespace HandsLiftedApp.Controls
 
         private void ItemBorder_OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            ((Border)sender).Classes.Add("fade-in");
+            var border = (Border)sender!;
+            border.Classes.Add("fade-in");
+            SetupDesignDrop(border);
+        }
+
+        // ---- a design dragged from the gallery ----
+
+        // what is showing a design overlay
+        private readonly List<Control> _designTargets = new();
+
+        // The whole item block takes the drag: its header as well as its slides.
+        private void SetupDesignDrop(Border border)
+        {
+            foreach (var routedEvent in new[]
+                     {
+                         DragDrop.DragEnterEvent, DragDrop.DragOverEvent, DragDrop.DragLeaveEvent, DragDrop.DropEvent
+                     })
+            {
+                // the border may be attached again: removing first subscribes once
+                border.RemoveHandler(routedEvent, OnItemDrag);
+                border.AddHandler(routedEvent, OnItemDrag);
+            }
+        }
+
+        private void OnItemDrag(object? sender, DragEventArgs e)
+        {
+            var border = (Border)sender!;
+            var path = ((e.Source as Visual)?.GetSelfAndVisualAncestors() ?? Enumerable.Empty<Visual>())
+                .TakeWhile(v => v != border)
+                .ToList();
+
+            if (e.DataTransfer.TryGetValue(DesignDragData.Format) is not { } dragged)
+            {
+                // drops are allowed on the whole block for designs: the rest stays refused outside the slides
+                if (!path.Any(v => v is Grid { Name: "DropContainer" })) e.DragEffects = DragDropEffects.None;
+                return;
+            }
+
+            e.Handled = true;
+            if (e.RoutedEvent == DragDrop.DragLeaveEvent)
+            {
+                ShowDesignOverlays(Array.Empty<Control>(), "");
+                return;
+            }
+
+            var playlist = Globals.Instance.MainViewModel.Playlist;
+            var theme = playlist.Designs.FirstOrDefault(t => t.Id == dragged.ThemeId);
+            var item = border.DataContext as Item;
+            var (plan, targets) = theme != null && item != null
+                ? PlanDesignDrop(theme, item, border, path)
+                : default;
+
+            if (plan == null)
+            {
+                ShowDesignOverlays(Array.Empty<Control>(), "");
+                e.DragEffects = DragDropEffects.None;
+                return;
+            }
+
+            e.DragEffects &= DragDropEffects.Copy;
+            if (e.RoutedEvent == DragDrop.DropEvent)
+            {
+                ShowDesignOverlays(Array.Empty<Control>(), "");
+                DesignDropApply.Execute(playlist, item!, theme!, plan);
+                return;
+            }
+
+            ShowDesignOverlays(targets!, plan.Text);
+        }
+
+        // What a drop here would do, and what to draw it over. A group takes a design on its header (every slide) or
+        // on a thumbnail (that slide, or the marked ones); any other item anywhere in its block.
+        private static (DesignDropPlan? Plan, Control[]? Targets) PlanDesignDrop(BaseSlideTheme theme, Item item,
+            Border border, IReadOnlyList<Visual> path)
+        {
+            if (item is not MediaGroupItemInstance group || path.Any(v => v is Grid { Name: "ItemHeaderArea" }))
+                return (DesignDrop.Plan(theme, item), new Control[] { border });
+
+            if (path.OfType<ListBoxItem>().FirstOrDefault() is not { DataContext: CustomSlide slide } thumbnail
+                || thumbnail.FindAncestorOfType<ListBoxWithoutKey>() is not { } list)
+                return default;
+
+            var marked = SlideMarks.Instance.Resolve(slide, group).OfType<CustomSlide>().ToList();
+            var plan = DesignDrop.Plan(theme, group, slide, marked);
+            return (plan, plan?.Slides.Select(s => list.ContainerFromItem(s)).OfType<Control>().ToArray());
+        }
+
+        private void ShowDesignOverlays(IReadOnlyList<Control> targets, string text)
+        {
+            foreach (var old in _designTargets.Except(targets)) DesignDropOverlay.Clear(old);
+            _designTargets.Clear();
+            foreach (var target in targets)
+            {
+                DesignDropOverlay.Show(target, text);
+                _designTargets.Add(target);
+            }
         }
 
         private int FindItemIndexOf(Grid dropContainer, DragEventArgs e)
@@ -246,8 +347,11 @@ namespace HandsLiftedApp.Controls
                 lastAdornerElement = target;
             }
 
+            // A design is the item block's business (OnItemDrag): these handlers leave it alone.
             void DragOver(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                     e.DragEffects = e.DragEffects & DragDropEffects.Move;
                 else
@@ -270,11 +374,15 @@ namespace HandsLiftedApp.Controls
 
             void DragLeave(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 ClearAdorner();
             }
 
             async void Drop(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                     e.DragEffects = e.DragEffects & DragDropEffects.Move;
                 else
@@ -390,6 +498,15 @@ namespace HandsLiftedApp.Controls
             Avalonia.Controls.Shapes.Line? gapLine = null;
             int? shownInsertIndex = null;
 
+            void Add(int insertIndex, MediaGroupItem.GroupItem item, string description)
+            {
+                var index = Math.Clamp(insertIndex, 0, mediaGroupItemInstance.Items.Count);
+                // a slide block is shared, and may be open in its editor
+                if (mediaGroupItemInstance is SlideBlockItemInstance block)
+                    SlideBlockEdits.Insert(block, index, new[] { item }, description);
+                else GroupSlideEdits.Insert(mediaGroupItemInstance, index, item, description);
+            }
+
             MenuFlyout BuildInsertFlyout(Func<int> resolveInsertIndex)
             {
                 var flyout = new MenuFlyout { Placement = PlacementMode.Bottom };
@@ -432,16 +549,14 @@ namespace HandsLiftedApp.Controls
                         return;
                     }
 
-                    var index = Math.Clamp(resolveInsertIndex(), 0, mediaGroupItemInstance.Items.Count);
-                    GroupSlideEdits.Insert(mediaGroupItemInstance, index,
+                    Add(resolveInsertIndex(),
                         new MediaGroupItem.MediaItem { SourceMediaFilePath = localizedMediaPath }, "Add Media");
                 };
 
                 var addSlide = new MenuItem { Header = "Add Custom Slide" };
                 addSlide.Click += (_, _) =>
                 {
-                    var index = Math.Clamp(resolveInsertIndex(), 0, mediaGroupItemInstance.Items.Count);
-                    GroupSlideEdits.Insert(mediaGroupItemInstance, index,
+                    Add(resolveInsertIndex(),
                         new MediaGroupItem.SlideItem { SlideData = new CustomSlide() }, "Add Custom Slide");
                 };
 
@@ -605,7 +720,7 @@ namespace HandsLiftedApp.Controls
 
             void PointerExited(object? sender, PointerEventArgs e) => HideButton();
 
-            Grid? emptyStatePlaceholder = null;
+            JustifiedWrapPanel? emptyStatePlaceholder = null;
 
             void UpdateEmptyState()
             {
@@ -642,7 +757,6 @@ namespace HandsLiftedApp.Controls
                     // including the "#PART_Thumbnail.Bounds" -> sibling.Width/Height binding
                     // trick ListBoxItem.axaml itself uses to size Border#PART_Border.
                     var mainViewModel = Globals.Instance.MainViewModel;
-                    var sizeMultiplier = Globals.Instance.AppPreferences.SlideThumbnailSizeMultiplier * 0.01;
 
                     var slideNumberProbe = new TextBlock { Text = "0", Opacity = 0, IsHitTestVisible = false };
                     slideNumberProbe.Classes.Add("slideNumber");
@@ -660,8 +774,9 @@ namespace HandsLiftedApp.Controls
 
                     var thumbnailButton = new Button
                     {
+                        Name = "EmptySlideTile",
                         HorizontalAlignment = HorizontalAlignment.Left,
-                        VerticalAlignment = VerticalAlignment.Top,
+                        VerticalAlignment = VerticalAlignment.Center,
                         HorizontalContentAlignment = HorizontalAlignment.Center,
                         VerticalContentAlignment = VerticalAlignment.Center,
                         Padding = new Thickness(0),
@@ -684,17 +799,29 @@ namespace HandsLiftedApp.Controls
                     dock.Children.Add(labelStrip);
                     dock.Children.Add(thumbnailGrid);
 
-                    var placeholderWidth = mainViewModel.ItemWidth * sizeMultiplier - 2 * HandsLiftedApp.Core.Views.SlideGridMetrics.ItemMargin;
-                    emptyStatePlaceholder = new Grid
+                    // Sized by the same panel as the real slide grid, so the tile is a slide-sized cell at
+                    // every slider position and window width. Keep in step with ItemSlidesView.axaml.
+                    var cell = new Grid { Margin = new Thickness(SlideGridMetrics.ItemMargin) };
+                    cell.Children.Add(dock);
+
+                    emptyStatePlaceholder = new JustifiedWrapPanel
                     {
-                        Width = placeholderWidth,
-                        Height = placeholderWidth / HandsLiftedApp.Core.Views.SlideGridMetrics.Aspect + HandsLiftedApp.Core.Views.SlideGridMetrics.LabelStripHeight,
-                        Margin = new Thickness(HandsLiftedApp.Core.Views.SlideGridMetrics.PanelMarginX + HandsLiftedApp.Core.Views.SlideGridMetrics.ItemMargin,
-                            HandsLiftedApp.Core.Views.SlideGridMetrics.ItemMargin, 0, 0),
-                        HorizontalAlignment = HorizontalAlignment.Left,
+                        AspectRatio = SlideGridMetrics.Aspect,
+                        ExtraWidth = SlideGridMetrics.ExtraWidth,
+                        ExtraHeight = SlideGridMetrics.ExtraHeight,
+                        Spacing = SlideGridMetrics.Spacing,
+                        Margin = new Thickness(SlideGridMetrics.ListBoxPadding + SlideGridMetrics.PanelMarginX,
+                            SlideGridMetrics.ListBoxPadding),
                         VerticalAlignment = VerticalAlignment.Top
                     };
-                    emptyStatePlaceholder.Children.Add(dock);
+                    emptyStatePlaceholder.Bind(JustifiedWrapPanel.ItemWidthProperty,
+                        new Avalonia.Data.Binding(nameof(AppPreferencesViewModel.SlideThumbnailSizeMultiplier))
+                        {
+                            Source = Globals.Instance.AppPreferences,
+                            Converter = new FuncValueConverter<double, double>(
+                                percent => mainViewModel.ItemWidth * percent * 0.01)
+                        });
+                    emptyStatePlaceholder.Children.Add(cell);
 
                     dropContainer.Children.Add(emptyStatePlaceholder);
                 }

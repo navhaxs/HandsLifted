@@ -1,0 +1,141 @@
+SolidBackground { Color = #ff14213d }
+144,80,1776,185.6 88/88/88/88/88/88/88/88/88/88/88/88/88 has been judged already, because he has
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [has] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [been] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [judged] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [already,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [because] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [he] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [has] size 88 baseline 0
+166.5,185.6,1753.5,291.2 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 not believed in the name of the only born
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [not] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [believed] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [in] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [name] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [of] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [only] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [born] size 88 baseline 0
+120.5,291.2,1799.5,396.8 88/88/88/88/88/88/52.8/88/88/88/88/88/88/88/88/88/88/88 Son of God. 19This is the judgment, that the
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [Son] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [of] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [God.] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [19] size 52.8 baseline -30.8
+    run [This] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [is] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [judgment,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [that] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+90.5,396.8,1829.5,502.4 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 light has come into the world, and men loved
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [light] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [has] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [come] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [into] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [world,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [and] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [men] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [loved] size 88 baseline 0
+145,502.4,1775,608 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 the darkness rather than the light; for their
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [darkness] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [rather] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [than] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [light;] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [for] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [their] size 88 baseline 0
+149,608,1771,713.6 88/88/88/88/88/88/52.8/88/88/88/88/88/88/88 works were evil. 20For everyone who does
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [works] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [were] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [evil.] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [20] size 52.8 baseline -30.8
+    run [For] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [everyone] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [who] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [does] size 88 baseline 0
+115.5,713.6,1804.5,819.2 88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88/88 evil hates the light, and doesn’t come to the
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [evil] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [hates] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [light,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [and] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [doesn’t] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [come] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [to] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [the] size 88 baseline 0
+212.5,819.2,1707.5,924.8 88/88/88/88/88/88/88/88/88/88/88/88/88 light, lest his works would be exposed.
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [light,] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [lest] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [his] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [works] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [would] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [be] size 88 baseline 0
+    run [ ] size 88 baseline 0
+    run [exposed.] size 88 baseline 0

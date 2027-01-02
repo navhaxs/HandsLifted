@@ -30,7 +30,7 @@ $env:PATH = "$env:USERPROFILE\.dotnet;$env:PATH"
 $projects = switch ($Project) { 'Tests' { @('HandsLiftedApp.Tests') } 'UiTests' { @('HandsLiftedApp.UiTests') } 'RenderingTests' { @('HandsLiftedApp.Rendering.Tests') } default { @('HandsLiftedApp.Rendering.Tests', 'HandsLiftedApp.Tests', 'HandsLiftedApp.UiTests') } }
 
 # Whole test classes, at most this many test methods per batch (UI tests use far more memory each).
-$maxTestsPerBatch = @{ 'HandsLiftedApp.Tests' = 200; 'HandsLiftedApp.UiTests' = 20 }
+$maxTestsPerBatch = @{ 'HandsLiftedApp.Tests' = 150; 'HandsLiftedApp.UiTests' = 20 }
 function Get-TestBatchFilters([string]$dir, [int]$max) {
     $batches = @(); $batch = @(); $count = 0
     $files = Get-ChildItem $dir -Filter *.cs -File -Recurse | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }

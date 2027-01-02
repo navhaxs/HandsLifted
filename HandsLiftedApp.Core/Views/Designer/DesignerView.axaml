@@ -38,7 +38,8 @@
             <TabItem.Header>
                 <TextBlock VerticalAlignment="Center">Design</TextBlock>
             </TabItem.Header>
-            <designer:SlideThemeDesigner />
+            <!-- too small here for the layout editor: a gallery, which opens the designer window -->
+            <designer:DesignGallery />
         </TabItem>
         <TabItem>
             <TabItem.Header>

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml;
@@ -11,11 +12,18 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Undo;
+using HandsLiftedApp.Core.Utils;
+using HandsLiftedApp.Core.Views.Designer;
+using HandsLiftedApp.Core.Views.Editors.FreeText;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 using ReactiveUI.Reactive;
 using Serilog;
 
@@ -37,10 +45,37 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
         {
             InitializeComponent();
             SetupDnd();
+            Thumbstrip.SelectionChanged += (_, _) => KeepASlideSelected();
             // Import / Export (a MediaGroupItem file) and GenerateSlides mean nothing for a library slide block,
             // which saves itself: they would only suggest a second, separate way of saving.
             DataContextChanged += (_, _) =>
                 LegacyToolbar.IsVisible = DataContext is not Core.Models.RuntimeData.Items.SlideBlockEditingInstance;
+        }
+
+        private object? _lastSelected;
+        private int _lastSelectedIndex;
+
+        // Removing the shown slide leaves the list with no selection and the editor blank: show its neighbour.
+        private void KeepASlideSelected()
+        {
+            if (Thumbstrip.SelectedIndex >= 0)
+            {
+                _lastSelected = Thumbstrip.SelectedItem;
+                _lastSelectedIndex = Thumbstrip.SelectedIndex;
+                return;
+            }
+
+            if (_lastSelected == null) return;
+
+            // posted: the list is still changing
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (Thumbstrip.SelectedIndex >= 0 || Thumbstrip.ItemCount == 0) return;
+
+                // still there if it was only moved
+                var at = Thumbstrip.Items.IndexOf(_lastSelected);
+                SelectItem(at >= 0 ? at : Math.Min(_lastSelectedIndex, Thumbstrip.ItemCount - 1));
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
         }
 
         private void SetupDnd()
@@ -349,6 +384,111 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
                         "Duplicate Slide", regenerate: false);
                 }
             }
+        }
+
+        // Any layout of any of the playlist's themes, onto the right-clicked slide. In the slide block window the apply
+        // is a step of that window's history; in a playlist group's editor, of the slide's own history in this window,
+        // like every other edit of its content made here.
+        private void SlideMenu_OnOpened(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not ContextMenu menu) return;
+            var parent = menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "ApplyLayout"));
+            if (parent == null) return;
+
+            // One menu is shared by every thumbnail: its DataContext is the slide it was opened on. That is only
+            // so once it is open; during Opening it is still the previous one's (or null).
+            var slide = (menu.DataContext as MediaGroupItem.SlideItem)?.SlideData;
+            var blockWindow = TopLevel.GetTopLevel(this) as SlideBlockEditorWindow;
+            parent.IsVisible = slide != null && (blockWindow != null || IsPlaylistGroup);
+            if (!parent.IsVisible || slide == null) return;
+
+            var themes = Globals.Instance.MainViewModel?.Playlist?.Designs.ToList() ?? new List<BaseSlideTheme>();
+            parent.Items.Clear();
+            foreach (var theme in ThemePickerItems.GroupOrder.SelectMany(type => themes.Where(t => t.Type == type)))
+            {
+                parent.Items.Add(ThemeLayoutMenu.Heading(theme.Name));
+                foreach (var kind in ThemeLayoutDrafts.KindsOf(theme.Type))
+                {
+                    var tile = ThemeLayoutMenu.Tile(theme, kind, SlideThemeDesigner.TabHeader(kind));
+                    tile.Click += (_, _) =>
+                    {
+                        if (blockWindow != null) blockWindow.ApplyTheme(theme, kind, new[] { slide });
+                        else ApplyToGroupSlide(theme, kind, slide);
+                    };
+                    parent.Items.Add(tile);
+                }
+            }
+
+            if (parent.Items.Count == 0)
+                parent.Items.Add(new MenuItem { Header = SlideBlockEditorWindow.NoThemes, IsEnabled = false });
+        }
+
+        private bool IsPlaylistGroup =>
+            DataContext is MediaGroupItemInstance and not SlideBlockItemInstance and not SlideBlockEditingInstance;
+
+        private void ApplyToGroupSlide(BaseSlideTheme theme, ThemeLayoutKind kind, CustomSlide slide)
+        {
+            if (DataContext is not MediaGroupItemInstance group || TopLevel.GetTopLevel(this) is not { } window) return;
+            var item = group.Items.OfType<MediaGroupItem.SlideItem>()
+                .FirstOrDefault(i => ReferenceEquals(i.SlideData, slide));
+            if (item == null) return;
+
+            // commit what is being typed, so it is part of the "before" state
+            foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.EndEditing();
+            CustomSlideEditHistories.CommitInlineEdits(new[] { slide });
+
+            if (SlideThemeApplier.FindBody(slide, kind) != null)
+            {
+                try
+                {
+                    // pictures are copied before the slide is touched
+                    var layout = SlideThemeApply.LocalisedLayout(theme, kind,
+                        Globals.Instance.AppPreferences?.MediaLibraryPath);
+                    var history = CustomSlideEditHistories.Get(window, slide);
+                    var before = SlideSnapshot.Of(slide);
+                    using (history.BeginBatch("Apply Theme")) SlideThemeApplier.Apply(slide, layout, kind);
+                    if (!before.Equals(SlideSnapshot.Of(slide))) group.NotifySlideContentChanged();
+                }
+                catch (Exception ex) when (ex is MediaLibraryNotConfiguredException or IOException
+                                               or UnauthorizedAccessException)
+                {
+                    Log.Error(ex, "Could not apply theme {Theme}", theme.Name);
+                    MessageBus.Current.SendMessage(new MessageWindowViewModel
+                        { Title = "Couldn't apply the theme", Content = ex.Message });
+                }
+            }
+
+            // show the slide and leave the focus on its thumbnail, so that Ctrl+Z takes this back
+            Thumbstrip.SelectedItem = item;
+            Thumbstrip.ContainerFromIndex(Thumbstrip.SelectedIndex)?.Focus();
+        }
+
+        /// <summary>
+        /// Ctrl+Z / Ctrl+Y with the focus on the thumbnails of a playlist group: the shown slide's history, as with the
+        /// focus in its editor. (The slide block window has one history and handles these keys itself.)
+        /// </summary>
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.Handled || !IsPlaylistGroup) return;
+            if (TopLevel.GetTopLevel(this) is not { } window || window is SlideBlockEditorWindow) return;
+            if (window.FocusManager?.GetFocusedElement() is TextBox) return;
+            if (Thumbstrip.SelectedItem is not MediaGroupItem.SlideItem { SlideData: var slide }) return;
+
+            var ctrl = (e.KeyModifiers & KeyModifiers.Control) != 0;
+            var shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+            var alt = (e.KeyModifiers & KeyModifiers.Alt) != 0;
+            if (!ctrl || alt) return;
+
+            var undo = e.Key == Key.Z && !shift;
+            var redo = e.Key == Key.Y || (e.Key == Key.Z && shift);
+            if (!undo && !redo) return;
+
+            e.Handled = true;
+            if (this.GetVisualDescendants().OfType<CustomSlideEditor>().Any(x => x.IsGestureOpen)) return;
+            var stack = CustomSlideEditHistories.Get(window, slide).Stack;
+            if (undo) stack.Undo();
+            else stack.Redo();
         }
 
         private void RemoveItem_OnClick(object? sender, RoutedEventArgs e)

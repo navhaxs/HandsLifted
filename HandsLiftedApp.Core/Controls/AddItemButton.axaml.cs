@@ -4,6 +4,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using HandsLiftedApp.Controls;
+using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Models.PlaylistActions;
 using ReactiveUI.Reactive;
@@ -116,6 +119,13 @@ namespace HandsLiftedApp.Core.Controls
 
             void DragOver(object? sender, DragEventArgs e)
             {
+                // a design goes onto items, not between them
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                {
+                    e.DragEffects = DragDropEffects.None;
+                    return;
+                }
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
@@ -125,10 +135,20 @@ namespace HandsLiftedApp.Core.Controls
                     e.DragEffects = e.DragEffects & (DragDropEffects.Copy);
                 }
 
+                // A dragged slide becomes a new group here: refused (no highlight) if it can't leave its group.
+                var slide = e.DataTransfer.TryGetValue(SlideDragDropCustomDataFormat.Format);
+                if (slide != null &&
+                    !SlideMoveService.CanExtract(Globals.Instance.MainViewModel.Playlist, slide.SourceItemUUID))
+                {
+                    e.DragEffects = DragDropEffects.None;
+                    return;
+                }
+
                 this.Background = SolidColorBrush.Parse("Red");
 
-                // Only allow if the dragged data contains text or filenames.
-                if (!e.DataTransfer.Contains(DataFormat.Text)
+                // Otherwise only allow if the dragged data contains text or filenames.
+                if (slide == null
+                    && !e.DataTransfer.Contains(DataFormat.Text)
                     && !e.DataTransfer.Contains(DataFormat.File)
                     && !e.DataTransfer.Contains(CustomFormat))
                     e.DragEffects = DragDropEffects.None;
@@ -139,8 +159,17 @@ namespace HandsLiftedApp.Core.Controls
                 this.Background = SolidColorBrush.Parse("Transparent");
             }
 
+            // DragEnter, not DragOver, is raised on reaching a new child
+            void DragEnter(object? sender, DragEventArgs e)
+            {
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                    e.DragEffects = DragDropEffects.None;
+            }
+
             async void Drop(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
@@ -150,7 +179,17 @@ namespace HandsLiftedApp.Core.Controls
                     e.DragEffects = e.DragEffects & (DragDropEffects.Copy);
                 }
 
-                if (e.DataTransfer.Contains(DataFormat.Text))
+                if (e.DataTransfer.TryGetValue(SlideDragDropCustomDataFormat.Format) is { } slide)
+                {
+                    MessageBus.Current.SendMessage(new MoveSlideCommand()
+                    {
+                        SourceItemUUID = slide.SourceItemUUID,
+                        SourceSlideIndex = slide.SourceSlideIndex,
+                        SourceSlideIndices = slide.SourceSlideIndices,
+                        DestItemInsertIndex = ItemInsertIndex ?? Globals.Instance.MainViewModel.Playlist.Items.Count
+                    });
+                }
+                else if (e.DataTransfer.Contains(DataFormat.Text))
                 {
                     _dropState.Text = e.DataTransfer.TryGetText();
                 }
@@ -201,6 +240,7 @@ namespace HandsLiftedApp.Core.Controls
 
             AddHandler(DragDrop.DropEvent, Drop);
             AddHandler(DragDrop.DragOverEvent, DragOver);
+            AddHandler(DragDrop.DragEnterEvent, DragEnter);
             AddHandler(DragDrop.DragLeaveEvent, DragLeave);
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Reactive.Linq;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Data.Models.Items;
@@ -14,12 +15,17 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
     public sealed class SlideBlockEditorViewModel : ReactiveObject, IDisposable
     {
         private readonly SlideBlockEditingInstance _editing;
+        private readonly IDisposable _slidesReplaced;
 
         public SlideBlockEditorViewModel(SlideBlockItem block)
         {
             Block = block;
             UndoStack = new UndoStack();
             _editing = new SlideBlockEditingInstance(block, UndoStack);
+
+            // Every step here is about the slides in this list. Should the list itself be replaced, undoing onto the
+            // old slides would seem to do nothing. (WhenAnyValue is by reference: in-place edits do not count.)
+            _slidesReplaced = _editing.WhenAnyValue(i => i.Items).Skip(1).Subscribe(_ => UndoStack.Clear());
         }
 
         public SlideBlockItem Block { get; }
@@ -30,6 +36,7 @@ namespace HandsLiftedApp.Core.ViewModels.Editor
 
         public void Dispose()
         {
+            _slidesReplaced.Dispose();
             _editing.Dispose();
             Globals.Instance.SlideBlockIndex.SaveNow(Block.UUID);
         }

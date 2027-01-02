@@ -254,6 +254,7 @@
                         BorderThickness="1"
                         Classes="item-border"
                         CornerRadius="6"
+                        DragDrop.AllowDrop="True"
                         Margin="14">
                         <Border.Styles>
                             <Style Selector="Border.item-border">
@@ -290,7 +291,7 @@
 
                         <StackPanel>
                             <!--  Header  -->
-                            <Grid>
+                            <Grid x:Name="ItemHeaderArea">
                             <DockPanel
                                 Background="Transparent"
                                 ContextMenu="{StaticResource ItemContextMenu}"

@@ -193,9 +193,9 @@ public class PortableAssetCopierTests
     {
         var image = WriteSourceFile("photo.jpg", "photo-bytes");
 
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(image, null));
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             PortableAssetCopier.ResolveOrCopyIntoMediaLibrary(image, ""));
     }
 
@@ -312,11 +312,11 @@ public class PortableAssetCopierTests
     {
         var image = WriteSourceFile("photo.png", "png-bytes");
 
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             PortableAssetCopier.ResolveOrCopyIntoPastedFolder(image, null));
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             PortableAssetCopier.ResolveOrCopyIntoPastedFolder(image, ""));
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             PortableAssetCopier.ResolveOrCopyIntoPastedFolder(image, @"relative\library"));
     }
 
@@ -355,7 +355,7 @@ public class PortableAssetCopierTests
         var library = MakeLibrary();
         var attempts = 0;
 
-        Assert.ThrowsException<IOException>(() => PortableAssetCopier.SavePastedImage(new byte[] { 1 }, library, FixedNow,
+        Assert.ThrowsExactly<IOException>(() => PortableAssetCopier.SavePastedImage(new byte[] { 1 }, library, FixedNow,
             (stream, bytes) =>
             {
                 attempts++;
@@ -377,16 +377,16 @@ public class PortableAssetCopierTests
         for (var n = 2; n <= 1000; n++)
             File.WriteAllBytes(Path.Combine(dir, $"Pasted 2026-11-22 14-05-31 ({n}).png"), new byte[] { 1 });
 
-        Assert.ThrowsException<IOException>(() => PortableAssetCopier.SavePastedImage(new byte[] { 2 }, library, FixedNow));
+        Assert.ThrowsExactly<IOException>(() => PortableAssetCopier.SavePastedImage(new byte[] { 2 }, library, FixedNow));
         Assert.AreEqual(1000, Directory.GetFiles(dir).Length, "nothing added");
     }
 
     [TestMethod]
     public void SavePastedImage_NotConfigured_Throws_AndWritesNothing()
     {
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             PortableAssetCopier.SavePastedImage(new byte[] { 1 }, null, FixedNow));
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             PortableAssetCopier.SavePastedImage(new byte[] { 1 }, @"relative\library", FixedNow));
         Assert.IsFalse(Directory.Exists(Path.Combine(Environment.CurrentDirectory, @"relative\library")));
     }

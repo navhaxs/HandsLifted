@@ -5,6 +5,10 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using HandsLiftedApp.Behaviours;
+using HandsLiftedApp.Controls;
+using HandsLiftedApp.Core.Models.Library;
+using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Models.PlaylistActions;
 using HandsLiftedApp.Models.UI;
@@ -69,6 +73,44 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 DragDropEffects.Copy);
         }
 
+        // the row showing a design overlay
+        private Control? _designTarget;
+
+        private void ClearDesignOverlay()
+        {
+            if (_designTarget != null) DesignDropOverlay.Clear(_designTarget);
+            _designTarget = null;
+        }
+
+        // A dragged design goes onto the item whose row is under the pointer. It never inserts anything.
+        private void HandleDesignDrag(DragEventArgs e, DesignDragData dragged, bool drop)
+        {
+            e.Handled = true;
+            var playlist = Globals.Instance.MainViewModel.Playlist;
+            var row = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+            var theme = playlist.Designs.FirstOrDefault(t => t.Id == dragged.ThemeId);
+            var item = row?.DataContext as Item;
+            var plan = theme != null && item != null ? DesignDrop.Plan(theme, item) : null;
+
+            if (drop || plan == null || row != _designTarget) ClearDesignOverlay();
+
+            if (plan == null)
+            {
+                e.DragEffects = DragDropEffects.None;
+                return;
+            }
+
+            e.DragEffects &= DragDropEffects.Copy;
+            if (drop)
+            {
+                DesignDropApply.Execute(playlist, item!, theme!, plan);
+                return;
+            }
+
+            _designTarget = row;
+            DesignDropOverlay.Show(row!, plan.Text);
+        }
+
         private bool _ignoreNextSelection;
 
         private void ListBox_PointerPressedPreview(object? sender, PointerPressedEventArgs e)
@@ -107,18 +149,18 @@ namespace HandsLiftedApp.Core.Controls.Navigation
         {
             void Calculate(object? sender, DragEventArgs e)
             {
-                var point = e.GetPosition(sender as Control);
-
                 var containers = listBox.GetRealizedContainers();
                 if (containers.Count() == 0)
                 {
                     lastHoveredIndex = -1;
                     return;
                 }
+                // containers' Bounds are relative to the items panel, which moves when the outline is scrolled
+                var panelPoint = e.GetPosition(listBox.ItemsPanelRoot);
                 var found = listBox.GetRealizedContainers().LastOrDefault(
                     (Func<Control, bool>)(container =>
                     {
-                        return point.Y >= container.Bounds.Top && point.Y <= container.Bounds.Bottom;
+                        return panelPoint.Y >= container.Bounds.Top && panelPoint.Y <= container.Bounds.Bottom;
                     }), listBox.GetRealizedContainers().Last());
                 int foundIndex = listBox.IndexFromContainer(found);
 
@@ -137,6 +179,12 @@ namespace HandsLiftedApp.Core.Controls.Navigation
 
             void DragOver(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
+                {
+                    HandleDesignDrag(e, design, drop: false);
+                    return;
+                }
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
@@ -146,8 +194,18 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                     e.DragEffects = e.DragEffects & (DragDropEffects.Copy);
                 }
 
-                // Only allow if the dragged data contains text or filenames.
-                if (!e.DataTransfer.Contains(DataFormat.Text)
+                // A dragged slide becomes a new group at the gap: refused (no indicator) if it can't leave its group.
+                if (e.DataTransfer.TryGetValue(SlideDragDropCustomDataFormat.Format) is { } slide)
+                {
+                    if (!SlideMoveService.CanExtract(Globals.Instance.MainViewModel.Playlist, slide.SourceItemUUID))
+                    {
+                        e.DragEffects = DragDropEffects.None;
+                        clearLastAdornerLayer();
+                        return;
+                    }
+                }
+                // Otherwise only allow if the dragged data contains text or filenames.
+                else if (!e.DataTransfer.Contains(DataFormat.Text)
                     && !e.DataTransfer.Contains(DataFormat.File)) {
                     //&& !e.Data.Contains(CustomFormat))
                     e.DragEffects = DragDropEffects.None;
@@ -165,8 +223,21 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 InsertIndicator.Show(lastAdornerElement, drawBottomEdge);
             }
 
+            // Avalonia raises this, not DragOver, as the pointer reaches another control
+            void DragEnter(object? sender, DragEventArgs e)
+            {
+                if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
+                    HandleDesignDrag(e, design, drop: false);
+            }
+
             void Drop(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
+                {
+                    HandleDesignDrag(e, design, drop: true);
+                    return;
+                }
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
@@ -185,10 +256,30 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 }
 
                 clearLastAdornerLayer();
+
+                if (e.DataTransfer.TryGetValue(SlideDragDropCustomDataFormat.Format) is { } slide)
+                {
+                    MessageBus.Current.SendMessage(new MoveSlideCommand()
+                    {
+                        SourceItemUUID = slide.SourceItemUUID,
+                        SourceSlideIndex = slide.SourceSlideIndex,
+                        SourceSlideIndices = slide.SourceSlideIndices,
+                        DestItemInsertIndex = lastHoveredIndex != -1
+                            ? lastHoveredIndex
+                            : Globals.Instance.MainViewModel.Playlist.Items.Count
+                    });
+                }
             }
 
-            void DragLeave(object? sender, RoutedEventArgs e)
+            void DragLeave(object? sender, DragEventArgs e)
             {
+                ClearDesignOverlay();
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
                 clearLastAdornerLayer();
             }
 
@@ -203,6 +294,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
             }
             AddHandler(DragDrop.DropEvent, Drop);
             AddHandler(DragDrop.DragOverEvent, DragOver);
+            AddHandler(DragDrop.DragEnterEvent, DragEnter);
             AddHandler(DragDrop.DragLeaveEvent, DragLeave);
         }
 

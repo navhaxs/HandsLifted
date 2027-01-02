@@ -20,7 +20,7 @@ namespace HandsLiftedApp.Importer.FileFormatConvertTaskData
         [ProtoMember(5)]
         public string StatusMessage { get; set; }
 
-        [ProtoMember(5)]
+        [ProtoMember(6)]
         public string OutputFilePath { get; set; }
 
         public enum JobStatusEnum

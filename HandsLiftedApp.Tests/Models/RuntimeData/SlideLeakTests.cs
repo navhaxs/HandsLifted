@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Data.Models.Items;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Data.SlideTheme;
@@ -50,6 +52,18 @@ public class SlideLeakTests
     private static List<WeakReference> ScriptureItem(MainViewModel vm)
     {
         var item = new ScriptureItemInstance(vm.Playlist);
+        vm.Playlist.Items.Add(item);
+        var refs = new List<WeakReference> { new(item) };
+        vm.Playlist.Items.Remove(item);
+        vm.Playlist.UndoStack.Clear();
+        return refs;
+    }
+
+    // a removed slide block item, while the block itself stays in the library index
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static List<WeakReference> SlideBlockItem(MainViewModel vm, SlideBlockItem block)
+    {
+        var item = new SlideBlockItemInstance(vm.Playlist) { SlideBlockId = block.UUID };
         vm.Playlist.Items.Add(item);
         var refs = new List<WeakReference> { new(item) };
         vm.Playlist.Items.Remove(item);
@@ -113,6 +127,27 @@ public class SlideLeakTests
     [TestMethod]
     public Task RemovedScriptureItem_IsFreed_WhilePlaylistLives() => WithViewModel(async vm =>
         await AssertCollected(ScriptureItem(vm)));
+
+    [TestMethod]
+    public Task RemovedSlideBlockItem_IsFreed_WhileTheBlockLives() => WithViewModel(async vm =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "SlideBlockLeak_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var block = new SlideBlockItem { Title = "Confession" };
+            block.Items.Add(new MediaGroupItem.SlideItem { SlideData = new CustomSlide() });
+            Globals.Instance.SlideBlockIndex.Register(block, Path.Combine(dir, "c.slideblock.xml"), dir);
+
+            await AssertCollected(SlideBlockItem(vm, block));
+
+            GC.KeepAlive(block);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    });
 
     [TestMethod]
     public Task LiveSongSlide_StillReRendersOnThemeEdit_AfterGarbageCollection() => WithViewModel(async vm =>

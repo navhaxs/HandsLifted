@@ -399,7 +399,7 @@ public class ThemePickerItemsTests
         Assert.IsTrue(list.IsReadOnly);
         Assert.AreEqual(1, list.IndexOf(list[1]));
         Assert.IsTrue(list.Contains(list[0]));
-        Assert.ThrowsException<NotSupportedException>(() => list.Add(null));
+        Assert.ThrowsExactly<NotSupportedException>(() => list.Add(null));
     });
 
     /// <summary>Raises a single Reset for a whole replacement, like a library reload does.</summary>

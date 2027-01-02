@@ -468,8 +468,8 @@ namespace HandsLiftedApp.Tests.Models.Library
         [TestMethod]
         public void Fixed_InvalidN_Throws()
         {
-            Assert.ThrowsException<ArgumentOutOfRangeException>(() => ReflowMode.Fixed(1));
-            Assert.ThrowsException<ArgumentOutOfRangeException>(() => ReflowMode.Fixed(5));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ReflowMode.Fixed(1));
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ReflowMode.Fixed(5));
         }
     }
 }

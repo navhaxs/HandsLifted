@@ -121,7 +121,9 @@ namespace HandsLiftedApp.Core
                 }
                 else
                 {
-                    AppPreferences = new AppPreferencesViewModel();
+                    AppPreferences = AppPreferencesViewModel.CreateNew(Constants.DATA_DIR_OVERRIDE);
+                    if (Constants.DATA_DIR_OVERRIDE != null)
+                        Directory.CreateDirectory(AppPreferences.MediaLibraryPath!);
                 }
             }
 

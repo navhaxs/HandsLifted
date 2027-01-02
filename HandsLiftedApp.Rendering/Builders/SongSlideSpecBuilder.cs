@@ -8,6 +8,7 @@ namespace HandsLiftedApp.Rendering.Builders;
 
 public static class SongSlideSpecBuilder
 {
+    // The canvas minus the margins of a converted theme's body box.
     private const int CanvasWidth = 1920;
     private const int CanvasHeight = 1080;
     private const float HorizontalMargin = 50f;
@@ -24,29 +25,35 @@ public static class SongSlideSpecBuilder
     /// </summary>
     public static SlideRenderSpec Build(string? text, ThemeSnapshot? theme, bool hasMotionBackground)
     {
-        var bg = ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground);
+        if (theme == null)
+            return new SlideRenderSpec(ThemeBackgroundSpecBuilder.Build(theme, hasMotionBackground),
+                Array.Empty<RenderElement>());
 
-        if (theme == null || string.IsNullOrWhiteSpace(text))
-            return new SlideRenderSpec(bg, Array.Empty<RenderElement>());
+        var layout = ThemeLayouts.Resolve(theme, ThemeLayoutKind.Stanza);
+        var body = LayoutRender.BoxOrDefault(layout, theme, ThemeLayoutKind.Stanza, PlaceholderRole.Body);
 
-        var elements = BuildTextElements(text, theme);
-        return new SlideRenderSpec(bg, elements);
+        // A blank stanza still shows the layout's pictures.
+        var elements = LayoutRender.Compose(layout,
+            p => ReferenceEquals(p, body) && !string.IsNullOrWhiteSpace(text)
+                ? BuildTextElements(text, p)
+                : Array.Empty<RenderElement>(),
+            body);
+        return new SlideRenderSpec(ThemeBackgroundSpecBuilder.Build(layout, hasMotionBackground), elements);
     }
 
-    private static IReadOnlyList<RenderElement> BuildTextElements(string text, ThemeSnapshot theme)
+    private static IReadOnlyList<RenderElement> BuildTextElements(string text, PlaceholderItem box)
     {
         var rawLines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
-        using var typeface = theme.CreateTypeface();
-        float maxWidth = CanvasWidth - 2 * HorizontalMargin;
+        using var typeface = LayoutRender.CreateTypeface(box);
+        float maxWidth = box.Rect.Width;
 
-        float effectiveFontSize = theme.FontSize;
-        float effectiveLineHeight = theme.LineHeight;
-        if (theme.AutofitEnabled)
+        float effectiveFontSize = box.FontSize;
+        float effectiveLineHeight = box.Style.LineHeight;
+        if (box.Style.AutofitMinRatio > 0)
         {
-            float maxHeight = CanvasHeight - 2 * VerticalMargin;
             (effectiveFontSize, effectiveLineHeight) =
-                ComputeAutofitSize(rawLines, theme, typeface, maxWidth, maxHeight);
+                ComputeAutofitSize(rawLines, box, typeface, maxWidth, box.Rect.Height);
         }
 
         using var measureFont = new SKFont(typeface, effectiveFontSize);
@@ -92,47 +99,43 @@ public static class SongSlideSpecBuilder
 
         float lineHeight = effectiveLineHeight;
         float totalHeight = displayLines.Count * lineHeight;
-        float startY = (CanvasHeight - totalHeight) / 2f;
-        var color = theme.TextColor;
+        float startY = LayoutRender.Top(box, totalHeight);
+        var color = box.Style.Foreground;
 
         var result = new List<RenderElement>(displayLines.Count);
         for (int i = 0; i < displayLines.Count; i++)
         {
             string line = displayLines[i];
             float textWidth = measurePaint.MeasureText(line);
-            float x = theme.TextAlign switch
-            {
-                TextAlign.Right => CanvasWidth - textWidth - HorizontalMargin,
-                TextAlign.Left  => HorizontalMargin,
-                _               => (CanvasWidth - textWidth) / 2f, // Center / Justify
-            };
+            float x = LayoutRender.X(box, textWidth);
             float y = startY + i * lineHeight;
             var bounds = new SKRect(x, y, x + textWidth, y + lineHeight);
 
             // Create a fresh SKTypeface per element (the measurement typeface is disposed above)
-            var elemTypeface = theme.CreateTypeface();
-            result.Add(new TextLineElement(line, bounds, elemTypeface, effectiveFontSize, color, theme.Shadow));
+            var elemTypeface = LayoutRender.CreateTypeface(box);
+            result.Add(new TextLineElement(line, bounds, elemTypeface, effectiveFontSize, color, box.Style.Shadow,
+                box.Style.Underline));
         }
         return result;
     }
 
     private static (float FontSize, float LineHeight) ComputeAutofitSize(
-        string[] rawLines, ThemeSnapshot theme, SKTypeface typeface, float maxWidth, float maxHeight)
+        string[] rawLines, PlaceholderItem box, SKTypeface typeface, float maxWidth, float maxHeight)
     {
-        float floor = theme.FontSize * theme.AutofitMinFontSizeRatio;
+        float floor = box.FontSize * box.Style.AutofitMinRatio;
         const float step = 4f;
 
-        for (float candidate = theme.FontSize; candidate > floor; candidate -= step)
+        for (float candidate = box.FontSize; candidate > floor; candidate -= step)
         {
             if (FitsAt(candidate))
-                return (candidate, candidate * theme.LineHeightEm);
+                return (candidate, candidate * box.LineHeightEm);
         }
 
-        return (floor, floor * theme.LineHeightEm);
+        return (floor, floor * box.LineHeightEm);
 
         bool FitsAt(float size)
         {
-            float candidateLineHeight = size * theme.LineHeightEm;
+            float candidateLineHeight = size * box.LineHeightEm;
             if (rawLines.Length * candidateLineHeight > maxHeight)
                 return false;
 

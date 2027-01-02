@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -12,8 +13,11 @@ using Avalonia.Threading;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.ViewModels;
+using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Core.Views.Setup;
+using HandsLiftedApp.Views.App;
 using ReactiveUI.Reactive;
+using Serilog;
 
 namespace HandsLiftedApp.Core.Views
 {
@@ -101,10 +105,23 @@ namespace HandsLiftedApp.Core.Views
         {
             if (sender is Control { DataContext: WelcomeWindowViewModel.RecentPlaylistEntry recentPlaylistEntry })
             {
-                _openMainOnClose = true;
-                MessageBus.Current.SendMessage(new LoadPlaylistAction() { FilePath = recentPlaylistEntry.FilePath, IsStartupLoad = true });
-                Close();
+                OpenPlaylist(recentPlaylistEntry.FilePath);
             }
+        }
+
+        private void OpenPlaylist(string filePath, Action? onCancelled = null)
+        {
+            _openMainOnClose = true;
+
+            // Shown over the main window, the current playlist may have unsaved changes, so this is an
+            // ordinary load with its save prompt. Close first so the prompt is not stacked on this dialog.
+            var isStartupLoad = Owner is not MainWindow;
+            if (!isStartupLoad) Close();
+
+            MessageBus.Current.SendMessage(new LoadPlaylistAction()
+                { FilePath = filePath, IsStartupLoad = isStartupLoad, OnCancelled = onCancelled });
+
+            if (isStartupLoad) Close();
         }
 
         private void NewClicked(object? sender, RoutedEventArgs e)
@@ -146,7 +163,7 @@ namespace HandsLiftedApp.Core.Views
             var inputFile = files[0].Path.LocalPath;
 
             var startFolder = await StorageProvider.TryGetFolderFromPathAsync(
-                System.IO.Path.GetDirectoryName(inputFile) ?? "");
+                Path.GetDirectoryName(inputFile) ?? "");
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
                 Title = "Select the folder to save into",
@@ -181,10 +198,7 @@ namespace HandsLiftedApp.Core.Views
             });
             if (files.Count >= 1)
             {
-                var filePath = files[0].Path.LocalPath;
-                _openMainOnClose = true;
-                MessageBus.Current.SendMessage(new LoadPlaylistAction() { FilePath = filePath, IsStartupLoad = true });
-                Close();
+                OpenPlaylist(files[0].Path.LocalPath);
             }
         }
 
@@ -200,6 +214,45 @@ namespace HandsLiftedApp.Core.Views
         private void RecentPlaylistButton_ContextRequested(object? sender, ContextRequestedEventArgs e)
         {
             _contextMenuEntry = (sender as Control)?.DataContext as WelcomeWindowViewModel.RecentPlaylistEntry;
+
+            if (sender is not Button { ContextMenu: { } menu } row) return;
+            row.Classes.Add("menu-open");
+
+            void OnMenuClosed(object? s, RoutedEventArgs args)
+            {
+                menu.Closed -= OnMenuClosed;
+                row.Classes.Remove("menu-open");
+            }
+
+            menu.Closed += OnMenuClosed;
+        }
+
+        private async void UseAsTemplate_Clicked(object? sender, RoutedEventArgs e)
+        {
+            var entry = _contextMenuEntry;
+            if (entry is null) return;
+
+            var dialog = new RenameDialog(entry.FileName, "New playlist from template", "Create")
+            {
+                Validate = title => PlaylistTemplateService.Validate(entry.FilePath, title)
+            };
+            await dialog.ShowDialog(this);
+            if (dialog.ResultName is not { } newTitle) return;
+
+            try
+            {
+                var filePath = PlaylistTemplateService.Create(entry.FilePath, newTitle);
+                OpenPlaylist(filePath, onCancelled: () => File.Delete(filePath));
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to create a playlist from template {FilePath}", entry.FilePath);
+                await new MessageWindow
+                {
+                    DataContext = new MessageWindowViewModel()
+                        { Title = "Failed to create new playlist :(", Content = ex.Message }
+                }.ShowDialog(this);
+            }
         }
 
         private void OpenFileLocation_Clicked(object? sender, RoutedEventArgs e)

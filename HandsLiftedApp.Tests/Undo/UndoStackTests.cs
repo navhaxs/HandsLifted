@@ -116,7 +116,7 @@ public class UndoStackTests
     {
         var stack = new UndoStack();
 
-        Assert.ThrowsException<InvalidOperationException>(() => stack.Execute(new ThrowingDoAction()));
+        Assert.ThrowsExactly<InvalidOperationException>(() => stack.Execute(new ThrowingDoAction()));
 
         Assert.IsFalse(stack.CanUndo);
     }

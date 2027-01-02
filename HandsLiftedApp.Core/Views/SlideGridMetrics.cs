@@ -23,10 +23,17 @@ public static class SlideGridMetrics
     public const double ExtraWidth = 2 * ItemMargin;
     public const double ExtraHeight = LabelStripHeight + 2 * ItemMargin;
 
-    /// <summary>ListBox padding (8) + panel margin (8) + scrollbar allowance (16).</summary>
-    public const double PanelInsetWidth = 8 + 8 + 16;
+    /// <summary>Padding inside the slide grid's ListBox (from its theme).</summary>
+    public const double ListBoxPadding = 4;
 
-    private const double MinNotch = 10;
+    /// <summary>Margin (14) + border (1) of the item card around the grid, per side (ItemSlidesView.axaml).</summary>
+    public const double CardInsetX = 15;
+
+    /// <summary>Card inset + ListBox padding + panel margin (both sides) + scrollbar width (18).</summary>
+    public const double PanelInsetWidth = 2 * CardInsetX + 2 * ListBoxPadding + 2 * PanelMarginX + 18;
+
+    /// <summary>Smallest slot width (DIPs) the slider offers; smaller thumbnails are too small to read.</summary>
+    public const double MinSlotWidth = 140;
 
     /// <summary>Most columns the slider can reach (leaves room for ultrawide monitors).</summary>
     public const int DefaultMaxColumns = 20;
@@ -34,7 +41,8 @@ public static class SlideGridMetrics
     /// <summary>
     /// Ascending notch multipliers (0-100 scale), one per column count 1..maxColumns. Each notch is the
     /// item width at which the panel (columns = (W + Spacing) / (itemWidth + Spacing)) fits exactly c
-    /// columns. Callers pass the panel width (already minus PanelInsetWidth).
+    /// columns. Callers pass the panel width (already minus PanelInsetWidth). A column count whose
+    /// item width would be under MinSlotWidth gets no notch.
     /// </summary>
     public static double[] ColumnNotches(double availableWidth, double itemWidth, int maxColumns = DefaultMaxColumns)
     {
@@ -45,29 +53,13 @@ public static class SlideGridMetrics
             // Nudge down by a tiny relative epsilon so floating-point rounding at the exact fit
             // can never push the panel's quotient just under c (which would give c-1 columns).
             var notch = width / itemWidth * 100 * (1 - 1e-9);
-            if (notch < MinNotch) continue;
+            if (width < MinSlotWidth) continue;
             if (notches.Count > 0 && Math.Abs(notches[^1] - notch) < 1e-9) continue;
             notches.Add(notch);
         }
         if (notches.Count == 0)
-            notches.Add(Math.Max(MinNotch, availableWidth / itemWidth * 100 * (1 - 1e-9)));
+            notches.Add(Math.Max(1, availableWidth) / itemWidth * 100 * (1 - 1e-9));
         return notches.ToArray();
-    }
-
-    /// <summary>Adjacent notch in direction +1/-1 from value; the nearest end if none; value if no notches.</summary>
-    public static double NextNotch(double[] notches, double value, int direction)
-    {
-        if (notches.Length == 0) return value;
-        const double tol = 0.001;
-        if (direction > 0)
-        {
-            foreach (var n in notches)
-                if (n > value + tol) return n;
-            return notches[^1];
-        }
-        for (int i = notches.Length - 1; i >= 0; i--)
-            if (notches[i] < value - tol) return notches[i];
-        return notches[0];
     }
 
     public static double NearestNotch(double[] notches, double value)

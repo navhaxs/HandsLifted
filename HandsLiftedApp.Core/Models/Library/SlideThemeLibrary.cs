@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reactive.Subjects;
 using Avalonia.Threading;
+using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Utils;
@@ -116,6 +117,7 @@ namespace HandsLiftedApp.Core.Models.Library
             var media = _mediaLibraryPath();
             theme.BackgroundGraphicFilePath = ToAbsolute(theme.BackgroundGraphicFilePath, media);
             theme.DefaultMotionBackgroundVideoPath = ToAbsolute(theme.DefaultMotionBackgroundVideoPath, media);
+            RewriteLayoutPaths(theme, path => ToAbsolute(path, media));
 
             Themes.Add(theme);
             Attach(theme, file);
@@ -255,7 +257,21 @@ namespace HandsLiftedApp.Core.Models.Library
             var media = _mediaLibraryPath();
             copy.BackgroundGraphicFilePath = ToStored(copy.BackgroundGraphicFilePath, media);
             copy.DefaultMotionBackgroundVideoPath = ToStored(copy.DefaultMotionBackgroundVideoPath, media);
+            RewriteLayoutPaths(copy, path => ToStored(path, media)); // CopyFrom copies the layouts deeply
             return SlideThemeXmlSerializer.TrySerializeToBytes(copy, out var bytes) ? bytes : null;
+        }
+
+        private static void RewriteLayoutPaths(BaseSlideTheme theme, Func<string?, string?> rewrite)
+        {
+            foreach (var (_, layout) in theme.LayoutSlides())
+            {
+                if (layout == null) continue;
+                foreach (var slot in CustomSlidePaths.Slots(layout))
+                {
+                    var path = slot.Get();
+                    if (!string.IsNullOrEmpty(path)) slot.Set(rewrite(path));
+                }
+            }
         }
 
         private static bool IsAvares(string path) => path.StartsWith("avares://", StringComparison.OrdinalIgnoreCase);
