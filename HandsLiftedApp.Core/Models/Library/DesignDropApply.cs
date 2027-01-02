@@ -11,6 +11,7 @@ using HandsLiftedApp.Core.Views.Editors;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 using ReactiveUI;
 using Serilog;
 
@@ -74,8 +75,24 @@ public static class DesignDropApply
         if (window?.DataContext is SlideBlockEditorViewModel)
             return window.ApplyTheme(theme, kind, InWindow(window.AllSlides(), item, plan.Slides)) > 0;
 
-        return SlideThemeApply.Execute(playlist.UndoStack, plan.Slides, theme, kind,
-            Globals.Instance.AppPreferences?.MediaLibraryPath) > 0;
+        if (Edit(theme, kind, plan.Slides) is not var (targets, edit)) return false;
+
+        var step = BlockLayoutAction.Run(item, targets, edit);
+        if (step == null) return false;
+
+        playlist.UndoStack.Record(step);
+        return true;
+    }
+
+    // Null if none of the slides can take the layout. Pictures are copied once, before any slide is touched.
+    private static (IReadOnlyList<CustomSlide>, Action<CustomSlide>)? Edit(BaseSlideTheme theme, ThemeLayoutKind kind,
+        IReadOnlyList<CustomSlide> slides)
+    {
+        var targets = slides.Where(s => SlideThemeApplier.FindBody(s, kind) != null).ToList();
+        if (targets.Count == 0) return null;
+
+        var layout = SlideThemeApply.LocalisedLayout(theme, kind, Globals.Instance.AppPreferences?.MediaLibraryPath);
+        return (targets, s => SlideThemeApplier.Apply(s, layout, kind));
     }
 
     // The window normally holds the same slide objects. If not, they are matched by position.
@@ -94,13 +111,9 @@ public static class DesignDropApply
     private static bool ApplyToGroup(PlaylistInstance playlist, MediaGroupItemInstance group, BaseSlideTheme theme,
         DesignDropPlan plan)
     {
-        var kind = plan.Kind!.Value;
-        var targets = plan.Slides.Where(s => SlideThemeApplier.FindBody(s, kind) != null).ToList();
-        if (targets.Count == 0) return false;
+        if (Edit(theme, plan.Kind!.Value, plan.Slides) is not var (targets, edit)) return false;
 
-        // pictures are copied once, before any slide is touched
-        var layout = SlideThemeApply.LocalisedLayout(theme, kind, Globals.Instance.AppPreferences?.MediaLibraryPath);
-        var step = GroupLayoutAction.Run(playlist, group, targets, s => SlideThemeApplier.Apply(s, layout, kind));
+        var step = GroupLayoutAction.Run(playlist, group, targets, edit);
         if (step == null) return false;
 
         playlist.UndoStack.Record(step);

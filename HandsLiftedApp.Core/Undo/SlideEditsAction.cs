@@ -39,7 +39,7 @@ namespace HandsLiftedApp.Core.Undo
     /// fact (see <see cref="Run"/>), not executed. Slides are held by reference: undoing a slide delete in a group
     /// puts the same object back.
     /// </summary>
-    internal sealed class SlideEditsAction : IUndoableAction
+    internal sealed class SlideEditsAction : IUndoableAction, ISlideRewrite
     {
         private sealed class Change
         {
@@ -57,6 +57,8 @@ namespace HandsLiftedApp.Core.Undo
         }
 
         public string Description { get; }
+
+        public bool Rewrites(CustomSlide slide) => _changes.Exists(c => ReferenceEquals(c.Slide, slide));
 
         /// <summary>
         /// Applies <paramref name="edit"/> to each slide it would change; null if there are none. A slide is left

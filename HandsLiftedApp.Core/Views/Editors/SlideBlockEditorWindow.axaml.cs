@@ -217,6 +217,17 @@ namespace HandsLiftedApp.Core.Views.Editors
             Reflow.CommitAll();
         }
 
+        /// <summary>
+        /// The playlist's history has just written these slides. Steps here that would write their old content back
+        /// are dropped (as a slide's own history is, see <c>ExternalSlideEdit</c>).
+        /// </summary>
+        internal void OnSlidesRewritten(IReadOnlyList<CustomSlide> slides)
+        {
+            if (DataContext is not SlideBlockEditorViewModel vm) return;
+            vm.UndoStack.DiscardSteps(a => a is ISlideRewrite r && slides.Any(r.Rewrites));
+            _reflowVm?.Refresh();
+        }
+
         internal const string NoThemes = "No themes in this playlist";
 
         // A preview per theme of the layout that would be applied, grouped as in the theme pickers.

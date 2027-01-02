@@ -117,6 +117,84 @@ public class DesignDropApplyTests
         return (block, item);
     }
 
+    private static TextElement Body(CustomSlide slide) =>
+        slide.SlideElements.OfType<TextElement>().Single(t => t.Role == TextRole.Body);
+
+    [TestMethod]
+    public Task Group_SlideEditedSinceTheDrop_IsLeftAlone() => Run(() =>
+    {
+        var playlist = new PlaylistInstance();
+        var theme = Theme(playlist, SlideThemeType.General);
+        var group = Group(playlist);
+        var slides = SlidesOf(playlist, group.UUID);
+        playlist.UndoStack.Clear();
+        var before = Snapshots(slides);
+        Drop(playlist, group, theme);
+        var themed = Snapshots(slides);
+
+        Body(slides[0]).Text = "typo fixed";
+        Assert.IsTrue(playlist.UndoStack.Undo());
+
+        Assert.AreEqual("typo fixed", Body(slides[0]).Text);
+        Assert.AreEqual(before[1], SlideSnapshot.Of(slides[1]));
+
+        Assert.IsTrue(playlist.UndoStack.Redo());
+        Assert.AreEqual("typo fixed", Body(slides[0]).Text);
+        Assert.AreEqual(themed[1], SlideSnapshot.Of(slides[1]));
+    });
+
+    [TestMethod]
+    public Task Block_SlideEditedSinceTheDrop_IsLeftAlone() => Run(() =>
+    {
+        var playlist = new PlaylistInstance();
+        var theme = Theme(playlist, SlideThemeType.General);
+        var (block, item) = Block(playlist);
+        var slide = ((MediaGroupItem.SlideItem)block.Items[0]).SlideData;
+        playlist.UndoStack.Clear();
+        Drop(playlist, item, theme);
+
+        Body(slide).Text = "typo fixed";
+        var edited = SlideSnapshot.Of(slide);
+
+        Assert.IsTrue(playlist.UndoStack.Undo());
+        Assert.AreEqual(edited, SlideSnapshot.Of(slide));
+        Assert.IsTrue(playlist.UndoStack.Redo());
+        Assert.AreEqual(edited, SlideSnapshot.Of(slide));
+    });
+
+    [TestMethod]
+    public Task Group_RebuiltWithMultiLineText_IsStillUndone() => Run(() =>
+    {
+        var playlist = new PlaylistInstance();
+        var theme = Theme(playlist, SlideThemeType.General);
+        var group = Group(playlist);
+        var id = group.UUID;
+        ((TextElement)SlidesOf(playlist, id)[0].SlideElements[0]).Text = "one\r\ntwo";
+        playlist.UndoStack.Clear();
+        Drop(playlist, group, theme);
+
+        playlist.UndoStack.Execute(new RemovePlaylistItemAction(playlist, group));
+        playlist.UndoStack.Undo();
+        Assert.IsTrue(playlist.UndoStack.Undo());
+
+        var restored = (TextElement)SlidesOf(playlist, id)[0].SlideElements.Single();
+        Assert.AreEqual(40, restored.FontSize);
+        Assert.AreEqual(TextRole.None, restored.Role);
+    });
+
+    [TestMethod]
+    public Task Group_SameDesignAgain_ChangesAndRecordsNothing() => Run(() =>
+    {
+        var playlist = new PlaylistInstance();
+        var theme = Theme(playlist, SlideThemeType.General);
+        var group = Group(playlist);
+        Drop(playlist, group, theme);
+        playlist.UndoStack.Clear();
+
+        Assert.IsFalse(Drop(playlist, group, theme));
+        Assert.IsFalse(playlist.UndoStack.CanUndo);
+    });
+
     [TestMethod]
     public Task Link_SetsSongDesign_AsOneStep() => Run(() =>
     {

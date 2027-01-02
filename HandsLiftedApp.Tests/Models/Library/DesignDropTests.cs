@@ -172,18 +172,26 @@ public class DesignDropTests
     {
         var dir = Path.Combine(Path.GetTempPath(), "DesignDropTests_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
-        var block = new SlideBlockItem { Title = "Notices" };
-        block.Items.Add(new MediaGroupItem.SlideItem { SlideData = TextSlide() });
-        block.Items.Add(new MediaGroupItem.SlideItem { SlideData = TextSlide() });
-        Globals.Instance.SlideBlockIndex.Register(block, Path.Combine(dir, "Notices.slideblock.xml"), dir);
-        using var item = new SlideBlockItemInstance(new PlaylistInstance()) { SlideBlockId = block.UUID };
+        try
+        {
+            var block = new SlideBlockItem { Title = "Notices" };
+            block.Items.Add(new MediaGroupItem.SlideItem { SlideData = TextSlide() });
+            block.Items.Add(new MediaGroupItem.SlideItem { SlideData = TextSlide() });
+            Globals.Instance.SlideBlockIndex.Register(block, Path.Combine(dir, "Notices.slideblock.xml"), dir);
+            using var item = new SlideBlockItemInstance(new PlaylistInstance()) { SlideBlockId = block.UUID };
 
-        var plan = DesignDrop.Plan(Theme(SlideThemeType.SongTheme), item);
+            var plan = DesignDrop.Plan(Theme(SlideThemeType.SongTheme), item);
 
-        Assert.IsNotNull(plan);
-        Assert.AreEqual(DesignDropEffect.Apply, plan.Effect);
-        Assert.AreEqual(ThemeLayoutKind.Stanza, plan.Kind);
-        Assert.AreEqual("Apply \"Blue\" to 2 slides", plan.Text);
+            Assert.IsNotNull(plan);
+            Assert.AreEqual(DesignDropEffect.Apply, plan.Effect);
+            Assert.AreEqual(ThemeLayoutKind.Stanza, plan.Kind);
+            Assert.AreEqual("Apply \"Blue\" to 2 slides", plan.Text);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); }
+            catch (IOException) { } // a debounced write-through save can still land
+        }
     });
 
     [TestMethod]
