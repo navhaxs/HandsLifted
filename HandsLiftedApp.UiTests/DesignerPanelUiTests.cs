@@ -57,6 +57,9 @@ public class DesignerPanelUiTests
     private static string[] Texts(Control control) => control.GetVisualDescendants().OfType<TextBlock>()
         .Where(t => t.IsEffectivelyVisible).Select(t => t.Text!).ToArray();
 
+    private static TextBlock Name(DesignTile tile, string name) =>
+        tile.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == name);
+
     private static Rect BoundsIn(Control control, Visual root) =>
         new(control.TranslatePoint(default, root)!.Value, control.Bounds.Size);
 
@@ -89,7 +92,8 @@ public class DesignerPanelUiTests
         CollectionAssert.Contains(Texts(Tile(gallery, song)), "default (songs)");
         CollectionAssert.DoesNotContain(Texts(Tile(gallery, second)), "default (songs)");
         Assert.IsTrue(Tile(gallery, song).GetVisualDescendants().OfType<ThemePreviewImage>().Single().IsDefault);
-        Assert.AreEqual(second.Name, ToolTip.GetTip(Tile(gallery, second)));
+        Assert.AreEqual(second.Name, ToolTip.GetTip(Name(Tile(gallery, second), second.Name)));
+        Assert.IsNull(ToolTip.GetTip(Tile(gallery, second)), "a tooltip over the tile could cover the hover preview");
         main.Screenshot("design-gallery");
         main.Close();
     });
@@ -232,7 +236,7 @@ public class DesignerPanelUiTests
         var tile = Tile(gallery, song);
         Assert.AreSame(before, tile, "the tile is reused");
         CollectionAssert.Contains(Texts(tile), "Renamed");
-        Assert.AreEqual("Renamed", ToolTip.GetTip(tile));
+        Assert.AreEqual("Renamed", ToolTip.GetTip(Name(tile, "Renamed")));
         window.Close();
         main.Close();
     });

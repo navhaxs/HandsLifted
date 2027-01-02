@@ -13,6 +13,7 @@ using HandsLiftedApp.Core.Converters;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Rendering;
+using Serilog;
 
 namespace HandsLiftedApp.Core.Views.Designer;
 
@@ -32,6 +33,10 @@ public class DesignTile : UserControl
     private readonly DispatcherTimer _hoverTimer = new() { Interval = ProgressTick };
     private readonly Stopwatch _stepClock = new();
     private int _step;
+
+    private const double DragDeadzone = 6;
+    private PointerPressedEventArgs? _dragPress;
+    private Point _dragStart;
     private readonly TextBlock _name;
     private readonly StackPanel _captions = new();
 
@@ -116,7 +121,8 @@ public class DesignTile : UserControl
     internal void RefreshName()
     {
         _name.Text = Design.Name;
-        ToolTip.SetTip(this, Design.Name);
+        // on the name only: over the whole tile it could cover the hover preview
+        ToolTip.SetTip(_name, Design.Name);
     }
 
     /// <summary>The star badge and captions, by the same rules as the designer window's lists.</summary>
@@ -168,10 +174,60 @@ public class DesignTile : UserControl
         StopPreview();
     }
 
+    // ---------------- dragging ----------------
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        _dragPress = e; // the drag has to be started with the press
+        _dragStart = e.GetPosition(this);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        _dragPress = null;
+    }
+
+    protected override async void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_dragPress is not { } press) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            // released where this tile did not see it
+            _dragPress = null;
+            return;
+        }
+
+        var moved = e.GetPosition(this) - _dragStart;
+        if (Math.Abs(moved.X) < DragDeadzone && Math.Abs(moved.Y) < DragDeadzone) return;
+
+        _dragPress = null;
+        StopPreview();
+        try
+        {
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.Create(DesignDragData.Format, new DesignDragData(Design.Id)));
+            await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Copy);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Dragging design {Design} failed", Design.Name);
+        }
+        finally
+        {
+            // however the drag ended, cancelled included
+            DesignDropOverlay.ClearAll();
+        }
+    }
+
     // a removed design, or a tile moved to rebuilt sections: no exit is certain to follow
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _dragPress = null;
         StopPreview();
     }
 

@@ -118,6 +118,13 @@ namespace HandsLiftedApp.Core.Controls
 
             void DragOver(object? sender, DragEventArgs e)
             {
+                // a design goes onto items, not between them
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                {
+                    e.DragEffects = DragDropEffects.None;
+                    return;
+                }
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
