@@ -19,7 +19,8 @@
                     <TextBlock Name="ApplyStatus" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,6,0" />
                     <Button Name="ApplyThemeButton" Content="Apply theme" Focusable="False">
                         <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="ApplyThemeFlyout_OnOpening">
+                            <MenuFlyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="layoutGrid"
+                                        Opening="ApplyThemeFlyout_OnOpening">
                                 <!-- Replaced on opening. Do not remove: a menu created with no items at all
                                      does not show items added to it later. -->
                                 <MenuItem Header="No themes in this playlist" IsEnabled="False" />

@@ -18,34 +18,6 @@
     <Design.DataContext>
         <editor1:ExampleMediaGroupItemInstance />
     </Design.DataContext>
-    <UserControl.Styles>
-        <!--  The previews in a slide's "Apply layout" menu: plain tiles, without a menu row's icon and arrow columns.  -->
-        <Style Selector="MenuItem.layoutTile">
-            <Setter Property="Padding" Value="4" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Name="Tile" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter Content="{TemplateBinding Header}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="MenuItem.layoutTile:selected /template/ Border#Tile">
-            <Setter Property="Background" Value="{DynamicResource MenuFlyoutItemBackgroundPointerOver}" />
-        </Style>
-        <Style Selector="Separator.layoutHeading">
-            <Setter Property="Width" Value="320" />
-            <Setter Property="Height" Value="NaN" />
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <TextBlock Margin="6,8,6,0" FontSize="12" FontWeight="SemiBold" Opacity="0.7"
-                               Text="{ReflectionBinding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                               TextTrimming="CharacterEllipsis" />
-                </ControlTemplate>
-            </Setter>
-        </Style>
-    </UserControl.Styles>
     <DockPanel>
         
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" x:Name="LegacyToolbar">

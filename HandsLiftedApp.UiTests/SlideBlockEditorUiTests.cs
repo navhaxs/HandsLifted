@@ -193,9 +193,13 @@ public class SlideBlockEditorUiTests
         return button;
     }
 
+    private static List<(string Theme, MenuItem Tile)> ThemeTiles(Button button) =>
+        ((MenuFlyout)button.Flyout!).Items.OfType<MenuItem>().Where(m => m.Classes.Contains("layoutTile"))
+            .Select(m => (Caption(m), m)).ToList();
+
     private static void Pick(Button button, string theme)
     {
-        var item = button.FindFlyoutMenuItem(theme);
+        var item = ThemeTiles(button).SingleOrDefault(t => t.Theme == theme).Tile;
         Assert.IsNotNull(item, $"{theme} is not in the list");
         item!.ClickInPopup();
         UiTestHelpers.Settle();
@@ -221,13 +225,17 @@ public class SlideBlockEditorUiTests
             window.Screenshot("slide-block-apply-theme-before");
 
             var button = OpenThemeList(window);
-            var headers = ((MenuFlyout)button.Flyout!).Items.OfType<MenuItem>().Select(m => (string)m.Header!).ToList();
+            var headers = ((MenuFlyout)button.Flyout!).Items.OfType<Control>()
+                .Select(i => i is MenuItem tile ? Caption(tile) : Heading(i)).ToList();
             CollectionAssert.IsSubsetOf(new[] { "General", "Lower band", "Song Themes", "Hymns", "Scripture Themes", "Readings" },
                 headers);
             Assert.IsTrue(headers.IndexOf("General") < headers.IndexOf("Lower band"));
             Assert.IsTrue(headers.IndexOf("Lower band") < headers.IndexOf("Song Themes"));
             Assert.IsTrue(headers.IndexOf("Song Themes") < headers.IndexOf("Hymns"));
-            Assert.IsFalse(button.FindFlyoutMenuItem("Song Themes")!.IsEnabled, "a group title cannot be picked");
+            var tiles = ThemeTiles(button);
+            Assert.IsTrue(tiles.All(t => t.Tile.GetVisualDescendants().OfType<ThemePreviewImage>().Single().Source != null),
+                "a theme has no preview");
+            Assert.IsTrue(tiles.All(t => t.Tile.Bounds.Width is > 150 and < 170), "the previews are not tiles");
             window.Screenshot("slide-block-apply-theme-list");
 
             Pick(button, "Lower band");
@@ -733,6 +741,27 @@ public class SlideBlockEditorUiTests
                 string.Join(", ", items.OfType<MenuItem>().Where(i => i.IsSelected).Select(i => i.Tag)));
             Assert.AreEqual(2, block.Items.Count, "another menu item ran");
             Assert.IsTrue(Moved(block, 0), "the first layout was not applied");
+            window.Close();
+        }));
+
+    [TestMethod]
+    public Task ApplyTheme_CanBePickedWithTheKeyboard() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+
+            var button = OpenThemeList(window);
+            var root = TopLevel.GetTopLevel(ThemeTiles(button)[0].Tile)!;
+            foreach (var key in new[] { PhysicalKey.ArrowDown, PhysicalKey.Enter })
+            {
+                root.KeyPressQwerty(key, RawInputModifiers.None);
+                UiTestHelpers.Settle();
+            }
+
+            Assert.IsFalse(button.Flyout!.IsOpen, "nothing was picked");
+            Assert.AreEqual("Applied to 2 slides", window.FindControl<TextBlock>("ApplyStatus")!.Text);
             window.Close();
         }));
 

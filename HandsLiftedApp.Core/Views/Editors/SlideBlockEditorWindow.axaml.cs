@@ -219,7 +219,7 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         internal const string NoThemes = "No themes in this playlist";
 
-        // the playlist's themes, under the same group titles as the theme pickers
+        // A preview per theme of the layout that would be applied, grouped as in the theme pickers.
         private void ApplyThemeFlyout_OnOpening(object? sender, EventArgs e)
         {
             var flyout = (MenuFlyout)sender!;
@@ -230,13 +230,13 @@ namespace HandsLiftedApp.Core.Views.Editors
                 var group = themes.Where(t => t.Type == type).ToList();
                 if (group.Count == 0) continue;
 
-                flyout.Items.Add(new MenuItem { Header = ThemePickerItems.GroupTitle(type), IsEnabled = false });
+                flyout.Items.Add(ThemeLayoutMenu.Heading(ThemePickerItems.GroupTitle(type)));
                 foreach (var theme in group)
                 {
-                    // a single underscore in a header marks an access key
-                    var item = new MenuItem { Header = theme.Name.Replace("_", "__") };
-                    item.Click += (_, _) => ApplyTheme(theme, SlideThemeApplier.DefaultKind(theme.Type), AllSlides());
-                    flyout.Items.Add(item);
+                    var kind = SlideThemeApplier.DefaultKind(theme.Type);
+                    var tile = ThemeLayoutMenu.Tile(theme, kind, theme.Name);
+                    tile.Click += (_, _) => ApplyTheme(theme, kind, AllSlides());
+                    flyout.Items.Add(tile);
                 }
             }
 
