@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Controls;
+using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Data.Models;
@@ -108,6 +109,27 @@ namespace HandsLiftedApp.Core.Views
                     Dispatcher.UIThread.InvokeAsync(() => Navigate(true));
                 });
 
+            _dwellTimer = new DispatcherTimer { Interval = DragDwellTime };
+            _dwellTimer.Tick += (_, _) =>
+            {
+                _dwellTimer.Stop();
+                ScrollToHoveredSlot();
+            };
+
+            MessageBus.Current.Listen<DragHoverSlotMessage>()
+                .Subscribe(x =>
+                {
+                    // reported on every pointer move: only a change restarts the wait
+                    if (x.Slot == _hoverSlot && x.IsItem == _hoverIsItem)
+                        return;
+
+                    _hoverSlot = x.Slot;
+                    _hoverIsItem = x.IsItem;
+                    _dwellTimer.Stop();
+                    if (x.Slot != null)
+                        _dwellTimer.Start();
+                });
+
             // user input takes over from an in-flight animated scroll
             scrollViewer.AddHandler(PointerWheelChangedEvent, (_, _) => CancelScrollAnimation(),
                 RoutingStrategies.Tunnel);
@@ -120,7 +142,8 @@ namespace HandsLiftedApp.Core.Views
                     // the outline already shows the clicked item; don't let spy-scroll flick its selection
                     // through every item we pass on the way. The final frame clears the flag first, so one
                     // update is still sent on arrival.
-                    if (_isScrollAnimating)
+                    // nor while following a drag: moving the outline's selection under the pointer would distract
+                    if (_isScrollAnimating || _isSpyScrollMuted)
                         return;
 
                     var lastIndex = 0;
@@ -159,6 +182,35 @@ namespace HandsLiftedApp.Core.Views
                 .Subscribe(_ => CaptureZoomAnchor());
 
             this.KeyDown += PlaylistSlidesView_KeyDown;
+        }
+
+        // ---- drag over the outline: scroll to where it is held ----
+
+        private static readonly TimeSpan DragDwellTime = TimeSpan.FromMilliseconds(500);
+        private readonly DispatcherTimer _dwellTimer;
+        private int? _hoverSlot;
+        private bool _hoverIsItem;
+
+        private void ScrollToHoveredSlot()
+        {
+            var count = listBox.ItemCount;
+            if (_hoverSlot is not { } slot || count == 0)
+                return;
+
+            var afterLast = !_hoverIsItem && slot >= count;
+            var container = listBox.ContainerFromIndex(Math.Clamp(slot, 0, count - 1));
+            if (container?.TranslatePoint(new Point(0, afterLast ? container.Bounds.Height : 0), scrollViewer)
+                is not { } point)
+                return;
+
+            var viewport = scrollViewer.Viewport.Height;
+            var margin = Math.Min(100, viewport / 4);
+            if (point.Y >= margin && point.Y <= viewport - margin)
+                return; // already comfortably in view
+
+            // an item starts near the top; a gap sits a third down, showing what is on both sides of it
+            var lead = _hoverIsItem ? 12 : viewport / 3;
+            AnimateScrollTo(scrollViewer.Offset.Y + point.Y - lead, muteSpyScroll: true);
         }
 
         // ---- thumbnail zoom: keep the viewport anchored ----
@@ -257,6 +309,7 @@ namespace HandsLiftedApp.Core.Views
         // Incremented to cancel the in-flight frame loop (each frame callback checks the id it started with).
         private int _scrollAnimationId;
         private bool _isScrollAnimating;
+        private bool _isSpyScrollMuted;
         private double _scrollTargetY;
         private double _scrollVelocity; // px/s, kept across retargets so redirecting mid-scroll stays smooth
 
@@ -264,6 +317,7 @@ namespace HandsLiftedApp.Core.Views
         {
             _scrollAnimationId++;
             _isScrollAnimating = false;
+            _isSpyScrollMuted = false;
             _scrollVelocity = 0;
         }
 
@@ -271,8 +325,9 @@ namespace HandsLiftedApp.Core.Views
         /// Springs the playlist scroll position to <paramref name="targetY"/>. If a scroll is already in flight it is
         /// retargeted and keeps its current velocity (no restart). Wheel/click input cancels it.
         /// </summary>
-        private void AnimateScrollTo(double targetY)
+        private void AnimateScrollTo(double targetY, bool muteSpyScroll = false)
         {
+            _isSpyScrollMuted = muteSpyScroll;
             _scrollTargetY = Math.Clamp(targetY, 0, Math.Max(0, scrollViewer.ScrollBarMaximum.Y));
 
             if (_isScrollAnimating)
@@ -282,6 +337,7 @@ namespace HandsLiftedApp.Core.Views
             if (topLevel is null || Math.Abs(_scrollTargetY - scrollViewer.Offset.Y) < 1)
             {
                 scrollViewer.Offset = new Vector(scrollViewer.Offset.X, _scrollTargetY);
+                _isSpyScrollMuted = false;
                 return;
             }
 
@@ -316,6 +372,7 @@ namespace HandsLiftedApp.Core.Views
                     _isScrollAnimating = false;
                     _scrollVelocity = 0;
                     scrollViewer.Offset = new Vector(scrollViewer.Offset.X, _scrollTargetY);
+                    _isSpyScrollMuted = false;
                     return;
                 }
 

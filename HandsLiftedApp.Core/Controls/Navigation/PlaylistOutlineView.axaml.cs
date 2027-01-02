@@ -20,6 +20,7 @@ using System.Reactive.Linq;
 using System.Reflection;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using Avalonia.Threading;
 using HandsLiftedApp.Data.Models.Items;
 
 namespace HandsLiftedApp.Core.Controls.Navigation
@@ -82,6 +83,12 @@ namespace HandsLiftedApp.Core.Controls.Navigation
             _designTarget = null;
         }
 
+        // A DragLeave followed at once by a DragEnter/DragOver is only the pointer crossing between children.
+        private bool _dragLeft;
+
+        private static void ReportHover(int? slot, bool isItem = false) =>
+            MessageBus.Current.SendMessage(new DragHoverSlotMessage { Slot = slot, IsItem = isItem });
+
         // A dragged design goes onto the item whose row is under the pointer. It never inserts anything.
         private void HandleDesignDrag(DragEventArgs e, DesignDragData dragged, bool drop)
         {
@@ -96,6 +103,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
 
             if (plan == null)
             {
+                ReportHover(null);
                 e.DragEffects = DragDropEffects.None;
                 return;
             }
@@ -103,9 +111,12 @@ namespace HandsLiftedApp.Core.Controls.Navigation
             e.DragEffects &= DragDropEffects.Copy;
             if (drop)
             {
+                ReportHover(null);
                 DesignDropApply.Execute(playlist, item!, theme!, plan);
                 return;
             }
+
+            ReportHover(listBox.IndexFromContainer(row!), isItem: true);
 
             _designTarget = row;
             DesignDropOverlay.Show(row!, plan.Text);
@@ -179,6 +190,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
 
             void DragOver(object? sender, DragEventArgs e)
             {
+                _dragLeft = false;
                 if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
                 {
                     HandleDesignDrag(e, design, drop: false);
@@ -201,6 +213,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                     {
                         e.DragEffects = DragDropEffects.None;
                         clearLastAdornerLayer();
+                        ReportHover(null);
                         return;
                     }
                 }
@@ -212,6 +225,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 }
 
                 Calculate(sender, e);
+                ReportHover(e.DragEffects == DragDropEffects.None || lastHoveredIndex < 0 ? null : lastHoveredIndex);
 
                 if (lastAdornerElement == null)
                 {
@@ -226,6 +240,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
             // Avalonia raises this, not DragOver, as the pointer reaches another control
             void DragEnter(object? sender, DragEventArgs e)
             {
+                _dragLeft = false;
                 if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
                     HandleDesignDrag(e, design, drop: false);
             }
@@ -248,6 +263,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 }
 
                 Calculate(sender, e);
+                ReportHover(null);
                 
                 if (e.DataTransfer.Contains(DataFormat.File))
                 {
@@ -274,6 +290,13 @@ namespace HandsLiftedApp.Core.Controls.Navigation
             void DragLeave(object? sender, DragEventArgs e)
             {
                 ClearDesignOverlay();
+
+                _dragLeft = true;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_dragLeft) ReportHover(null);
+                });
+
                 if (e.DataTransfer.Contains(DesignDragData.Format))
                 {
                     e.Handled = true;
