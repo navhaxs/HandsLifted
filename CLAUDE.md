@@ -163,7 +163,7 @@ C:\VisionScreens Data\avares:\HandsLiftedApp.Core\Assets\DefaultTheme\logo-defau
 
 ---
 
-## Avalonia 12 API traps (the app is on Avalonia 12.1.1; full history in `AVALONIA_12_UPGRADE_NOTES.md`)
+## Avalonia 12 API traps (the app is on Avalonia 12.2.2; full history in `AVALONIA_12_UPGRADE_NOTES.md`)
 
 Version lives in `Directory.Build.props` (`AvaloniaVersion`). Before bumping, check the third-party package floors listed in the upgrade notes. Things that compile in older Avalonia/blog-post code but not here:
 
