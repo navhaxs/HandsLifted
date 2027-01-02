@@ -597,6 +597,10 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         private SelectedAdorner? _selected;
 
+        /// <summary>A move or resize with the handles has begun / is over.</summary>
+        public event Action? GestureStarted;
+        public event Action? GestureEnded;
+
         /// <summary>
         /// Makes the right-click menu for an element (the editor's shared one, the same as the Layers list rows). Each
         /// call must return a new menu. Set once by the editor before slides are rendered.
@@ -674,6 +678,9 @@ namespace HandsLiftedApp.Core.Views.Editors
             // Its drag thumb covers the element (a picture fitted to the slide covers the whole slide) and drag events
             // bubble from it through the adorner layer, never through MainScrollViewer: take drops here too.
             EnableImageDrop(_selected);
+
+            _selected.GestureStarted += () => GestureStarted?.Invoke();
+            _selected.GestureEnded += () => GestureEnded?.Invoke();
 
             ((ISetLogicalParent)_selected).SetParent(canvas);
             layer.Children.Add(_selected);
@@ -781,6 +788,8 @@ namespace HandsLiftedApp.Core.Views.Editors
             {
                 return;
             }
+
+            _selected.EndGesture();
 
             var canvas = Root as Canvas;
             if (canvas != null)

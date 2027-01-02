@@ -9,6 +9,8 @@ using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.Thumbnail;
 using HandsLiftedApp.Core.ViewModels;
+using HandsLiftedApp.Data.Data.Models.Slides;
+using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Importer.Scripture;
@@ -383,5 +385,83 @@ public class ScriptureItemInstanceTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.IsNull(slide.Cached, "forceInvalidateCache must reset Cached even when content didn't change");
+    });
+
+    // A General theme paginates from its Slide layout, whatever else it has saved.
+    [TestMethod]
+    public Task ChangingTheThemeType_Repaginates() => DispatcherTestThread.Run(async () =>
+    {
+        static CustomSlide Layout(int height)
+        {
+            var layout = new CustomSlide();
+            layout.SlideElements.Add(new TextElement
+                { Role = TextRole.Body, X = 100, Y = 80, Width = 1700, Height = height });
+            return layout;
+        }
+
+        var playlist = new PlaylistInstance();
+        var theme = new BaseSlideTheme
+        {
+            Name = "Scripture", Type = SlideThemeType.ScriptureTheme,
+            FirstSlideLayout = Layout(120), FollowingSlidesLayout = Layout(120), SlideLayout = Layout(920),
+        };
+        playlist.Designs.Add(theme);
+        var instance = new ScriptureItemInstance(playlist, MakeFakeStore(GenesisChapterOneUsx))
+        {
+            Translation = "eng_bsb", Book = "gen", StartChapter = 1, StartVerse = 1, EndChapter = 1, EndVerse = 2,
+            Design = theme.Id,
+        };
+        await instance.GenerateSlidesAsync();
+        Dispatcher.UIThread.RunJobs();
+        var small = instance.Slides.Count;
+        Assert.IsTrue(small > 1, "the small boxes should need several slides");
+
+        theme.Type = SlideThemeType.General;
+        for (var i = 0; i < 100 && instance.Slides.Count == small; i++)
+        {
+            await Task.Delay(50);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.AreEqual(1, instance.Slides.Count, "the General theme's Slide layout holds it on one slide");
+    });
+
+    [TestMethod]
+    public Task EditingAThemeLayout_Repaginates() => DispatcherTestThread.Run(async () =>
+    {
+        var playlist = new PlaylistInstance();
+        var layout = new CustomSlide();
+        var box = new TextElement { Role = TextRole.Body };
+        layout.SlideElements.Add(box);
+        var theme = new BaseSlideTheme
+            { Name = "Scripture", Type = SlideThemeType.ScriptureTheme, FirstSlideLayout = layout };
+        playlist.Designs.Add(theme);
+
+        var instance = new ScriptureItemInstance(playlist, MakeFakeStore(GenesisChapterOneUsx))
+        {
+            Translation = "eng_bsb",
+            Book = "gen",
+            StartChapter = 1,
+            StartVerse = 1,
+            EndChapter = 1,
+            EndVerse = 2,
+            Design = theme.Id
+        };
+        await instance.GenerateSlidesAsync();
+        // let the repaginations queued by the setup above finish first
+        await Task.Delay(500);
+        Dispatcher.UIThread.RunJobs();
+
+        var repaginated = 0;
+        instance.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScriptureItemInstance.Slides)) repaginated++;
+        };
+
+        box.Width = 600;
+        await Task.Delay(500);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.IsTrue(repaginated > 0, "a layout box decides where pages break");
     });
 }

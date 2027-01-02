@@ -26,6 +26,32 @@ public class CustomSlideEditRecorderTests
     }
 
     [TestMethod]
+    public Task NewStyleProperties_AreUndoable() => DispatcherTestThread.Run(() =>
+    {
+        var (slide, stack, _) = Open();
+        var el = (TextElement)slide.SlideElements[0];
+        var changes = new Action[]
+        {
+            () => el.Role = TextRole.Title, () => el.ShadowEnabled = true, () => el.ShadowOffsetX = 9,
+            () => el.ShadowOffsetY = 1, () => el.ShadowBlurRadius = 2, () => el.ShadowArgb = ArgbColor.Parse("#00ff00"),
+            () => el.AutofitEnabled = true, () => el.AutofitMinFontSizeRatio = 0.8M, () => slide.BackgroundOpacity = 30,
+        };
+        foreach (var change in changes) change();
+        while (stack.CanUndo) stack.Undo();
+
+        Assert.AreEqual(TextRole.None, el.Role);
+        Assert.IsFalse(el.ShadowEnabled);
+        Assert.AreEqual(0M, el.ShadowOffsetX);
+        Assert.AreEqual(8M, el.ShadowOffsetY);
+        Assert.AreEqual(20M, el.ShadowBlurRadius);
+        Assert.AreEqual(ArgbColor.Black, el.ShadowArgb);
+        Assert.IsFalse(el.AutofitEnabled);
+        Assert.AreEqual(0.5M, el.AutofitMinFontSizeRatio);
+        Assert.AreEqual(100, slide.BackgroundOpacity);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task EditingText_IsUndoable_AndNamedSo() => DispatcherTestThread.Run(() =>
     {
         var (slide, stack, _) = Open();

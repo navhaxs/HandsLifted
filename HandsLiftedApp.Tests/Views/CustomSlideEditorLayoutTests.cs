@@ -996,4 +996,31 @@ public class CustomSlideEditorLayoutTests
         Assert.AreEqual(300 - 100, image.X, "centred on the drop point");
         Assert.AreEqual(300 - 50, image.Y);
     });
+
+    [TestMethod]
+    public Task RolePickedInTheEditor_MovesFromTheOtherBox_AsOneUndoStep() => DispatcherTestThread.Run(() =>
+    {
+        var editor = EditorOnEmptySlide(out var slide);
+        var first = (TextElement)slide.SlideElements[0];
+        first.Role = TextRole.Title;
+        var second = new TextElement { Text = "second" };
+        slide.SlideElements.Add(second);
+        var history = GiveHistory(editor, slide);
+        var toolbar = Named<CustomSlideToolbar>(editor, "Toolbar");
+        toolbar.AllowedRoles = new[] { TextRole.None, TextRole.Title, TextRole.Copyright };
+        Named<ListBox>(editor, "ListBox").SelectedItem = second;
+
+        Named<StackPanel>(toolbar, "RoleList").Children.OfType<RadioButton>()
+            .Single(i => (TextRole)i.Tag! == TextRole.Title)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.AreEqual(TextRole.Title, second.Role);
+        Assert.AreEqual(TextRole.None, first.Role);
+
+        history.Stack.Undo();
+        Assert.AreEqual(TextRole.None, second.Role);
+        Assert.AreEqual(TextRole.Title, first.Role);
+        Assert.IsFalse(history.Stack.CanUndo, "one step");
+        return Task.CompletedTask;
+    });
 }

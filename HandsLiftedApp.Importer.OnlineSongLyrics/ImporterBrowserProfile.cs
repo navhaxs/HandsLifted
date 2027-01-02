@@ -5,9 +5,14 @@ namespace HandsLiftedApp.Importer.OnlineSongLyrics
     /// </summary>
     public static class ImporterBrowserProfile
     {
-        public static string UserDataFolder => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "HandsLifted", "WebView2");
+        // The same override as the app's Constants.APP_DATA_DIR: a test profile must not use the real sign-ins.
+        public static string UserDataFolder =>
+            UserDataFolderFor(Environment.GetEnvironmentVariable("HANDSLIFTED_DATA_DIR"));
+
+        public static string UserDataFolderFor(string? dataDirOverride) => !string.IsNullOrEmpty(dataDirOverride)
+            ? Path.Combine(dataDirOverride, "WebView2")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "HandsLifted", "WebView2");
 
         /// <summary>
         /// Deletes the whole profile folder, which signs the user out of every site. WebView2 keeps the

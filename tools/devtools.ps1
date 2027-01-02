@@ -5,6 +5,7 @@
 .EXAMPLES
   tools\devtools.ps1 start                 # build Debug, launch with an EMPTY throw-away profile, wait until ready
   tools\devtools.ps1 start -RealData       # same, but against your real %APPDATA%\HandsLifted (careful: edits are real)
+  tools\devtools.ps1 start -Ndi            # same, with NDI output on (for testing NDI)
   tools\devtools.ps1 get  /tree?depth=6
   tools\devtools.ps1 post "/click?text=New Playlist"
   tools\devtools.ps1 shot                  # screenshot -> prints the PNG path
@@ -16,6 +17,7 @@ param(
     [switch]$NoBuild,
     [switch]$RealData,
     [switch]$RemoteControl,   # also start the remote-control WebSocket server (off by default: it triggers a Windows Firewall prompt)
+    [switch]$Ndi,             # send NDI (off by default, same firewall reason); use when testing NDI
     [int]$Port = 9333
 )
 
@@ -43,6 +45,7 @@ switch ($Command) {
         }
         $env:HANDSLIFTED_DEVTOOLS_PORT = "$Port"
         if ($RemoteControl) { Remove-Item Env:HANDSLIFTED_NO_REMOTE_CONTROL -ErrorAction SilentlyContinue } else { $env:HANDSLIFTED_NO_REMOTE_CONTROL = '1' }
+        if ($Ndi) { Remove-Item Env:HANDSLIFTED_NO_NDI -ErrorAction SilentlyContinue } else { $env:HANDSLIFTED_NO_NDI = '1' }
         if ($RealData) {
             Remove-Item Env:HANDSLIFTED_DATA_DIR -ErrorAction SilentlyContinue
         } else {

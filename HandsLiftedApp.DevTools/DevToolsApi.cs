@@ -31,7 +31,7 @@ public static class DevToolsApi
         ["/click"] = new(true, "click/activate. node=|selector, mode=invoke (accessibility API, default)|mouse (real OS mouse), button=left|right double=1 settle=150", Click),
         ["/hover"] = new(true, "move the real mouse over a node (mode=mouse only)", Hover),
         ["/scroll"] = new(true, "real mouse wheel over a node. dy=-3 (negative=down)", Scroll),
-        ["/type"] = new(true, "type text into a node (or the focused control). text= (or request body)", TypeText),
+        ["/type"] = new(true, "type text into a node (or the focused control). text= (or request body; then text= selects the node)", TypeText),
         ["/pointer"] = new(true, "in-process synthetic click (PointerPressed+Released routed events, no OS input, works with the screen locked) at a node's centre, raised on the hit-tested element. button=left|right mods=shift+ctrl. No drag", Pointer),
         ["/key"] = new(true, "press a key. key=Enter mods=ctrl+shift node= (default: focused control)", Key),
         ["/focus"] = new(true, "focus a node", Focus),
@@ -245,7 +245,10 @@ public static class DevToolsApi
 
     private static async Task<DevResponse> TypeText(DevRequest r)
     {
-        var text = r.Get("text") ?? (r.Body.Length > 0 ? r.Body : throw new DevToolsException("text= (or a request body) is required"));
+        // text= is also a selector: it is one only when what to type comes in the body
+        var textIsTyped = r.Body.Length == 0;
+        var text = textIsTyped ? r.Get("text") ?? throw new DevToolsException("text= (or a request body) is required") : r.Body;
+        if (textIsTyped) r.Query.Remove("text");
         await OnUi(() =>
         {
             Visual target = Selector.HasCriteria(r)

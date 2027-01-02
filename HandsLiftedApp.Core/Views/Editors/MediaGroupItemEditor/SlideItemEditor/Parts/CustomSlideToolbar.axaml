@@ -45,7 +45,31 @@
             <Setter Property="Opacity" Value="0.4" />
         </Style>
 
-        <!-- one group of related controls; the groups wrap onto new lines when the window is narrow -->
+        <!-- the role button while the selected box has a role -->
+        <Style Selector="Button.toolbarButton.roleSet">
+            <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+
+        <!-- the arrows shown when the toolbar is wider than the editor -->
+        <Style Selector="RepeatButton.scrollArrow">
+            <Setter Property="Background" Value="#40808080" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="RepeatButton.scrollArrow avalonia|MaterialIcon">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+        </Style>
+        <Style Selector="RepeatButton.scrollArrow:disabled avalonia|MaterialIcon">
+            <Setter Property="Opacity" Value="0.25" />
+        </Style>
+
+        <!-- one group of related controls -->
         <Style Selector="StackPanel.toolbarGroup">
             <Setter Property="Orientation" Value="Horizontal" />
             <Setter Property="Spacing" Value="2" />
@@ -69,8 +93,21 @@
         </Style>
     </UserControl.Styles>
 
-    <WrapPanel Name="RootPanel" Orientation="Horizontal" Margin="4 2"
-                VerticalAlignment="Center">
+    <!--
+        The height is fixed so the canvas below never moves (or re-zooms) as the selection changes. So the groups stay
+        in one row: when it is wider than the editor, the row scrolls (arrows, mouse wheel, keyboard focus).
+    -->
+    <Grid ColumnDefinitions="Auto,*,Auto">
+        <RepeatButton Name="ScrollLeftButton" Classes="scrollArrow" Focusable="False" IsVisible="False"
+                      ToolTip.Tip="More tools" Click="ScrollLeftButton_OnClick">
+            <avalonia:MaterialIcon Kind="ChevronLeft" />
+        </RepeatButton>
+
+        <ScrollViewer Name="ToolbarScroller" Grid.Column="1" Focusable="False"
+                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                      ScrollChanged="ToolbarScroller_OnScrollChanged">
+    <StackPanel Name="RootPanel" Orientation="Horizontal" Margin="4 0" Background="Transparent"
+                VerticalAlignment="Center" PointerWheelChanged="RootPanel_OnPointerWheelChanged">
 
         <!-- always: history -->
         <StackPanel Classes="toolbarGroup">
@@ -123,7 +160,7 @@
         </StackPanel>
 
         <!-- text element: formatting (DataContext = the selected TextElement, set from code) -->
-        <WrapPanel Name="TextSection" Orientation="Horizontal" IsVisible="False"
+        <StackPanel Name="TextSection" Orientation="Horizontal" IsVisible="False"
                    x:DataType="slideElement:TextElement">
 
             <StackPanel Classes="toolbarGroup">
@@ -151,6 +188,19 @@
             </StackPanel>
 
             <StackPanel Classes="toolbarGroup">
+                <!-- Font weight. A button with a list rather than a ComboBox, which would take focus and end inline
+                     editing. The list is built when opened, from the box's font (CustomSlideToolbar.BuildWeightList). -->
+                <Button Name="WeightButton" Classes="toolbarButton" Focusable="False" Padding="2 6">
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom" ShowMode="Transient">
+                            <StackPanel Name="WeightList" Spacing="2" MinWidth="150" />
+                        </Flyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Name="WeightLabel" MinWidth="24" TextAlignment="Center" VerticalAlignment="Center" />
+                        <avalonia:MaterialIcon Kind="MenuDown" Width="10" />
+                    </StackPanel>
+                </Button>
                 <ToggleButton Name="BoldToggle" Classes="editorToggle" Focusable="False"
                               ToolTip.Tip="Bold" IsChecked="{Binding IsBold}">
                     <avalonia:MaterialIcon Kind="FormatBold" />
@@ -211,6 +261,61 @@
             </StackPanel>
 
             <StackPanel Classes="toolbarGroup">
+                <!-- Placeholder role. A button with a list rather than a ComboBox, which would take focus and end
+                     inline editing. Filled and ticked from code (AllowedRoles, SyncRole). Kept narrow: a wider
+                     text section wraps out of sight sooner. -->
+                <Button Name="RoleButton" Classes="toolbarButton" Focusable="False" Padding="2 6">
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom" ShowMode="Transient">
+                            <StackPanel Name="RoleList" Spacing="2" MinWidth="110" />
+                        </Flyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal">
+                        <avalonia:MaterialIcon Kind="TextBoxOutline" />
+                        <avalonia:MaterialIcon Kind="MenuDown" Width="10" />
+                    </StackPanel>
+                </Button>
+                <ToggleButton Name="ShadowToggle" Classes="editorToggle" Focusable="False"
+                              ToolTip.Tip="Drop shadow" IsChecked="{Binding ShadowEnabled}">
+                    <avalonia:MaterialIcon Kind="BoxShadow" />
+                </ToggleButton>
+                <Button Name="ShadowSettingsButton" Classes="toolbarButton" Focusable="False"
+                        MinWidth="18" Padding="0 6" ToolTip.Tip="Shadow settings">
+                    <Button.Flyout>
+                        <Flyout Placement="Bottom">
+                            <!-- DataContext = the selected TextElement, set from code -->
+                            <Grid Name="ShadowSettingsPanel" ColumnDefinitions="Auto,Auto"
+                                  RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                                <TextBlock Classes="toolbarLabel" Text="Offset X" />
+                                <controls:NumericSliderBox Name="ShadowOffsetXBox" Grid.Column="1"
+                                                           TextBoxMinWidth="56"
+                                                           Text="{Binding ShadowOffsetX}"
+                                                           Minimum="-100" Maximum="100" TickFrequency="1" />
+                                <TextBlock Classes="toolbarLabel" Grid.Row="1" Text="Offset Y" />
+                                <controls:NumericSliderBox Name="ShadowOffsetYBox" Grid.Row="1" Grid.Column="1"
+                                                           TextBoxMinWidth="56"
+                                                           Text="{Binding ShadowOffsetY}"
+                                                           Minimum="-100" Maximum="100" TickFrequency="1" />
+                                <TextBlock Classes="toolbarLabel" Grid.Row="2" Text="Blur" />
+                                <controls:NumericSliderBox Name="ShadowBlurBox" Grid.Row="2" Grid.Column="1"
+                                                           TextBoxMinWidth="56"
+                                                           Text="{Binding ShadowBlurRadius}"
+                                                           Minimum="0" Maximum="100" TickFrequency="1" />
+                                <TextBlock Classes="toolbarLabel" Grid.Row="3" Text="Colour" />
+                                <ColorPicker Name="ShadowColourPicker" Grid.Row="3" Grid.Column="1"
+                                             Color="{Binding ShadowArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}" />
+                            </Grid>
+                        </Flyout>
+                    </Button.Flyout>
+                    <avalonia:MaterialIcon Kind="MenuDown" />
+                </Button>
+                <ToggleButton Name="AutofitToggle" Classes="editorToggle" Focusable="False"
+                              ToolTip.Tip="Shrink to fit the box" IsChecked="{Binding AutofitEnabled}">
+                    <avalonia:MaterialIcon Kind="FitToPageOutline" />
+                </ToggleButton>
+            </StackPanel>
+
+            <StackPanel Classes="toolbarGroup">
                 <avalonia:MaterialIcon Classes="toolbarLabel" Kind="FormatLineSpacing" ToolTip.Tip="Line height" />
                 <controls:NumericSliderBox Name="LineHeightBox"
                                            ToolTip.Tip="Line height"
@@ -219,7 +324,7 @@
                                            Text="{Binding LineHeightEm}"
                                            Minimum="0.1" Maximum="3" TickFrequency="0.01" />
             </StackPanel>
-        </WrapPanel>
+        </StackPanel>
 
         <!-- image element -->
         <StackPanel Name="ImageSection" Classes="toolbarGroup" IsVisible="False">
@@ -252,6 +357,20 @@
                     <TextBlock Text="Graphic..." VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
+            <TextBlock Classes="toolbarLabel" Text="Opacity" Margin="8 0 4 0" />
+            <controls:NumericSliderBox Name="BackgroundOpacityBox"
+                                       ToolTip.Tip="Background graphic opacity"
+                                       VerticalAlignment="Center"
+                                       TextBoxMinWidth="44"
+                                       Text="{Binding BackgroundOpacity}"
+                                       Minimum="0" Maximum="100" TickFrequency="1" />
         </StackPanel>
-    </WrapPanel>
+    </StackPanel>
+        </ScrollViewer>
+
+        <RepeatButton Name="ScrollRightButton" Grid.Column="2" Classes="scrollArrow" Focusable="False"
+                      IsVisible="False" ToolTip.Tip="More tools" Click="ScrollRightButton_OnClick">
+            <avalonia:MaterialIcon Kind="ChevronRight" />
+        </RepeatButton>
+    </Grid>
 </UserControl>

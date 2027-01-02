@@ -4,6 +4,8 @@ using System.Linq;
 using SkiaSharp;
 using HandsLiftedApp.Rendering;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Core.Render.Skia;
+using HandsLiftedApp.Rendering.Builders;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 {
@@ -29,11 +31,15 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         // the tolerance - it splits across slides at (almost) the configured size. The song-lyric
         // autofit settings (AutofitEnabled/AutofitMinFontSizeRatio) are deliberately ignored.
         public static List<ScriptureParagraphPage> Paginate(
-            IReadOnlyList<ScriptureVerseRef> verses, string headerText, BaseSlideTheme theme)
+            IReadOnlyList<ScriptureVerseRef> verses, string headerText, BaseSlideTheme theme) =>
+            Paginate(verses, headerText, theme.ToSnapshot(), (float)theme.ScriptureMaxShrinkRatio);
+
+        public static List<ScriptureParagraphPage> Paginate(
+            IReadOnlyList<ScriptureVerseRef> verses, string headerText, ThemeSnapshot theme, float maxShrinkRatio)
         {
             var bestPages = PaginateAtFontSize(verses, headerText, theme, theme.FontSize);
 
-            float maxShrink = Math.Clamp((float)theme.ScriptureMaxShrinkRatio, 0f, 1f);
+            float maxShrink = Math.Clamp(maxShrinkRatio, 0f, 1f);
             if (maxShrink <= 0f)
                 return bestPages;
 
@@ -48,56 +54,104 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             return bestPages;
         }
 
+        // Page 1 fills the First slide layout's body box (the Following one when there is no header), every later page
+        // the Following layout's, each wrapped at its own box's width and font.
         private static List<ScriptureParagraphPage> PaginateAtFontSize(
-            IReadOnlyList<ScriptureVerseRef> verses, string headerText, BaseSlideTheme theme, float bodyFontSize)
+            IReadOnlyList<ScriptureVerseRef> verses, string headerText, ThemeSnapshot theme, float bodyFontSize)
         {
-            float maxWidth = CanvasWidth - 2 * HorizontalMargin;
-            float maxHeight = CanvasHeight - 2 * VerticalMargin;
-            float headerFontSize = bodyFontSize * HeaderFontSizeRatio;
-            float lineHeight = bodyFontSize * (float)theme.LineHeightEm;
-            float headerLineHeight = headerFontSize * (float)theme.LineHeightEm;
+            bool hasHeader = !string.IsNullOrWhiteSpace(headerText);
 
-            using var typeface = GetTypeface(theme);
-            using var bodyFont = new SKFont(typeface, bodyFontSize);
-            using var bodyPaint = new SKPaint(bodyFont);
-            using var superscriptFont = new SKFont(typeface, bodyFontSize * SuperscriptFontSizeRatio);
-            using var superscriptPaint = new SKPaint(superscriptFont);
-            using var headerTypeface = GetBoldTypeface(theme);
-            using var headerFont = new SKFont(headerTypeface, headerFontSize);
-            using var headerPaint = new SKPaint(headerFont);
+            var firstLayout = ScripturePageLayout.For(theme, hasHeader, bodyFontSize);
+            using var first = new BodyBox(firstLayout);
+            using var following = new BodyBox(ScripturePageLayout.For(theme, hasHeader: false, bodyFontSize));
 
-            var headerUnits = TokenizeHeader(headerText);
-            var headerLines = WrapUnits(headerUnits, headerPaint, headerPaint, maxWidth, isHeader: true);
+            var currentPageLines = new List<ScriptureParagraphLine>();
+            if (firstLayout.Header != null)
+            {
+                // The header has its own box, so its lines take no room from the body's.
+                var (_, headerLines) = ScriptureHeaderFit.Fit(headerText, firstLayout.Header, firstLayout.Scale);
+                currentPageLines.AddRange(headerLines.Select(HeaderLine));
+            }
 
             var bodyUnits = TokenizeVerses(verses);
-            var bodyLines = WrapUnits(bodyUnits, bodyPaint, superscriptPaint, maxWidth, isHeader: false);
-
             var pages = new List<ScriptureParagraphPage>();
-            var currentPageLines = new List<ScriptureParagraphLine>();
+            var box = first;
             float heightUsed = 0f;
+            bool hasBodyLine = false;
 
-            foreach (var line in headerLines)
+            for (int next = 0; next < bodyUnits.Count;)
             {
-                currentPageLines.Add(line);
-                heightUsed += headerLineHeight;
-            }
-            if (headerLines.Count > 0)
-                heightUsed += HeaderSpacingBelow;
+                int start = next;
+                var line = NextLine(bodyUnits, ref next, box);
 
-            foreach (var line in bodyLines)
-            {
-                if (currentPageLines.Count > 0 && heightUsed + lineHeight > maxHeight)
+                if (hasBodyLine && heightUsed + box.LineHeight > box.MaxHeight + 0.5f)
                 {
+                    next = start; // wrap it again at the next page's width
                     pages.Add(new ScriptureParagraphPage(currentPageLines, bodyFontSize));
                     currentPageLines = new List<ScriptureParagraphLine>();
                     heightUsed = 0f;
+                    hasBodyLine = false;
+                    box = following;
+                    continue;
                 }
+
                 currentPageLines.Add(line);
-                heightUsed += lineHeight;
+                heightUsed += box.LineHeight;
+                hasBodyLine = true;
             }
 
             pages.Add(new ScriptureParagraphPage(currentPageLines, bodyFontSize));
             return pages;
+        }
+
+        /// <summary>A body box at the page's shrink, with the paints that measure its text.</summary>
+        private sealed class BodyBox : IDisposable
+        {
+            private readonly SKTypeface _typeface;
+            private readonly SKFont _bodyFont;
+            private readonly SKFont _superscriptFont;
+
+            public BodyBox(ScripturePageLayout page)
+            {
+                var box = page.Body;
+                float size = page.Size(box);
+                _typeface = RenderServices.Fonts.Get(box.Style.FontFamily, box.Style.FontWeight, box.Style.Italic);
+                _bodyFont = new SKFont(_typeface, size);
+                _superscriptFont = new SKFont(_typeface, size * SuperscriptFontSizeRatio);
+                Body = new SKPaint(_bodyFont);
+                Superscript = new SKPaint(_superscriptFont);
+                Width = box.Rect.Width;
+                MaxHeight = box.Rect.Height;
+                LineHeight = size * box.LineHeightEm;
+            }
+
+            public SKPaint Body { get; }
+            public SKPaint Superscript { get; }
+            public float Width { get; }
+            public float MaxHeight { get; }
+            public float LineHeight { get; }
+
+            public void Dispose()
+            {
+                Body.Dispose();
+                Superscript.Dispose();
+                _bodyFont.Dispose();
+                _superscriptFont.Dispose();
+                _typeface.Dispose();
+            }
+        }
+
+        // One run per word, with each space as its own run.
+        private static ScriptureParagraphLine HeaderLine(string text)
+        {
+            var runs = new List<ScriptureParagraphRun>();
+            foreach (var word in text.Split(' '))
+            {
+                if (runs.Count > 0) runs.Add(new ScriptureParagraphRun(" ", IsSuperscript: false));
+                runs.Add(new ScriptureParagraphRun(word, IsSuperscript: false));
+            }
+
+            return new ScriptureParagraphLine(runs, IsHeader: true);
         }
 
         // A "unit" is one or two runs that must never be split across a line wrap:
@@ -105,17 +159,6 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         // is a 2-run unit, so the marker can never end up orphaned alone at the end of
         // a line with its word pushed to the next line.
         private readonly record struct WrapUnit(IReadOnlyList<ScriptureParagraphRun> Runs);
-
-        private static List<WrapUnit> TokenizeHeader(string headerText)
-        {
-            if (string.IsNullOrWhiteSpace(headerText))
-                return new List<WrapUnit>();
-
-            return headerText
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Select(word => new WrapUnit(new[] { new ScriptureParagraphRun(word, IsSuperscript: false) }))
-                .ToList();
-        }
 
         private static List<WrapUnit> TokenizeVerses(IReadOnlyList<ScriptureVerseRef> verses)
         {
@@ -149,36 +192,24 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             return units;
         }
 
-        private static List<ScriptureParagraphLine> WrapUnits(
-            List<WrapUnit> units, SKPaint bodyPaint, SKPaint superscriptPaint, float maxWidth, bool isHeader)
+        // Takes units from next onwards until the box's width is full (always at least one).
+        private static ScriptureParagraphLine NextLine(List<WrapUnit> units, ref int next, BodyBox box)
         {
-            var lines = new List<ScriptureParagraphLine>();
-            var currentRuns = new List<ScriptureParagraphRun>();
-            float currentWidth = 0f;
+            var runs = new List<ScriptureParagraphRun>();
+            float width = 0f;
 
-            foreach (var unit in units)
+            for (; next < units.Count; next++)
             {
-                bool isFirstOnLine = currentRuns.Count == 0;
-                var runsToAdd = isFirstOnLine ? unit.Runs : PrependSpace(unit.Runs);
-                float unitWidth = MeasureRuns(runsToAdd, bodyPaint, superscriptPaint);
+                var runsToAdd = runs.Count == 0 ? units[next].Runs : PrependSpace(units[next].Runs);
+                float unitWidth = MeasureRuns(runsToAdd, box.Body, box.Superscript);
+                if (runs.Count > 0 && width + unitWidth > box.Width)
+                    break;
 
-                if (!isFirstOnLine && currentWidth + unitWidth > maxWidth)
-                {
-                    lines.Add(new ScriptureParagraphLine(currentRuns, isHeader));
-                    currentRuns = new List<ScriptureParagraphRun>();
-                    currentWidth = 0f;
-                    runsToAdd = unit.Runs;
-                    unitWidth = MeasureRuns(runsToAdd, bodyPaint, superscriptPaint);
-                }
-
-                currentRuns.AddRange(runsToAdd);
-                currentWidth += unitWidth;
+                runs.AddRange(runsToAdd);
+                width += unitWidth;
             }
 
-            if (currentRuns.Count > 0)
-                lines.Add(new ScriptureParagraphLine(currentRuns, isHeader));
-
-            return lines;
+            return new ScriptureParagraphLine(runs, IsHeader: false);
         }
 
         // Inter-unit spacing is its own standalone (non-superscript) run rather than being
@@ -205,11 +236,5 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                 total += (run.IsSuperscript ? superscriptPaint : bodyPaint).MeasureText(run.Text);
             return total;
         }
-
-        private static SKTypeface GetTypeface(BaseSlideTheme theme) =>
-            RenderServices.Fonts.Get(theme.FontFamilyAsText, (int)theme.FontWeight, theme.CalculatedTextFontItalic);
-
-        private static SKTypeface GetBoldTypeface(BaseSlideTheme theme) =>
-            RenderServices.Fonts.Get(theme.FontFamilyAsText, (int)SKFontStyleWeight.Bold, theme.CalculatedTextFontItalic);
     }
 }

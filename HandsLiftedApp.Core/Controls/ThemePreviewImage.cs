@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 using ReactiveUI;
 
 namespace HandsLiftedApp.Core.Controls;
@@ -19,6 +20,9 @@ public class ThemePreviewImage : Control
 {
     public static readonly StyledProperty<BaseSlideTheme?> SlideThemeProperty =
         AvaloniaProperty.Register<ThemePreviewImage, BaseSlideTheme?>(nameof(SlideTheme));
+
+    public static readonly StyledProperty<ThemeLayoutKind?> LayoutKindProperty =
+        AvaloniaProperty.Register<ThemePreviewImage, ThemeLayoutKind?>(nameof(LayoutKind));
 
     public static readonly StyledProperty<bool> IsDefaultProperty =
         AvaloniaProperty.Register<ThemePreviewImage, bool>(nameof(IsDefault));
@@ -44,6 +48,13 @@ public class ThemePreviewImage : Control
     {
         get => GetValue(IsDefaultProperty);
         set => SetValue(IsDefaultProperty, value);
+    }
+
+    /// <summary>One layout of the theme to show; null for the theme's usual picture.</summary>
+    public ThemeLayoutKind? LayoutKind
+    {
+        get => GetValue(LayoutKindProperty);
+        set => SetValue(LayoutKindProperty, value);
     }
 
     public BaseSlideTheme? SlideTheme
@@ -73,7 +84,7 @@ public class ThemePreviewImage : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == SlideThemeProperty && _attached)
+        if ((change.Property == SlideThemeProperty || change.Property == LayoutKindProperty) && _attached)
             Load();
     }
 
@@ -84,7 +95,8 @@ public class ThemePreviewImage : Control
         _invalidatedSubscription = null;
 
         var theme = SlideTheme;
-        Source = ThemeThumbnailCache.GetOrRender(theme);
+        var kind = LayoutKind;
+        Source = ThemeThumbnailCache.GetOrRender(theme, kind);
         InvalidateVisual();
         if (theme == null)
             return;
@@ -95,7 +107,7 @@ public class ThemePreviewImage : Control
             .Subscribe(_ =>
             {
                 // A failed render (null) keeps the previous picture rather than blanking the tile.
-                Source = ThemeThumbnailCache.GetOrRender(theme) ?? Source;
+                Source = ThemeThumbnailCache.GetOrRender(theme, kind) ?? Source;
                 InvalidateVisual();
             });
     }

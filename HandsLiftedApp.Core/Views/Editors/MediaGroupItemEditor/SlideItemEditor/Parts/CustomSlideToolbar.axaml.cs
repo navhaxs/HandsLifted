@@ -5,10 +5,15 @@ using System.ComponentModel;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using HandsLiftedApp.Data.Data.Models.Slides;
+using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Core.Services;
 
 namespace HandsLiftedApp.Core.Views.Editors
 {
@@ -25,6 +30,20 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         public static readonly StyledProperty<CustomSlide?> SlideProperty =
             AvaloniaProperty.Register<CustomSlideToolbar, CustomSlide?>(nameof(Slide));
+
+        public static readonly StyledProperty<IReadOnlyList<TextRole>> AllowedRolesProperty =
+            AvaloniaProperty.Register<CustomSlideToolbar, IReadOnlyList<TextRole>>(nameof(AllowedRoles),
+                new[] { TextRole.None, TextRole.Body });
+
+        /// <summary>
+        /// The roles the role list offers. The default suits slides and slide blocks; a theme editor sets the roles
+        /// of the layout being edited.
+        /// </summary>
+        public IReadOnlyList<TextRole> AllowedRoles
+        {
+            get => GetValue(AllowedRolesProperty);
+            set => SetValue(AllowedRolesProperty, value);
+        }
 
         /// <summary>The element being edited, or null when nothing is selected (the slide section shows).</summary>
         public SlideElement? SelectedElement
@@ -52,6 +71,12 @@ namespace HandsLiftedApp.Core.Views.Editors
         public event EventHandler? RedoRequested;
         public event EventHandler? ChangeBackgroundGraphicRequested;
 
+        /// <summary>The user picked a role for the selected box (element, wanted role).</summary>
+        public event Action<TextElement, TextRole>? RoleChangeRequested;
+
+        /// <summary>The user picked a font weight for the selected box (element, wanted weight).</summary>
+        public event Action<TextElement, SlideFontWeight>? WeightChangeRequested;
+
         private static List<string>? _systemFontFamilies;
 
         // The font box's items: the system fonts (filled on Loaded) plus, at the top, the selected element's own font
@@ -66,6 +91,8 @@ namespace HandsLiftedApp.Core.Views.Editors
         {
             InitializeComponent();
             FontComboBox.ItemsSource = _fontItems;
+            BuildRoleList();
+            ((Flyout)WeightButton.Flyout!).Opening += (_, _) => BuildWeightList();
             SyncSections();
         }
 
@@ -95,6 +122,8 @@ namespace HandsLiftedApp.Core.Views.Editors
             base.OnPropertyChanged(change);
             if (change.Property == SelectedElementProperty || change.Property == SlideProperty)
                 SyncSections();
+            else if (change.Property == AllowedRolesProperty)
+                BuildRoleList();
         }
 
         // Section DataContexts are set here rather than through element-name path bindings, which go stale when the
@@ -109,7 +138,9 @@ namespace HandsLiftedApp.Core.Views.Editors
             TextSection.DataContext = null;
             TextSection.DataContext = text;
             TextSection.IsVisible = text != null;
+            ShadowSettingsPanel.DataContext = text; // flyout content lives in its own popup
             WatchFontOf(text);
+            SyncRole();
 
             ImageSection.DataContext = image;
             ImageSection.IsVisible = image != null;
@@ -118,6 +149,48 @@ namespace HandsLiftedApp.Core.Views.Editors
 
             SlideSection.DataContext = Slide;
             SlideSection.IsVisible = element == null;
+        }
+
+        // ---------------- scrolling ----------------
+
+        private const double ScrollStep = 120;
+
+        // Also raised when the content or the viewport changes size. Whether the arrows show depends on the toolbar's
+        // own width, not the viewport's, which shrinks by the arrows themselves.
+        private void ToolbarScroller_OnScrollChanged(object? sender, ScrollChangedEventArgs e) => SyncScrollArrows();
+
+        protected override void OnSizeChanged(SizeChangedEventArgs e)
+        {
+            base.OnSizeChanged(e);
+            SyncScrollArrows();
+        }
+
+        private void SyncScrollArrows()
+        {
+            var overflows = ToolbarScroller.Extent.Width > Bounds.Width + 0.5;
+            ScrollLeftButton.IsVisible = overflows;
+            ScrollRightButton.IsVisible = overflows;
+            ScrollLeftButton.IsEnabled = ToolbarScroller.Offset.X > 0.5;
+            ScrollRightButton.IsEnabled =
+                ToolbarScroller.Offset.X < ToolbarScroller.Extent.Width - ToolbarScroller.Viewport.Width - 0.5;
+        }
+
+        private bool ScrollBy(double distance)
+        {
+            var max = Math.Max(0, ToolbarScroller.Extent.Width - ToolbarScroller.Viewport.Width);
+            var x = Math.Clamp(ToolbarScroller.Offset.X + distance, 0, max);
+            if (x == ToolbarScroller.Offset.X) return false;
+            ToolbarScroller.Offset = new Vector(x, 0);
+            return true;
+        }
+
+        private void ScrollLeftButton_OnClick(object? sender, RoutedEventArgs e) => ScrollBy(-ScrollStep);
+        private void ScrollRightButton_OnClick(object? sender, RoutedEventArgs e) => ScrollBy(ScrollStep);
+
+        private void RootPanel_OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+        {
+            var delta = e.Delta.X != 0 ? e.Delta.X : e.Delta.Y;
+            if (ScrollBy(-delta * ScrollStep / 2)) e.Handled = true;
         }
 
         // ---------------- font box ----------------
@@ -135,6 +208,7 @@ namespace HandsLiftedApp.Core.Views.Editors
                 if (_fontElement != null) _fontElement.PropertyChanged += FontElement_OnPropertyChanged;
             }
             SyncFontBox();
+            SyncWeight();
         }
 
         // the element's font can change elsewhere (undo, the code tab): show it
@@ -143,6 +217,111 @@ namespace HandsLiftedApp.Core.Views.Editors
             if (string.IsNullOrEmpty(e.PropertyName)
                 || e.PropertyName == nameof(TextElement.FontFamilyAsText))
                 SyncFontBox();
+            if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(TextElement.Role))
+                SyncRole();
+            if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(TextElement.FontWeight))
+                SyncWeight();
+        }
+
+        // ---------------- weight list ----------------
+        // Like the role list, not bound: each pick is run by the host as one undo step.
+
+        // only these can be saved in a slide (XmlSerializer writes the SlideFontWeight name)
+        private static readonly (int Value, string Name)[] NamedWeights =
+        {
+            (100, "Thin"), (200, "Extra Light"), (300, "Light"), (350, "Semi Light"), (400, "Regular"), (500, "Medium"),
+            (600, "Semi Bold"), (700, "Bold"), (800, "Extra Bold"), (900, "Black"), (950, "Extra Black"),
+        };
+
+        private static int Nearest(int weight) => NamedWeights.MinBy(w => Math.Abs(w.Value - weight)).Value;
+
+        /// <summary>
+        /// The weights to offer: those of the font, plus the box's own so that it is never silently changed. A font
+        /// with no known weights (not installed) offers Regular and Bold.
+        /// </summary>
+        internal static IReadOnlyList<int> WeightOptions(IEnumerable<int> fontWeights, int current)
+        {
+            var weights = fontWeights.Select(Nearest).ToList();
+            if (weights.Count == 0) weights = new List<int> { 400, 700 };
+            return weights.Append(current).Distinct().OrderBy(w => w).ToList();
+        }
+
+        private void BuildWeightList()
+        {
+            WeightList.Children.Clear();
+            if (_fontElement == null) return;
+
+            var current = (int)_fontElement.FontWeight;
+            var ofFont = FontCatalog.Weights(_fontElement.FontFamilyAsText).Select(Nearest).ToHashSet();
+            foreach (var weight in WeightOptions(ofFont, current))
+            {
+                var name = $"{NamedWeights.Single(w => w.Value == weight).Name} ({weight})";
+                var item = new RadioButton
+                {
+                    Classes = { "editorToggle" },
+                    Content = ofFont.Count > 0 && !ofFont.Contains(weight) ? $"{name}, not in this font" : name,
+                    Tag = (SlideFontWeight)weight,
+                    IsChecked = weight == current,
+                    Focusable = false,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                };
+                item.Click += WeightItem_OnClick;
+                WeightList.Children.Add(item);
+            }
+        }
+
+        private void SyncWeight()
+        {
+            var weight = (int)(_fontElement?.FontWeight ?? SlideFontWeight.Normal);
+            WeightLabel.Text = weight.ToString();
+            ToolTip.SetTip(WeightButton, $"Font weight: {NamedWeights.Single(w => w.Value == Nearest(weight)).Name}");
+        }
+
+        private void WeightItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            WeightButton.Flyout?.Hide();
+            if (_fontElement != null && sender is Control { Tag: SlideFontWeight weight }
+                && weight != _fontElement.FontWeight)
+                WeightChangeRequested?.Invoke(_fontElement, weight);
+        }
+
+        // ---------------- role list ----------------
+        // Not bound: giving one box a role takes it from another, which the host has to run as one undo step.
+
+        private void BuildRoleList()
+        {
+            RoleList.Children.Clear();
+            foreach (var role in AllowedRoles)
+            {
+                var item = new RadioButton
+                {
+                    Classes = { "editorToggle" },
+                    Content = role.ToString(),
+                    Tag = role,
+                    Focusable = false,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                };
+                item.Click += RoleItem_OnClick;
+                RoleList.Children.Add(item);
+            }
+            SyncRole();
+        }
+
+        private void SyncRole()
+        {
+            var role = _fontElement?.Role ?? TextRole.None;
+            RoleButton.Classes.Set("roleSet", role != TextRole.None);
+            ToolTip.SetTip(RoleButton, $"Placeholder role (used by themes): {role}");
+            foreach (var item in RoleList.Children.OfType<RadioButton>())
+                item.IsChecked = item.Tag is TextRole offered && offered == role;
+        }
+
+        private void RoleItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            RoleButton.Flyout?.Hide();
+            if (_fontElement != null && sender is Control { Tag: TextRole role } && role != _fontElement.Role)
+                RoleChangeRequested?.Invoke(_fontElement, role);
+            SyncRole(); // the click ticked the item; the model has the last word
         }
 
         private void SyncFontBox()
@@ -175,7 +354,7 @@ namespace HandsLiftedApp.Core.Views.Editors
             {
                 _systemFontsLoaded = true;
                 // installed fonts plus the custom ones from the media library's Fonts folder
-                _systemFontFamilies = HandsLiftedApp.Core.Services.FontCatalog.Families();
+                _systemFontFamilies = FontCatalog.Families();
 
                 _syncingFont = true;
                 try

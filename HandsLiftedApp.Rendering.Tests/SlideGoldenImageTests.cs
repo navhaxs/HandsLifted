@@ -171,11 +171,11 @@ public class SlideGoldenImageTests
         {
             new TextElementSnapshot(160, 120, 900, 360,
                 "Welcome to church\nThis line is long enough that it has to wrap onto another line",
-                Font, Bold: true, Italic: false, Underline: true, FontSize: 64, LineHeight: 64,
+                Font, FontWeight: 700, Italic: false, Underline: true, FontSize: 64, LineHeight: 64,
                 TextAlign.Left, VerticalAlign.Top, SKColors.White, transparent),
             new ImageElementSnapshot(900, 300, 640, 360, MakeTestImage("custom.png", 640, 360)),
             new TextElementSnapshot(100, 700, 1100, 260, "Centered in a filled box",
-                Font, Bold: false, Italic: true, Underline: false, FontSize: 72, LineHeight: 72,
+                Font, FontWeight: 400, Italic: true, Underline: false, FontSize: 72, LineHeight: 72,
                 TextAlign.Center, VerticalAlign.Center, SKColors.Black, new SKColor(0xed, 0xf2, 0xf4)),
         });
 
@@ -190,11 +190,41 @@ public class SlideGoldenImageTests
         var slide = new CustomSlideSnapshot(SKColors.White, MakeTestImage("custom-bg.png", 960, 540), new ElementSnapshot[]
         {
             new TextElementSnapshot(200, 400, 1500, 200, "Over a picture",
-                Font, Bold: false, Italic: false, Underline: false, FontSize: 96, LineHeight: 96,
+                Font, FontWeight: 400, Italic: false, Underline: false, FontSize: 96, LineHeight: 96,
                 TextAlign.Center, VerticalAlign.Center, SKColors.White, new SKColor(0, 0, 0, 0)),
         });
 
         Check("custom-slide-image-bg", CustomSlideSpecBuilder.Build(slide)!);
+    }
+
+    [TestMethod]
+    public void CustomSlide_Shadow()
+    {
+        // A light background so the black shadow is visible.
+        var slide = new CustomSlideSnapshot(new SKColor(0x8d, 0x99, 0xae), null, new ElementSnapshot[]
+        {
+            new TextElementSnapshot(160, 400, 1600, 220, "Drop shadow",
+                Font, FontWeight: 700, Italic: false, Underline: false, FontSize: 180, LineHeight: 216,
+                TextAlign.Center, VerticalAlign.Center, SKColors.White, new SKColor(0, 0, 0, 0),
+                Shadow: new DropShadowSpec(5, 8, 20, SKColors.Black)),
+        });
+
+        Check("custom-slide-shadow", CustomSlideSpecBuilder.Build(slide)!);
+    }
+
+    [TestMethod]
+    public void CustomSlide_Autofit()
+    {
+        // The filled box shows where the text has to fit: 120 px text shrunk so neither line wraps.
+        var slide = new CustomSlideSnapshot(new SKColor(0x2b, 0x2d, 0x42), null, new ElementSnapshot[]
+        {
+            new TextElementSnapshot(460, 340, 1000, 400, "Autofit shrinks this long first line\nand keeps the second",
+                Font, FontWeight: 400, Italic: false, Underline: true, FontSize: 120, LineHeight: 144,
+                TextAlign.Center, VerticalAlign.Center, SKColors.White, new SKColor(0x8d, 0x99, 0xae),
+                AutofitMinRatio: 0.3f),
+        });
+
+        Check("custom-slide-autofit", CustomSlideSpecBuilder.Build(slide)!);
     }
 
     // ── Transition (cross-fade of text lines) and thumbnails ──────────────────

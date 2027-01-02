@@ -1,0 +1,53 @@
+SolidBackground { Color = #ff14213d }
+223.5,80,1696.5,188 90/90/54/90/90/90/90/90/90/90/90/90/90/90 exposed. 21But he who does the truth
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [exposed.] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [21] size 54 baseline -31.5
+    run [But] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [he] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [who] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [does] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [truth] size 90 baseline 0
+148,188,1772,296 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 comes to the light, that his works may be
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [comes] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [to] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [the] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [light,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [that] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [his] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [works] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [may] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [be] size 90 baseline 0
+98.5,296,1821.5,404 90/90/90/90/90/90/90/90/90/90/90/90/90/90/90 revealed, that they have been done in God.
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+    run [revealed,] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [that] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [they] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [have] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [been] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [done] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [in] size 90 baseline 0
+    run [ ] size 90 baseline 0
+    run [God.] size 90 baseline 0

@@ -6,6 +6,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Rendering;
+using HandsLiftedApp.Core.Render.Skia;
+using HandsLiftedApp.Rendering.Builders;
+using SkiaSharp;
 
 namespace HandsLiftedApp.Tests.Models.RuntimeData.Items;
 
@@ -194,5 +197,81 @@ public class ScriptureParagraphLayoutEngineTests
         Assert.IsTrue(pages.Count >= 1, "must return without hanging or throwing");
         var allText = pages.SelectMany(p => p.Lines).SelectMany(l => l.Runs).Select(r => r.Text);
         Assert.IsTrue(allText.Any(t => t == absurdlyLongWord), "the oversized word must still appear, alone on its line");
+    }
+
+    // Page 1 draws from the First slide layout and later pages from Following, so each wraps at its own box.
+    private static ThemeSnapshot TwoWidths()
+    {
+        var snapshot = MakeTheme().ToSnapshot();
+
+        LayoutSnapshot Layout(ThemeLayoutKind kind, SKRect body)
+        {
+            var layout = ThemeLayouts.Resolve(snapshot, kind);
+            return layout with
+            {
+                Items = layout.Items
+                    .Select(i => i is PlaceholderItem { Role: PlaceholderRole.Body } p ? p with { Rect = body } : i)
+                    .ToList()
+            };
+        }
+
+        return snapshot with
+        {
+            IsGeneral = false, // a General theme would ignore both
+            Layouts = new ThemeLayoutSet(
+                FirstSlide: Layout(ThemeLayoutKind.FirstSlide, SKRect.Create(80, 200, 600, 700)),
+                FollowingSlides: Layout(ThemeLayoutKind.FollowingSlides, SKRect.Create(80, 80, 1760, 920)))
+        };
+    }
+
+    private static readonly string Passage = string.Join(" ", Enumerable.Range(1, 300).Select(i => $"w{i}"));
+
+    private static float Widest(ScriptureParagraphPage page, ThemeSnapshot theme) =>
+        Draw(theme, page).Elements.OfType<MultiRunTextLineElement>()
+            .Max(e => e.Bounds.Width);
+
+    private static SlideRenderSpec Draw(ThemeSnapshot theme, ScriptureParagraphPage page) =>
+        ScriptureParagraphSpecBuilder.Build(theme, page.Lines, page.FontSize);
+
+    [TestMethod]
+    public void Paginate_TwoBodyWidths_WrapsEachPageAtItsOwnWidth_LosingNoWord()
+    {
+        var theme = TwoWidths();
+
+        var pages = ScriptureParagraphLayoutEngine.Paginate(MakeVerses((1, 1, Passage)), "Test 1:1", theme, 0f);
+
+        Assert.IsTrue(pages.Count > 1);
+        Assert.IsTrue(pages[0].Lines.Where(l => !l.IsHeader).Count() > 1);
+        Assert.IsTrue(Widest(pages[0], theme) <= 600f, $"page 1 is {Widest(pages[0], theme)} wide");
+        Assert.IsTrue(Widest(pages[1], theme) > 1400f, $"page 2 is {Widest(pages[1], theme)} wide");
+        var words = pages.SelectMany(p => p.Lines).Where(l => !l.IsHeader).SelectMany(l => l.Runs)
+            .Where(r => !r.IsSuperscript && r.Text != " ").Select(r => r.Text);
+        CollectionAssert.AreEqual(Passage.Split(' '), words.ToArray());
+    }
+
+    [TestMethod]
+    public void Paginate_WithoutAHeader_WrapsAndDrawsPageOneFromTheFollowingLayout()
+    {
+        var theme = TwoWidths();
+
+        var pages = ScriptureParagraphLayoutEngine.Paginate(MakeVerses((1, 1, Passage)), "", theme, 0f);
+
+        Assert.IsTrue(Widest(pages[0], theme) > 1400f, "wrapped at the Following width");
+        var first = Draw(theme, pages[0]).Elements.OfType<MultiRunTextLineElement>().First();
+        Assert.AreEqual(80f, first.Bounds.Top, 0.01f, "drawn in the Following box");
+    }
+
+    [TestMethod]
+    public void Paginate_LongHeader_ShrinksSoItTakesNoMoreThanItsBox()
+    {
+        var theme = MakeTheme(fontSize: 90);
+
+        var pages = ScriptureParagraphLayoutEngine.Paginate(MakeVerses((1, 1, "In the beginning.")),
+            "The Gospel According to John, Chapter Three, Verses 16-21", theme);
+
+        var header = Draw(theme.ToSnapshot(), pages[0])
+            .Elements.OfType<MultiRunTextLineElement>().Take(pages[0].Lines.Count(l => l.IsHeader)).ToList();
+        Assert.IsTrue(header[0].Runs[0].FontSize < 117f);
+        Assert.IsTrue(header[^1].Bounds.Bottom - header[0].Bounds.Top <= 117f * 1.2f + 0.5f);
     }
 }

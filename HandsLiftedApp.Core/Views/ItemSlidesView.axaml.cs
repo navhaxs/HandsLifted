@@ -9,6 +9,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -24,6 +25,8 @@ using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.Utils;
+using HandsLiftedApp.Core.ViewModels;
+using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
@@ -390,6 +393,15 @@ namespace HandsLiftedApp.Controls
             Avalonia.Controls.Shapes.Line? gapLine = null;
             int? shownInsertIndex = null;
 
+            void Add(int insertIndex, MediaGroupItem.GroupItem item, string description)
+            {
+                var index = Math.Clamp(insertIndex, 0, mediaGroupItemInstance.Items.Count);
+                // a slide block is shared, and may be open in its editor
+                if (mediaGroupItemInstance is SlideBlockItemInstance block)
+                    SlideBlockEdits.Insert(block, index, new[] { item }, description);
+                else GroupSlideEdits.Insert(mediaGroupItemInstance, index, item, description);
+            }
+
             MenuFlyout BuildInsertFlyout(Func<int> resolveInsertIndex)
             {
                 var flyout = new MenuFlyout { Placement = PlacementMode.Bottom };
@@ -432,16 +444,14 @@ namespace HandsLiftedApp.Controls
                         return;
                     }
 
-                    var index = Math.Clamp(resolveInsertIndex(), 0, mediaGroupItemInstance.Items.Count);
-                    GroupSlideEdits.Insert(mediaGroupItemInstance, index,
+                    Add(resolveInsertIndex(),
                         new MediaGroupItem.MediaItem { SourceMediaFilePath = localizedMediaPath }, "Add Media");
                 };
 
                 var addSlide = new MenuItem { Header = "Add Custom Slide" };
                 addSlide.Click += (_, _) =>
                 {
-                    var index = Math.Clamp(resolveInsertIndex(), 0, mediaGroupItemInstance.Items.Count);
-                    GroupSlideEdits.Insert(mediaGroupItemInstance, index,
+                    Add(resolveInsertIndex(),
                         new MediaGroupItem.SlideItem { SlideData = new CustomSlide() }, "Add Custom Slide");
                 };
 
@@ -605,7 +615,7 @@ namespace HandsLiftedApp.Controls
 
             void PointerExited(object? sender, PointerEventArgs e) => HideButton();
 
-            Grid? emptyStatePlaceholder = null;
+            JustifiedWrapPanel? emptyStatePlaceholder = null;
 
             void UpdateEmptyState()
             {
@@ -642,7 +652,6 @@ namespace HandsLiftedApp.Controls
                     // including the "#PART_Thumbnail.Bounds" -> sibling.Width/Height binding
                     // trick ListBoxItem.axaml itself uses to size Border#PART_Border.
                     var mainViewModel = Globals.Instance.MainViewModel;
-                    var sizeMultiplier = Globals.Instance.AppPreferences.SlideThumbnailSizeMultiplier * 0.01;
 
                     var slideNumberProbe = new TextBlock { Text = "0", Opacity = 0, IsHitTestVisible = false };
                     slideNumberProbe.Classes.Add("slideNumber");
@@ -660,8 +669,9 @@ namespace HandsLiftedApp.Controls
 
                     var thumbnailButton = new Button
                     {
+                        Name = "EmptySlideTile",
                         HorizontalAlignment = HorizontalAlignment.Left,
-                        VerticalAlignment = VerticalAlignment.Top,
+                        VerticalAlignment = VerticalAlignment.Center,
                         HorizontalContentAlignment = HorizontalAlignment.Center,
                         VerticalContentAlignment = VerticalAlignment.Center,
                         Padding = new Thickness(0),
@@ -684,17 +694,29 @@ namespace HandsLiftedApp.Controls
                     dock.Children.Add(labelStrip);
                     dock.Children.Add(thumbnailGrid);
 
-                    var placeholderWidth = mainViewModel.ItemWidth * sizeMultiplier - 2 * HandsLiftedApp.Core.Views.SlideGridMetrics.ItemMargin;
-                    emptyStatePlaceholder = new Grid
+                    // Sized by the same panel as the real slide grid, so the tile is a slide-sized cell at
+                    // every slider position and window width. Keep in step with ItemSlidesView.axaml.
+                    var cell = new Grid { Margin = new Thickness(SlideGridMetrics.ItemMargin) };
+                    cell.Children.Add(dock);
+
+                    emptyStatePlaceholder = new JustifiedWrapPanel
                     {
-                        Width = placeholderWidth,
-                        Height = placeholderWidth / HandsLiftedApp.Core.Views.SlideGridMetrics.Aspect + HandsLiftedApp.Core.Views.SlideGridMetrics.LabelStripHeight,
-                        Margin = new Thickness(HandsLiftedApp.Core.Views.SlideGridMetrics.PanelMarginX + HandsLiftedApp.Core.Views.SlideGridMetrics.ItemMargin,
-                            HandsLiftedApp.Core.Views.SlideGridMetrics.ItemMargin, 0, 0),
-                        HorizontalAlignment = HorizontalAlignment.Left,
+                        AspectRatio = SlideGridMetrics.Aspect,
+                        ExtraWidth = SlideGridMetrics.ExtraWidth,
+                        ExtraHeight = SlideGridMetrics.ExtraHeight,
+                        Spacing = SlideGridMetrics.Spacing,
+                        Margin = new Thickness(SlideGridMetrics.ListBoxPadding + SlideGridMetrics.PanelMarginX,
+                            SlideGridMetrics.ListBoxPadding),
                         VerticalAlignment = VerticalAlignment.Top
                     };
-                    emptyStatePlaceholder.Children.Add(dock);
+                    emptyStatePlaceholder.Bind(JustifiedWrapPanel.ItemWidthProperty,
+                        new Avalonia.Data.Binding(nameof(AppPreferencesViewModel.SlideThumbnailSizeMultiplier))
+                        {
+                            Source = Globals.Instance.AppPreferences,
+                            Converter = new FuncValueConverter<double, double>(
+                                percent => mainViewModel.ItemWidth * percent * 0.01)
+                        });
+                    emptyStatePlaceholder.Children.Add(cell);
 
                     dropContainer.Children.Add(emptyStatePlaceholder);
                 }

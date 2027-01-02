@@ -9,9 +9,12 @@ namespace HandsLiftedApp.Core.Services;
 
 public static class ImportCacheService
 {
-    public static readonly string CacheRoot = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "VisionScreens", "ImportCache");
+    public static readonly string CacheRoot = CacheRootFor(Constants.DATA_DIR_OVERRIDE);
+
+    internal static string CacheRootFor(string? dataDirOverride) => dataDirOverride != null
+        ? Path.Combine(dataDirOverride, "ImportCache")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "VisionScreens", "ImportCache");
 
     /// <summary>
     /// File extensions a completed conversion leaves in a cache directory: images from the

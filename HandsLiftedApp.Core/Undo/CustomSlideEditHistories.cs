@@ -7,26 +7,27 @@ using HandsLiftedApp.Data.Data.Models.Slides;
 namespace HandsLiftedApp.Core.Undo
 {
     /// <summary>One custom slide's undo history inside one editor window.</summary>
-    public sealed class CustomSlideEditHistory : IDisposable
+    public sealed class CustomSlideEditHistory : ISlideEditHistory, IDisposable
     {
         private readonly CustomSlideEditRecorder _recorder;
 
-        internal CustomSlideEditHistory(CustomSlide slide)
+        /// <param name="shared">The window's own history to record on; null for a history of this slide alone.</param>
+        internal CustomSlideEditHistory(CustomSlide slide, UndoStack? shared = null)
         {
-            Stack = new UndoStack();
-            _recorder = new CustomSlideEditRecorder(Stack, slide);
+            Stack = shared ?? new UndoStack();
+            _recorder = new CustomSlideEditRecorder(Stack, slide, sharedStack: shared != null);
         }
 
         public UndoStack Stack { get; }
 
-        /// <summary>Everything changed inside the returned scope becomes ONE undo step.</summary>
-        public IDisposable BeginBatch(string description) => _recorder.BeginBatch(description);
+        public IDisposable BeginBatch(string? description) => _recorder.BeginBatch(description);
 
         public void Dispose() => _recorder.Dispose();
     }
 
     /// <summary>
     /// Keeps each custom slide's history for as long as the editor <em>window</em> that is showing it stays open.
+    /// A window may instead have all its slides record on one history of its own (<see cref="UseSharedStack"/>).
     ///
     /// The slide editor control itself cannot own the histories: the media group editor rebuilds that control
     /// every time the selected thumbnail changes, so a history kept in the control would vanish when you switch to
@@ -35,6 +36,14 @@ namespace HandsLiftedApp.Core.Undo
     public static class CustomSlideEditHistories
     {
         private static readonly ConditionalWeakTable<TopLevel, Dictionary<CustomSlide, CustomSlideEditHistory>> Windows = new();
+
+        private static readonly ConditionalWeakTable<TopLevel, UndoStack> SharedStacks = new();
+
+        /// <summary>
+        /// Every slide edited in <paramref name="window"/> records on the window's own history. Call before the
+        /// window's first <see cref="Get"/>: a history already made keeps its own stack.
+        /// </summary>
+        public static void UseSharedStack(TopLevel window, UndoStack stack) => SharedStacks.AddOrUpdate(window, stack);
 
         public static CustomSlideEditHistory Get(TopLevel window, CustomSlide slide)
         {
@@ -54,7 +63,8 @@ namespace HandsLiftedApp.Core.Undo
 
             if (!perSlide.TryGetValue(slide, out var history))
             {
-                history = new CustomSlideEditHistory(slide);
+                SharedStacks.TryGetValue(window, out var shared);
+                history = new CustomSlideEditHistory(slide, shared);
                 perSlide[slide] = history;
             }
 

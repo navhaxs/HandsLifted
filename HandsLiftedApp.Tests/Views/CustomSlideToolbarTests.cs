@@ -47,6 +47,21 @@ public class CustomSlideToolbarTests
     }
 
     [TestMethod]
+    public void WeightOptions_AreTheFontsWeights_AndTheCurrentOne()
+    {
+        // 250 has no name a slide file could hold, so it is offered as the nearest one
+        CollectionAssert.AreEqual(new[] { 200, 300, 400, 700 },
+            CustomSlideToolbar.WeightOptions(new[] { 700, 400, 250, 200 }, 300).ToArray());
+    }
+
+    [TestMethod]
+    public void WeightOptions_OfAnUnknownFont_OfferRegularBoldAndTheCurrentOne()
+    {
+        CollectionAssert.AreEqual(new[] { 400, 500, 700 },
+            CustomSlideToolbar.WeightOptions(System.Array.Empty<int>(), 500).ToArray());
+    }
+
+    [TestMethod]
     public Task TextSelected_ShowsTextSection_HidesImageSection() => DispatcherTestThread.Run(() =>
     {
         var text = new TextElement { Text = "Hi" };
@@ -235,6 +250,117 @@ public class CustomSlideToolbarTests
 
         Assert.AreEqual(NotInstalledFont, box.SelectedItem);
         Assert.AreEqual(NotInstalledFont, text.FontFamilyAsText);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task StyleToggles_ShownForText_AndChangeTheElement() => DispatcherTestThread.Run(() =>
+    {
+        var text = new TextElement { Text = "Hi" };
+        var toolbar = CreateToolbar(text);
+
+        foreach (var name in new[] { "RoleButton", "ShadowToggle", "ShadowSettingsButton", "AutofitToggle" })
+            Assert.IsTrue(IsShown(toolbar, name), name);
+
+        Named<ToggleButton>(toolbar, "ShadowToggle").IsChecked = true;
+        Named<ToggleButton>(toolbar, "AutofitToggle").IsChecked = true;
+        Assert.IsTrue(text.ShadowEnabled);
+        Assert.IsTrue(text.AutofitEnabled);
+        return Task.CompletedTask;
+    });
+
+    private static List<RadioButton> RoleItems(CustomSlideToolbar toolbar) =>
+        Named<StackPanel>(toolbar, "RoleList").Children.OfType<RadioButton>().ToList();
+
+    private static List<TextRole> ListedRoles(CustomSlideToolbar toolbar) =>
+        RoleItems(toolbar).Select(i => (TextRole)i.Tag!).ToList();
+
+    private static TextRole? CheckedRole(CustomSlideToolbar toolbar) =>
+        (TextRole?)RoleItems(toolbar).SingleOrDefault(i => i.IsChecked == true)?.Tag;
+
+    [TestMethod]
+    public Task RoleList_ListsOnlyTheAllowedRoles() => DispatcherTestThread.Run(() =>
+    {
+        var toolbar = CreateToolbar(new TextElement());
+
+        // the default is what a slide block offers
+        CollectionAssert.AreEqual(new[] { TextRole.None, TextRole.Body }, ListedRoles(toolbar));
+
+        toolbar.AllowedRoles = new[] { TextRole.None, TextRole.Title, TextRole.Copyright };
+        CollectionAssert.AreEqual(new[] { TextRole.None, TextRole.Title, TextRole.Copyright }, ListedRoles(toolbar));
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar));
+        Assert.IsTrue(RoleItems(toolbar).All(i => !i.Focusable), "a focusable item would end inline editing");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task RoleList_FollowsSelectionAndRole_WithoutRequestingChanges() => DispatcherTestThread.Run(() =>
+    {
+        var body = new TextElement { Role = TextRole.Body };
+        var toolbar = CreateToolbar(body);
+        var other = new TextElement();
+        toolbar.Slide!.SlideElements.Add(other);
+        var requests = 0;
+        toolbar.RoleChangeRequested += (_, _) => requests++;
+
+        Assert.AreEqual(TextRole.Body, CheckedRole(toolbar));
+        var button = Named<Button>(toolbar, "RoleButton");
+        StringAssert.EndsWith((string)ToolTip.GetTip(button)!, "Body");
+        Assert.IsTrue(button.Classes.Contains("roleSet"));
+        toolbar.SelectedElement = other;
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar));
+        toolbar.SelectedElement = body;
+        body.Role = TextRole.None; // e.g. undo
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar));
+        Assert.IsFalse(button.Classes.Contains("roleSet"));
+
+        // a role this toolbar doesn't offer (a box pasted from elsewhere) is still named, with nothing ticked
+        body.Role = TextRole.Header;
+        StringAssert.EndsWith((string)ToolTip.GetTip(button)!, "Header");
+        Assert.IsNull(CheckedRole(toolbar));
+
+        Assert.AreEqual(0, requests);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task RoleList_PickingARole_RequestsIt_AndTheTickStaysWithTheModel() => DispatcherTestThread.Run(() =>
+    {
+        var text = new TextElement();
+        var toolbar = CreateToolbar(text);
+        var requests = new List<(TextElement, TextRole)>();
+        toolbar.RoleChangeRequested += (element, role) => requests.Add((element, role));
+        var item = RoleItems(toolbar).Single(i => (TextRole)i.Tag! == TextRole.Body);
+
+        item.IsChecked = true; // what a real click does before raising Click
+        item.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        CollectionAssert.AreEqual(new[] { (text, TextRole.Body) }, requests);
+        Assert.AreEqual(TextRole.None, CheckedRole(toolbar), "nobody changed the model, so the tick goes back");
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task NothingSelected_ShowsBackgroundOpacity() => DispatcherTestThread.Run(() =>
+    {
+        var toolbar = CreateToolbar();
+        Assert.IsTrue(IsShown(toolbar, "BackgroundOpacityBox"));
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task ShadowFlyout_WritesTheSelectedElement() => DispatcherTestThread.Run(() =>
+    {
+        var text = new TextElement();
+        var toolbar = CreateToolbar(text);
+
+        Named<ColorPicker>(toolbar, "ShadowColourPicker").Color = Colors.Red;
+        Named<HandsLiftedApp.Controls.NumericSliderBox>(toolbar, "ShadowOffsetXBox").Text = "-7";
+        Named<HandsLiftedApp.Controls.NumericSliderBox>(toolbar, "ShadowBlurBox").Text = "3";
+
+        Assert.AreEqual(ArgbColor.Parse("#ff0000"), text.ShadowArgb);
+        Assert.AreEqual(-7M, text.ShadowOffsetX);
+        Assert.AreEqual(3M, text.ShadowBlurRadius);
         return Task.CompletedTask;
     });
 

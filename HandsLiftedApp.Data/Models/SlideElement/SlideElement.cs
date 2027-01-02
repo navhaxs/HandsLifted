@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.IO;
 using System.Reactive.Linq;
 using System.Runtime.Serialization;
@@ -29,7 +30,16 @@ namespace HandsLiftedApp.Data.Models.SlideElement
         public int Width { get => _width; set => this.RaiseAndSetIfChanged(ref _width, value); }
         private int _height = 100;
         public int Height { get => _height; set => this.RaiseAndSetIfChanged(ref _height, value); }
+
+        private bool _fromTheme;
+
+        /// <summary>Added by "Apply theme": the next apply replaces it.</summary>
+        [DefaultValue(false)]
+        public bool FromTheme { get => _fromTheme; set => this.RaiseAndSetIfChanged(ref _fromTheme, value); }
     }
+
+    /// <summary>Which theme placeholder a text box is. A slide or layout has at most one box per role.</summary>
+    public enum TextRole { None, Body, Title, Copyright, Header }
 
     [XmlRoot(Namespace = Constants.Namespace)]
     public class TextElement : SlideElement
@@ -157,7 +167,38 @@ namespace HandsLiftedApp.Data.Models.SlideElement
             get => BackgroundColour;
             set => this.RaiseAndSetIfChanged(ref BackgroundColour, value);
         }
-        
+
+        private TextRole _role;
+        public TextRole Role { get => _role; set => this.RaiseAndSetIfChanged(ref _role, value); }
+
+        private bool _shadowEnabled;
+        public bool ShadowEnabled { get => _shadowEnabled; set => this.RaiseAndSetIfChanged(ref _shadowEnabled, value); }
+
+        private decimal _shadowOffsetX;
+        public decimal ShadowOffsetX { get => _shadowOffsetX; set => this.RaiseAndSetIfChanged(ref _shadowOffsetX, value); }
+
+        private decimal _shadowOffsetY = 8M;
+        public decimal ShadowOffsetY { get => _shadowOffsetY; set => this.RaiseAndSetIfChanged(ref _shadowOffsetY, value); }
+
+        private decimal _shadowBlurRadius = 20M;
+        public decimal ShadowBlurRadius { get => _shadowBlurRadius; set => this.RaiseAndSetIfChanged(ref _shadowBlurRadius, value); }
+
+        [DataMember]
+        public XmlColor ShadowColour = ArgbColor.Black;
+
+        [XmlIgnore]
+        public ArgbColor ShadowArgb
+        {
+            get => ShadowColour;
+            set => this.RaiseAndSetIfChanged(ref ShadowColour, value);
+        }
+
+        private bool _autofitEnabled;
+        public bool AutofitEnabled { get => _autofitEnabled; set => this.RaiseAndSetIfChanged(ref _autofitEnabled, value); }
+
+        private decimal _autofitMinFontSizeRatio = 0.5M;
+        public decimal AutofitMinFontSizeRatio { get => _autofitMinFontSizeRatio; set => this.RaiseAndSetIfChanged(ref _autofitMinFontSizeRatio, value); }
+
         private readonly ObservableAsPropertyHelper<bool> _calculatedTextAlignmentLeft;
         private readonly ObservableAsPropertyHelper<bool> _calculatedTextAlignmentCenter;
         private readonly ObservableAsPropertyHelper<bool> _calculatedTextAlignmentRight;

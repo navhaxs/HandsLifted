@@ -1,0 +1,13 @@
+SolidBackground { Color = #ff14213d }
+140,360,1780,480 100 Come Thou Fount of Every Blessing,
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+196.5,480,1723.5,600 100 Tune My Heart to Sing Thy Grace;
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+222.5,600,1697.5,720 100 Streams of Mercy Never Ceasing
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+488,804,1432,858 45 Words: Robert Robinson, 1758 (public domain)
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+506,858,1414,912 45 Music: Nettleton, traditional American melody
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright
+502.5,966,1417.5,1020 45 Used with permission. CCLI Licence #000000
+  colour #ffffffff shadow 0,8 blur 20 #ff000000 font Arial weight 400 width 5 Upright

@@ -33,7 +33,8 @@ public record TextLineElement(
     SKTypeface Typeface,
     float FontSize,
     SKColor Color,
-    DropShadowSpec? Shadow
+    DropShadowSpec? Shadow,
+    bool Underline = false
 ) : RenderElement(Bounds);
 
 public record TextRun(string Text, float FontSize, float BaselineOffsetY);
@@ -49,7 +50,13 @@ public record MultiRunTextLineElement(
     SKRect Bounds,
     SKTypeface Typeface,
     SKColor Color,
-    DropShadowSpec? Shadow
+    DropShadowSpec? Shadow,
+    bool Underline = false
 ) : RenderElement(Bounds);
+
+/// <summary>A static picture or text box of a theme layout, drawn exactly as on a custom slide.
+/// Record equality of <paramref name="Element"/> is its identity across a transition.</summary>
+public sealed record ArtElement(ElementSnapshot Element)
+    : RenderElement(SKRect.Create(Element.X, Element.Y, Element.Width, Element.Height));
 
 public record DropShadowSpec(float OffsetX, float OffsetY, float BlurRadius, SKColor Color);

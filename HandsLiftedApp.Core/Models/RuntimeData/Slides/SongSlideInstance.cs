@@ -2,9 +2,11 @@
 using HandsLiftedApp.Data.Models.Items;
 using ReactiveUI;
 using System;
+using System.Reactive.Disposables;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Xml.Serialization;
+using HandsLiftedApp.Core.Utils;
 using DebounceThrottle;
 using DynamicData.Binding;
 using HandsLiftedApp.Core;
@@ -25,6 +27,9 @@ namespace HandsLiftedApp.Data.Slides
     {
         private DebounceDispatcher debounceDispatcher = new(200);
 
+        // Subscriptions to things that outlive this slide; see WeakObservable.Weakly.
+        private readonly CompositeDisposable _outliving = new();
+
         private static BaseSlideTheme ResolveTheme(Guid designId, bool hasMotionBackground)
         {
             return Globals.Instance.MainViewModel?.Playlist?.ResolveSongTheme(designId, hasMotionBackground)
@@ -43,67 +48,58 @@ namespace HandsLiftedApp.Data.Slides
 
             Theme = ResolveTheme(parentSongItem?.Design ?? Guid.Empty, parentSongItem?.HasMotionBackground ?? false);
 
-            parentSongItem?.WhenAnyValue(x => x.Design)
+            _outliving.Add(parentSongItem?.WhenAnyValue(x => x.Design)
+                .Weakly()
                 .Skip(1)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(designId =>
                 {
                     Theme = ResolveTheme(designId, parentSongItem?.HasMotionBackground ?? false);
                     RequestRender();
-                });
+                }) ?? Disposable.Empty);
 
             // Motion background presence flips which playlist default applies when Design is
             // unset (Guid.Empty), so this must re-resolve Theme, not just re-render.
-            parentSongItem?.WhenAnyValue(x => x.ResolvedMotionBackgroundVideoPath)
+            _outliving.Add(parentSongItem?.WhenAnyValue(x => x.ResolvedMotionBackgroundVideoPath)
+                .Weakly()
                 .Skip(1)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ =>
                 {
                     Theme = ResolveTheme(parentSongItem?.Design ?? Guid.Empty, parentSongItem?.HasMotionBackground ?? false);
                     RequestRender();
-                });
+                }) ?? Disposable.Empty);
 
             // If Design is unset, this slide is riding whichever playlist default applies -
             // re-resolve whenever the user repoints one of the three playlist defaults.
-            //
-            // Subscribing directly here would capture `this` and `parentSongItem` strongly, and
-            // Playlist.DefaultThemeAssignmentsChanged (an app-lifetime observable whose subscriber
-            // list is never cleared) would then hold both alive for the life of the process - unlike
-            // this class's other subscriptions, which are rooted in parentSongItem and die together
-            // with it. Capturing only weak references lets the slide and its parent be garbage
-            // collected normally; the subscription becomes a silent no-op once they're gone.
-            var weakSelf = new WeakReference<SongSlideInstance>(this);
-            var weakParentSongItem = parentSongItem != null ? new WeakReference<SongItemInstance>(parentSongItem) : null;
-            Globals.Instance.MainViewModel?.Playlist?.DefaultThemeAssignmentsChanged
+            _outliving.Add(Globals.Instance.MainViewModel?.Playlist?.DefaultThemeAssignmentsChanged
+                .Weakly()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ =>
                 {
-                    if (!weakSelf.TryGetTarget(out var self)) return;
-                    var parent = weakParentSongItem != null && weakParentSongItem.TryGetTarget(out var p) ? p : null;
-                    if ((parent?.Design ?? Guid.Empty) == Guid.Empty)
-                    {
-                        self.Theme = ResolveTheme(Guid.Empty, parent?.HasMotionBackground ?? false);
-                        self.RequestRender();
-                    }
-                });
+                    var parent = ParentSongItem as SongItemInstance;
+                    if ((parent?.Design ?? Guid.Empty) != Guid.Empty) return;
+                    Theme = ResolveTheme(Guid.Empty, parent?.HasMotionBackground ?? false);
+                    RequestRender();
+                }) ?? Disposable.Empty);
 
             // A theme was added to or removed from the library (deleted - or put back by undo, as a new object with
             // the same Id): look the theme up again whatever Design says. Without this a slide keeps drawing with a
-            // theme that was deleted, or with the stale copy of one that was restored. Weak captures, as above.
-            Globals.Instance.MainViewModel?.Playlist?.ThemeLibraryChanged
+            // theme that was deleted, or with the stale copy of one that was restored.
+            _outliving.Add(Globals.Instance.MainViewModel?.Playlist?.ThemeLibraryChanged
+                .Weakly()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ =>
                 {
-                    if (!weakSelf.TryGetTarget(out var self)) return;
-                    var parent = weakParentSongItem != null && weakParentSongItem.TryGetTarget(out var p) ? p : null;
+                    var parent = ParentSongItem as SongItemInstance;
                     var resolved = ResolveTheme(parent?.Design ?? Guid.Empty, parent?.HasMotionBackground ?? false);
-                    if (ReferenceEquals(resolved, self.Theme)) return;
-                    self.Theme = resolved;
-                    self.RequestRender();
-                });
+                    if (ReferenceEquals(resolved, Theme)) return;
+                    Theme = resolved;
+                    RequestRender();
+                }) ?? Disposable.Empty);
 
             this.WhenAnyValue(x => x.Theme)
-                .Select(t => t?.WhenAnyPropertyChanged() ?? Observable.Never<BaseSlideTheme?>())
+                .Select(t => t?.WhenAnyPropertyChanged().Weakly() ?? Observable.Never<BaseSlideTheme?>())
                 .Switch()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => RequestRender());

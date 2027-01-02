@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml;
@@ -13,9 +14,12 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
+using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Undo;
+using HandsLiftedApp.Core.Views.Designer;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
 using ReactiveUI;
 using Serilog;
 
@@ -37,10 +41,37 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
         {
             InitializeComponent();
             SetupDnd();
+            Thumbstrip.SelectionChanged += (_, _) => KeepASlideSelected();
             // Import / Export (a MediaGroupItem file) and GenerateSlides mean nothing for a library slide block,
             // which saves itself: they would only suggest a second, separate way of saving.
             DataContextChanged += (_, _) =>
                 LegacyToolbar.IsVisible = DataContext is not Core.Models.RuntimeData.Items.SlideBlockEditingInstance;
+        }
+
+        private object? _lastSelected;
+        private int _lastSelectedIndex;
+
+        // Removing the shown slide leaves the list with no selection and the editor blank: show its neighbour.
+        private void KeepASlideSelected()
+        {
+            if (Thumbstrip.SelectedIndex >= 0)
+            {
+                _lastSelected = Thumbstrip.SelectedItem;
+                _lastSelectedIndex = Thumbstrip.SelectedIndex;
+                return;
+            }
+
+            if (_lastSelected == null) return;
+
+            // posted: the list is still changing
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (Thumbstrip.SelectedIndex >= 0 || Thumbstrip.ItemCount == 0) return;
+
+                // still there if it was only moved
+                var at = Thumbstrip.Items.IndexOf(_lastSelected);
+                SelectItem(at >= 0 ? at : Math.Min(_lastSelectedIndex, Thumbstrip.ItemCount - 1));
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
         }
 
         private void SetupDnd()
@@ -349,6 +380,37 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
                         "Duplicate Slide", regenerate: false);
                 }
             }
+        }
+
+        // Any layout of any of the playlist's themes, onto the right-clicked slide.
+        private void SlideMenu_OnOpened(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not ContextMenu menu) return;
+            var parent = menu.Items.OfType<MenuItem>().FirstOrDefault(m => Equals(m.Tag, "ApplyLayout"));
+            if (parent == null) return;
+
+            // One menu is shared by every thumbnail: its DataContext is the slide it was opened on. That is only
+            // so once it is open; during Opening it is still the previous one's (or null).
+            var slide = (menu.DataContext as MediaGroupItem.SlideItem)?.SlideData;
+            var window = TopLevel.GetTopLevel(this) as SlideBlockEditorWindow;
+            parent.IsVisible = window != null && slide != null;
+            if (window == null || slide == null) return;
+
+            var themes = Globals.Instance.MainViewModel?.Playlist?.Designs.ToList() ?? new List<BaseSlideTheme>();
+            parent.Items.Clear();
+            foreach (var theme in ThemePickerItems.GroupOrder.SelectMany(type => themes.Where(t => t.Type == type)))
+            {
+                parent.Items.Add(ThemeLayoutMenu.Heading(theme.Name));
+                foreach (var kind in ThemeLayoutDrafts.KindsOf(theme.Type))
+                {
+                    var tile = ThemeLayoutMenu.Tile(theme, kind, SlideThemeDesigner.TabHeader(kind));
+                    tile.Click += (_, _) => window.ApplyTheme(theme, kind, new[] { slide });
+                    parent.Items.Add(tile);
+                }
+            }
+
+            if (parent.Items.Count == 0)
+                parent.Items.Add(new MenuItem { Header = SlideBlockEditorWindow.NoThemes, IsEnabled = false });
         }
 
         private void RemoveItem_OnClick(object? sender, RoutedEventArgs e)

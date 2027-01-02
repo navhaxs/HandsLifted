@@ -1,4 +1,6 @@
 using System;
+using System.Reactive.Disposables;
+using HandsLiftedApp.Core.Utils;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -39,6 +41,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         // verse range) changed.
         private List<ScriptureVerseRef>? _cachedVerses;
         private string? _cachedReferenceLabel;
+        private readonly CompositeDisposable _playlistSubscriptions = new();
 
         public ScriptureItemInstance(PlaylistInstance? parentPlaylist, ScriptureLocalUsxStore? store = null) : base()
         {
@@ -56,36 +59,23 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
                     (selectedSlideIndex, slides) => slides.ElementAtOrDefault(selectedSlideIndex))
                 .ToProperty(this, x => x.ActiveSlide);
 
-            // Subscribing directly here would capture `this` strongly, and
-            // ParentPlaylist.DefaultThemeAssignmentsChanged (an app-lifetime observable whose
-            // subscriber list is never cleared) would then hold this item alive for the life of
-            // the process - unlike this class's other subscriptions, which die together with
-            // this instance. Capturing only a weak reference lets the item be garbage collected
-            // normally; the subscription becomes a silent no-op once it's gone.
-            var weakSelf = new WeakReference<ScriptureItemInstance>(this);
+            // The playlist outlives this item, so its events are subscribed to weakly.
 
-            this.WhenAnyValue(x => x.Design)
+            _playlistSubscriptions.Add(this.WhenAnyValue(x => x.Design)
                 .Select(_ => Unit.Default)
-                .Merge(ParentPlaylist?.DefaultThemeAssignmentsChanged ?? Observable.Never<Unit>())
-                .Merge(ParentPlaylist?.ThemeLibraryChanged ?? Observable.Never<Unit>())
+                .Merge(ParentPlaylist?.DefaultThemeAssignmentsChanged.Weakly() ?? Observable.Never<Unit>())
+                .Merge(ParentPlaylist?.ThemeLibraryChanged.Weakly() ?? Observable.Never<Unit>())
                 .Subscribe(_ =>
                 {
-                    if (weakSelf.TryGetTarget(out var self))
-                    {
-                        self.RaisePropertyChanged(nameof(ResolvedDesignTheme));
-                        self.RaisePropertyChanged(nameof(ExplicitDesignTheme));
-                    }
-                });
+                    this.RaisePropertyChanged(nameof(ResolvedDesignTheme));
+                    this.RaisePropertyChanged(nameof(ExplicitDesignTheme));
+                }));
 
             // A theme was added to or removed from the library (deleted - or put back by undo, as a new object
             // with the same Id). The explicit theme this item points at may have gone or come back, so the
             // slides need laying out again with whatever it resolves to now, whatever Design says.
-            (ParentPlaylist?.ThemeLibraryChanged ?? Observable.Never<Unit>())
-                .Subscribe(_ =>
-                {
-                    if (weakSelf.TryGetTarget(out var self))
-                        self._themeChangeDebounce.Debounce(() => self.RepaginateFromCache(true));
-                });
+            _playlistSubscriptions.Add((ParentPlaylist?.ThemeLibraryChanged.Weakly() ?? Observable.Never<Unit>())
+                .Subscribe(_ => _themeChangeDebounce.Debounce(() => RepaginateFromCache(true))));
 
             // Playlist scripture default changed - if this item's own Design is unset (i.e. it's
             // actually riding the playlist default rather than an explicit override), repaginate
@@ -94,15 +84,12 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             // data-binding; DynamicData's WhenAnyPropertyChanged() below does not emit on
             // subscribe, so switching to a brand-new theme object via the playlist default would
             // otherwise never trigger a repagination).
-            (ParentPlaylist?.DefaultThemeAssignmentsChanged ?? Observable.Never<Unit>())
+            _playlistSubscriptions.Add((ParentPlaylist?.DefaultThemeAssignmentsChanged.Weakly() ?? Observable.Never<Unit>())
                 .Subscribe(_ =>
                 {
-                    if (!weakSelf.TryGetTarget(out var self)) return;
-                    if (self.Design == Guid.Empty)
-                    {
-                        self._themeChangeDebounce.Debounce(() => self.RepaginateFromCache(true));
-                    }
-                });
+                    if (Design == Guid.Empty)
+                        _themeChangeDebounce.Debounce(() => RepaginateFromCache(true));
+                }));
 
             // Repaginate (debounced) whenever any property of the currently-resolved theme
             // changes — not just when Design switches to a different theme object, but also
@@ -115,7 +102,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             // GenerateSlidesAsync directly, since only the theme changed here, not the verse
             // range — no need to re-read and re-parse the book from disk.
             this.WhenAnyValue(x => x.ResolvedDesignTheme)
-                .Select(t => t?.WhenAnyPropertyChanged() ?? Observable.Never<BaseSlideTheme?>())
+                .Select(t => t?.WhenAnyPropertyChanged().Weakly() ?? Observable.Never<BaseSlideTheme?>())
                 .Switch()
                 .Subscribe(_2 => _themeChangeDebounce.Debounce(() => RepaginateFromCache(true)));
 

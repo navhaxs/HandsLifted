@@ -90,6 +90,12 @@ namespace HandsLiftedApp.Core.Undo
         public ReactiveCommand<Unit, Unit> UndoCommand { get; }
         public ReactiveCommand<Unit, Unit> RedoCommand { get; }
 
+        /// <summary>Raised around every undo and redo that runs, so a view can follow what it changed.</summary>
+        public event Action? Stepping;
+
+        /// <summary>See <see cref="Stepping"/>. Not raised if the step failed (the history is cleared then).</summary>
+        public event Action? Stepped;
+
         /// <summary>Applies <paramref name="action"/> and records it. If <c>Do()</c> throws, nothing is recorded.</summary>
         public void Execute(IUndoableAction action)
         {
@@ -133,12 +139,14 @@ namespace HandsLiftedApp.Core.Undo
         {
             if (IsApplying || _transactionDepth > 0 || _undo.Count == 0) return false;
 
+            Stepping?.Invoke();
             var action = _undo[^1];
             if (!Apply(action, undo: true)) return false;
 
             _undo.RemoveAt(_undo.Count - 1);
             _redo.Add(action);
             AfterApply();
+            Stepped?.Invoke();
             return true;
         }
 
@@ -146,12 +154,14 @@ namespace HandsLiftedApp.Core.Undo
         {
             if (IsApplying || _transactionDepth > 0 || _redo.Count == 0) return false;
 
+            Stepping?.Invoke();
             var action = _redo[^1];
             if (!Apply(action, undo: false)) return false;
 
             _redo.RemoveAt(_redo.Count - 1);
             _undo.Add(action);
             AfterApply();
+            Stepped?.Invoke();
             return true;
         }
 
@@ -175,6 +185,12 @@ namespace HandsLiftedApp.Core.Undo
             NotifyChanged();
             return removed;
         }
+
+        /// <summary>
+        /// The next step recorded stays a step of its own, however soon it comes: for the two ends of an edit that is
+        /// complete in itself, such as one drag.
+        /// </summary>
+        public void EndMerge() => _lastRecordedAt = DateTime.MinValue;
 
         /// <summary>Forgets all history (playlist loaded / new).</summary>
         public void Clear()

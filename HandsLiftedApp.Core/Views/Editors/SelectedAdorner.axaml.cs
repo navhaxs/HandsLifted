@@ -119,8 +119,29 @@ namespace PerspectiveDemo
             return line;
         }
 
+        /// <summary>A move or resize has begun; <see cref="GestureEnded"/> follows.</summary>
+        public event Action? GestureStarted;
+        public event Action? GestureEnded;
+
+        private bool _inGesture;
+
+        private void StartGesture()
+        {
+            if (_inGesture) return;
+            _inGesture = true;
+            GestureStarted?.Invoke();
+        }
+
+        internal void EndGesture()
+        {
+            if (!_inGesture) return;
+            _inGesture = false;
+            GestureEnded?.Invoke();
+        }
+
         protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
         {
+            EndGesture();
             UpdateSnapLines(null, null);
             if (_followedControl != null)
             {
@@ -404,11 +425,14 @@ namespace PerspectiveDemo
         {
             _dragSession = null;
             UpdateSnapLines(null, null);
+            EndGesture();
         }
 
         /// <summary>Moves the element by a pointer delta (slide pixels), snapping the raw dragged position.</summary>
         internal void DragBy(double deltaX, double deltaY)
         {
+            StartGesture();
+
             // Snap the raw (unsnapped) drag position, not the previously snapped rect, or a slow drag sticks.
             _dragSession ??= new DragSnapSession(GetRect());
             var snap = _dragSession.Move(deltaX, deltaY, SnapTargets, SlideSize.Width, SlideSize.Height);
@@ -606,6 +630,7 @@ namespace PerspectiveDemo
         internal void ResizeBy(int signX, int signY, double deltaX, double deltaY,
             KeyModifiers modifiers = KeyModifiers.None)
         {
+            StartGesture();
             if (_resizeSession == null) BeginCornerResize(signX, signY);
             var session = _resizeSession!;
             session.RawDeltaX += deltaX;
@@ -630,6 +655,7 @@ namespace PerspectiveDemo
             var session = _resizeSession;
             if (session == null) return;
             _resizeSession = null;
+            EndGesture();
             UpdateSnapLines(null, null); // the guides come down with the gesture
             session.TopLevel?.RemoveHandler(InputElement.KeyDownEvent, OnResizeKeyChanged);
             session.TopLevel?.RemoveHandler(InputElement.KeyUpEvent, OnResizeKeyChanged);

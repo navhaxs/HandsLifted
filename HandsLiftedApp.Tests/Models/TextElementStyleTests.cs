@@ -66,6 +66,37 @@ public class TextElementStyleTests
     });
 
     [TestMethod]
+    public Task NewStyleProperties_RoundTrip_AndDefaultOff() => DispatcherTestThread.Run(() =>
+    {
+        var fresh = new TextElement();
+        Assert.AreEqual(TextRole.None, fresh.Role);
+        Assert.IsFalse(fresh.ShadowEnabled);
+        Assert.IsFalse(fresh.AutofitEnabled);
+        Assert.AreEqual(100, new CustomSlide().BackgroundOpacity);
+
+        var slide = new CustomSlide { BackgroundOpacity = 40 };
+        slide.SlideElements.Add(new TextElement
+        {
+            Role = TextRole.Body, ShadowEnabled = true, ShadowOffsetX = 3, ShadowOffsetY = 4, ShadowBlurRadius = 5,
+            ShadowArgb = ArgbColor.Parse("#ff0000"), AutofitEnabled = true, AutofitMinFontSizeRatio = 0.7M,
+        });
+
+        var loaded = Deserialize(Serialize(slide));
+
+        Assert.AreEqual(40, loaded.BackgroundOpacity);
+        var t = (TextElement)loaded.SlideElements[0];
+        Assert.AreEqual(TextRole.Body, t.Role);
+        Assert.IsTrue(t.ShadowEnabled);
+        Assert.AreEqual(3M, t.ShadowOffsetX);
+        Assert.AreEqual(4M, t.ShadowOffsetY);
+        Assert.AreEqual(5M, t.ShadowBlurRadius);
+        Assert.AreEqual(ArgbColor.Parse("#ff0000"), t.ShadowArgb);
+        Assert.IsTrue(t.AutofitEnabled);
+        Assert.AreEqual(0.7M, t.AutofitMinFontSizeRatio);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task IsBold_Setter_TogglesFontWeight_AndRaisesNotification() => DispatcherTestThread.Run(() =>
     {
         var element = new TextElement();

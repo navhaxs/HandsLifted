@@ -27,4 +27,9 @@
     <ProjectReference Include="..\HandsLiftedApp.Importer.PowerPointLib\HandsLiftedApp.Importer.PowerPointLib.csproj" />
   </ItemGroup>
 
+  <!-- Golden-image helper shared with the rendering tests, so theme-*.png baselines land in their Golden folder. -->
+  <ItemGroup>
+    <Compile Include="..\HandsLiftedApp.Rendering.Tests\GoldenImage.cs" Link="TestSupport\GoldenImage.cs" />
+  </ItemGroup>
+
 </Project>

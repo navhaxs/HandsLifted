@@ -34,6 +34,7 @@ public class CustomSlideSnapshotTests
         {
             BackgroundArgb = ArgbColor.Parse("#112233"),
             BackgroundGraphicFilePath = "bg.png",
+            BackgroundOpacity = 40,
         };
         slide.SlideElements.Add(new TextElement
         {
@@ -49,10 +50,11 @@ public class CustomSlideSnapshotTests
 
         Assert.AreEqual(new SKColor(0x11, 0x22, 0x33), snap.Background);
         Assert.AreEqual("bg.png", snap.BackgroundGraphicPath);
+        Assert.AreEqual(40, snap.BackgroundOpacity);
         Assert.AreEqual(2, snap.Elements.Count);
         var text = (TextElementSnapshot)snap.Elements[0];
         Assert.AreEqual("Face", text.FontFamily);
-        Assert.IsTrue(text.Bold);
+        Assert.AreEqual(700, text.FontWeight);
         Assert.IsTrue(text.Italic);
         Assert.IsTrue(text.Underline);
         Assert.AreEqual(TextAlign.Right, text.TextAlign);
@@ -66,17 +68,42 @@ public class CustomSlideSnapshotTests
     });
 
     [TestMethod]
-    public Task ToSnapshot_OnlyBoldIsBold_AndUnknownHorizontalAlignmentIsLeft() => DispatcherTestThread.Run(() =>
+    public Task ToSnapshot_KeepsFontWeight_AndUnknownHorizontalAlignmentIsLeft() => DispatcherTestThread.Run(() =>
     {
         var semi = new TextElement { FontWeight = SlideFontWeight.SemiBold, TextAlignment = SlideTextAlignment.Start };
         var normal = new TextElement { FontWeight = SlideFontWeight.Normal, TextAlignment = SlideTextAlignment.Left };
         var center = new TextElement { TextAlignment = SlideTextAlignment.Center };
 
-        Assert.IsFalse(semi.ToSnapshot().Bold);
-        Assert.IsFalse(normal.ToSnapshot().Bold);
+        Assert.AreEqual(600, semi.ToSnapshot().FontWeight);
+        Assert.AreEqual(400, normal.ToSnapshot().FontWeight);
         Assert.AreEqual(TextAlign.Left, semi.ToSnapshot().TextAlign, "Start was laid out at the left edge, unlike theme text");
         Assert.AreEqual(TextAlign.Left, normal.ToSnapshot().TextAlign);
         Assert.AreEqual(TextAlign.Center, center.ToSnapshot().TextAlign);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task ToSnapshot_MapsShadowOnlyWhenEnabled() => DispatcherTestThread.Run(() =>
+    {
+        var el = new TextElement
+        {
+            ShadowOffsetX = 3, ShadowOffsetY = 4, ShadowBlurRadius = 5, ShadowArgb = ArgbColor.Parse("#ff0000"),
+        };
+
+        Assert.IsNull(el.ToSnapshot().Shadow);
+        el.ShadowEnabled = true;
+        Assert.AreEqual(new DropShadowSpec(3, 4, 5, SKColors.Red), el.ToSnapshot().Shadow);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task ToSnapshot_MapsAutofitRatioOnlyWhenEnabled() => DispatcherTestThread.Run(() =>
+    {
+        var el = new TextElement { AutofitMinFontSizeRatio = 0.7M };
+
+        Assert.AreEqual(0f, el.ToSnapshot().AutofitMinRatio);
+        el.AutofitEnabled = true;
+        Assert.AreEqual(0.7f, el.ToSnapshot().AutofitMinRatio);
         return Task.CompletedTask;
     });
 

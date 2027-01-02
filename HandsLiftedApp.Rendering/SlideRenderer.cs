@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using HandsLiftedApp.Rendering.Builders;
 using Serilog;
 using SkiaSharp;
 
@@ -93,7 +94,7 @@ public static class SlideRenderer
     // ── Preload API ────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Warms the bitmap cache for an image-backed spec.
+    /// Warms the bitmap cache for an image-backed spec, and the picture cache for a layout's pictures.
     /// Call from a background thread before starting a transition to avoid
     /// first-frame decode stutter on the render thread.
     /// Images are scaled to their size on a <paramref name="maxWidth"/>×<paramref name="maxHeight"/> slide at
@@ -103,6 +104,10 @@ public static class SlideRenderer
     {
         if (spec?.Background is ImageBackground img && !string.IsNullOrWhiteSpace(img.FilePath))
             LoadCachedBitmap(img.FilePath, img.Fit, maxWidth, maxHeight)?.Dispose();
+
+        foreach (var art in spec?.Elements.OfType<ArtElement>() ?? Enumerable.Empty<ArtElement>())
+            if (art.Element is ImageElementSnapshot picture && !string.IsNullOrWhiteSpace(picture.FilePath))
+                SlideImageCache.Get(picture.FilePath);
     }
 
     // ── Draw entry point ───────────────────────────────────────────────────────
@@ -113,6 +118,8 @@ public static class SlideRenderer
     /// "unchanged" only when its text AND its vertical position are identical between slides.
     /// This correctly cross-fades lines that share text but move position (e.g. same line in a
     /// 3-line block vs a 4-line block, where vertical centering shifts all Y coordinates).
+    /// Layout art is identified by its value instead: art on both slides stays as it is, new art fades in where it sits
+    /// in the current slide, and art that is leaving fades out underneath the current elements.
     /// </remarks>
     public static void Draw(
         SKCanvas canvas,
@@ -169,6 +176,17 @@ public static class SlideRenderer
                 DrawBackground(canvas, currBg ?? prevBg, 1f, width, height);
         }
 
+        var previousArt = ArtOf(previous);
+
+        // Art that is leaving fades out below everything the current slide draws.
+        if (previous != null && progress < 1f)
+        {
+            var currentArt = ArtOf(current);
+            foreach (var art in previous.Elements.OfType<ArtElement>())
+                if (!currentArt.Contains(art.Element))
+                    DrawArt(canvas, art, 1f - progress);
+        }
+
         // Elements in current: unchanged lines stay at 1.0, new/moved lines fade in.
         // Identity = (combined text, Bounds.Top): same text at a different Y means the
         // block shifted (e.g. 3-line → 4-line), so the line must cross-fade.
@@ -193,6 +211,10 @@ public static class SlideRenderer
                     var key = GetTextIdentityKey(multiEl)!.Value;
                     float alpha = previousKeys.Contains(key) ? 1f : progress;
                     DrawMultiRunTextElement(canvas, multiEl, alpha);
+                }
+                else if (element is ArtElement art)
+                {
+                    DrawArt(canvas, art, previousArt.Contains(art.Element) ? 1f : progress);
                 }
             }
         }
@@ -453,6 +475,26 @@ public static class SlideRenderer
         return DownscaledBitmapCache.GetOrCreate(bitmap, targetWidth, targetHeight) ?? bitmap;
     }
 
+    private static HashSet<ElementSnapshot> ArtOf(SlideRenderSpec? spec) =>
+        spec?.Elements.OfType<ArtElement>().Select(a => a.Element).ToHashSet() ?? new HashSet<ElementSnapshot>();
+
+    private static void DrawArt(SKCanvas canvas, ArtElement art, float alpha)
+    {
+        if (alpha <= 0f) return;
+
+        if (alpha >= 1f)
+        {
+            CustomSlideDrawer.DrawElement(canvas, art.Element);
+            return;
+        }
+
+        // Faded as one group: a box's fill and its text must not show through each other.
+        using var paint = new SKPaint { Color = SKColors.White.WithAlpha((byte)(255 * alpha)) };
+        canvas.SaveLayer(paint);
+        CustomSlideDrawer.DrawElement(canvas, art.Element);
+        canvas.Restore();
+    }
+
     private static void DrawTextElement(SKCanvas canvas, TextLineElement element, float alpha)
     {
         if (alpha <= 0f) return;
@@ -470,19 +512,15 @@ public static class SlideRenderer
         using var paint = new SKPaint { IsAntialias = true };
         paint.Color = element.Color.WithAlpha((byte)(element.Color.Alpha * alpha));
 
-        if (element.Shadow is { } shadow)
-        {
-            // BlurRadius → Gaussian sigma: sigma = blurRadius / 2
-            float sigma = shadow.BlurRadius / 2f;
-            paint.ImageFilter = SKImageFilter.CreateDropShadow(
-                shadow.OffsetX,
-                shadow.OffsetY,
-                sigma,
-                sigma,
-                shadow.Color.WithAlpha((byte)(shadow.Color.Alpha * alpha)));
-        }
+        ShadowPaint.Apply(paint, element.Shadow, alpha);
 
         canvas.DrawText(element.Text, element.Bounds.Left, baselineY, font, paint);
+
+        if (element.Underline)
+        {
+            using var measurePaint = new SKPaint(font);
+            UnderlinePaint.Draw(canvas, font, element.Bounds.Left, baselineY, measurePaint.MeasureText(element.Text), paint);
+        }
     }
 
     private static (string, float)? GetTextIdentityKey(RenderElement element) => element switch
@@ -507,13 +545,7 @@ public static class SlideRenderer
         using var paint = new SKPaint { IsAntialias = true };
         paint.Color = element.Color.WithAlpha((byte)(element.Color.Alpha * alpha));
 
-        if (element.Shadow is { } shadow)
-        {
-            float sigma = shadow.BlurRadius / 2f;
-            paint.ImageFilter = SKImageFilter.CreateDropShadow(
-                shadow.OffsetX, shadow.OffsetY, sigma, sigma,
-                shadow.Color.WithAlpha((byte)(shadow.Color.Alpha * alpha)));
-        }
+        ShadowPaint.Apply(paint, element.Shadow, alpha);
 
         float x = element.Bounds.Left;
         foreach (var run in element.Runs)
@@ -527,5 +559,9 @@ public static class SlideRenderer
             canvas.DrawText(run.Text, x, baselineY + run.BaselineOffsetY, runFont, paint);
             x += measurePaint.MeasureText(run.Text);
         }
+
+        // One line at the baseline under all the runs, superscripts included.
+        if (element.Underline)
+            UnderlinePaint.Draw(canvas, refFont, element.Bounds.Left, baselineY, x - element.Bounds.Left, paint);
     }
 }

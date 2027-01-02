@@ -6,26 +6,18 @@
     x:CompileBindings="False"
     x:DataType="viewModels:MainViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:dtc="clr-namespace:HandsLiftedApp.Controls.Converters;assembly=HandsLiftedApp.Controls"
     xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
     xmlns:controls="clr-namespace:HandsLiftedApp.Controls;assembly=HandsLiftedApp.Controls"
-    xmlns:converters="using:Avalonia.Markup.Xaml.Converters"
-    xmlns:converters1="clr-namespace:HandsLiftedApp.Controls.Converters;assembly=HandsLiftedApp.Controls"
     xmlns:converters2="clr-namespace:HandsLiftedApp.Core.Converters"
     xmlns:core="clr-namespace:HandsLiftedApp.Core"
     xmlns:coreControls="clr-namespace:HandsLiftedApp.Core.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:designer="clr-namespace:HandsLiftedApp.Core.Views.Designer"
-    xmlns:ext="using:HandsLiftedApp.Extensions"
+    xmlns:freeText="clr-namespace:HandsLiftedApp.Core.Views.Editors.FreeText"
+    xmlns:skia="clr-namespace:HandsLiftedApp.Core.Render.Skia"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:viewModels="clr-namespace:HandsLiftedApp.Core.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
-        <converters:ColorToBrushConverter x:Key="ColorToBrush" />
-        <converters1:XmlColorToBrushConverter x:Key="XmlColorToBrush" />
-        <ext:BitmapAssetValueConverter x:Key="variableImage" />
-        <converters1:SafeFontWeightConverter x:Key="SafeFontWeightConverter" />
-        <converters2:SlideThemeToPreviewConverter x:Key="SlideThemeToPreviewConverter" />
         <converters2:IsDefaultThemeConverter x:Key="IsDefaultThemeConverter" />
         <converters2:IsDefaultSongThemeConverter x:Key="IsDefaultSongThemeConverter" />
         <converters2:IsDefaultSongMotionThemeConverter x:Key="IsDefaultSongMotionThemeConverter" />
@@ -301,76 +293,52 @@
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>
-        <!--  Preview  -->
-        <Grid ColumnDefinitions="3*, *">
-            <DockPanel Grid.Column="0">
-                <StackPanel
+        <Grid ColumnDefinitions="*, 240">
+            <!--  In place of the editor where there is no room for it (PreviewOnly)  -->
+            <DockPanel Grid.Column="0" IsVisible="False" Margin="8,4" Name="PreviewOnlyPanel">
+                <Button
+                    Click="OpenDesignerButton_OnClick"
                     DockPanel.Dock="Top"
-                    Margin="8"
-                    Orientation="Horizontal"
-                    Spacing="4">
-                    <RadioButton
-                        Content="Song Lyric"
-                        GroupName="ThemePreviewMode"
-                        IsChecked="True"
-                        IsCheckedChanged="PreviewModeToggle_OnChecked"
-                        x:Name="previewLyricToggle" />
-                    <RadioButton
-                        Content="Song Title"
-                        GroupName="ThemePreviewMode"
-                        IsCheckedChanged="PreviewModeToggle_OnChecked"
-                        x:Name="previewTitleToggle" />
-                    <RadioButton
-                        Content="Scripture"
-                        GroupName="ThemePreviewMode"
-                        IsCheckedChanged="PreviewModeToggle_OnChecked"
-                        x:Name="previewScriptureToggle" />
-                </StackPanel>
-                <Viewbox
-                    HorizontalAlignment="Stretch"
-                    StretchDirection="DownOnly"
-                    VerticalAlignment="Stretch">
-                    <Grid Height="1080" Width="1920">
-                        <designer:SongSlideView
-                            Height="1080"
-                            Width="1920"
-                            x:Name="themePreviewSlideView" />
-                        <designer:SongTitleSlideView
-                            Height="1080"
-                            IsVisible="False"
-                            Width="1920"
-                            x:Name="themePreviewTitleSlideView" />
-                        <designer:ScriptureSlideView
-                            Height="1080"
-                            IsVisible="False"
-                            Width="1920"
-                            x:Name="themePreviewScriptureView" />
-                    </Grid>
-                </Viewbox>
+                    HorizontalAlignment="Right"
+                    Name="OpenDesignerButton">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <avalonia:MaterialIcon Kind="OpenInNew" />
+                        <TextBlock Text="Open designer" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <!--  one preview per layout of the theme's type, filled from code  -->
+                <UniformGrid ColumnSpacing="12" Margin="0,6,0,0" Name="LayoutPreviews" Rows="1" />
             </DockPanel>
 
-            <!-- <ScrollViewer Grid.Column="1"> -->
-            <!--     <TextBox Text="{Binding #designsListBox.SelectedItem}" /> -->
-            <!-- </ScrollViewer> -->
+            <!--  Layouts of the theme's type  -->
+            <DockPanel Grid.Column="0" Name="LayoutPanel">
+                <DockPanel DockPanel.Dock="Top" Margin="8,4">
+                    <Button DockPanel.Dock="Right" Click="CopyLayoutButton_OnClick" Name="CopyLayoutButton" VerticalAlignment="Center" />
+                    <ToggleButton
+                        Content="Preview"
+                        DockPanel.Dock="Right"
+                        IsCheckedChanged="PreviewToggle_OnIsCheckedChanged"
+                        Margin="0,0,4,0"
+                        Name="PreviewToggle"
+                        ToolTip.Tip="Show this layout as a slide with sample text"
+                        VerticalAlignment="Center" />
+                    <TabStrip Name="LayoutTabs" SelectionChanged="LayoutTabs_OnSelectionChanged" />
+                </DockPanel>
+                <Panel>
+                    <freeText:CustomSlideEditor Name="LayoutEditor" />
+                    <Viewbox IsVisible="False" Margin="12" Name="PreviewPanel">
+                        <Panel Height="1080" Width="1920">
+                            <skia:SlideCanvas Name="PreviewCanvas" />
+                        </Panel>
+                    </Viewbox>
+                </Panel>
+            </DockPanel>
 
+            <!--  Theme settings. Colours, pictures, fonts and alignment belong to each layout.  -->
             <ScrollViewer Grid.Column="1">
                 <StackPanel Margin="12,8" x:Name="themeEditorPanel">
 
-                    <StackPanel.Styles>
-                        <Style Selector="ColorPicker">
-                            <Setter Property="HorizontalAlignment" Value="Left" />
-                        </Style>
-                        <Style Selector="TextBlock.SectionHeader">
-                            <Setter Property="FontWeight" Value="Bold" />
-                            <Setter Property="FontSize" Value="14" />
-                            <Setter Property="Margin" Value="0 0 0 6" />
-                        </Style>
-                    </StackPanel.Styles>
-
-                    <!--  =============================  -->
-                    <!--  Common (applies to all types)  -->
-                    <!--  =============================  -->
-                    <TextBlock Classes="SectionHeader" Text="Common" />
+                    <TextBlock Classes="SectionHeader" Text="Theme" />
 
                     <TextBlock Text="Name" />
                     <TextBox Text="{Binding Name}" Watermark="" />
@@ -387,342 +355,32 @@
                         SelectedItem="{Binding BackgroundMode}"
                         x:Name="backgroundModeComboBox" />
 
-                    <StackPanel IsVisible="{Binding BackgroundMode, Converter={StaticResource IsMotionBackgroundModeConverter}}" Margin="0,6,0,0">
-                        <TextBlock Text="Default Motion Background Video" />
+                    <StackPanel
+                        IsVisible="{Binding BackgroundMode, Converter={StaticResource IsMotionBackgroundModeConverter}}"
+                        Margin="0,6,0,0"
+                        Name="motionPanel">
+                        <TextBlock Text="Default Motion Background Video" TextWrapping="Wrap" />
                         <coreControls:MotionBackgroundVideoPicker VideoPath="{Binding DefaultMotionBackgroundVideoPath}" />
-                    </StackPanel>
 
-                    <Grid ColumnDefinitions="2*, *" Margin="0,6,0,0">
-                        <StackPanel Grid.Column="0">
-                            <!--  "Garamond, Playfair Display"  -->
-                            <TextBlock Text="Font" />
-                            <controls:ComboBoxWithoutWheelScroll
-                                HorizontalAlignment="Stretch"
-                                SelectedItem="{Binding FontFamilyAsText}"
-                                SelectionChanged="FontComboBox_OnSelectionChanged"
-                                x:Name="fontComboBox">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock FontFamily="{Binding}" Text="{Binding}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </controls:ComboBoxWithoutWheelScroll>
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                            <TextBlock Text="Font Weight" />
-                            <controls:ComboBoxWithoutWheelScroll
-                                HorizontalAlignment="Stretch"
-                                Name="FontWeightComboBox"
-                                SelectedValue="{Binding FontWeight, FallbackValue=SemiBold, Converter={StaticResource SafeFontWeightConverter}}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <Border
-                        Background="Transparent"
-                        DockPanel.Dock="Top"
-                        Margin="0,6">
-                        <UniformGrid
-                            Columns="4"
-                            Height="35"
-                            HorizontalAlignment="Left"
-                            Rows="1">
-                            <UniformGrid.Styles>
-                                <Style Selector="RadioButton">
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
-                                    <Setter Property="VerticalAlignment" Value="Stretch" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate>
-                                                <ToggleButton
-                                                    Background="Transparent"
-                                                    BorderBrush="{DynamicResource OutlineBrush}"
-                                                    Content="{Binding Path=Content, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                    HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
-                                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                    IsChecked="{Binding Path=IsChecked, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                    Padding="8,0"
-                                                    VerticalAlignment="{TemplateBinding VerticalAlignment}" />
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                                <Style Selector="RadioButton:checked /template/ ToggleButton /template/ ContentPresenter">
-                                    <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
-                                </Style>
-                                <Style Selector="RadioButton:pointerover /template/ ToggleButton /template/ ContentPresenter">
-                                    <Setter Property="Background" Value="#b7a6e7" />
-                                </Style>
-                                <Style Selector="RadioButton /template/ ToggleButton:pressed /template/ ContentPresenter">
-                                    <Setter Property="Background" Value="#9072EA" />
-                                </Style>
-                                <Style Selector="RadioButton:nth-child(1) /template/ ToggleButton">
-                                    <Setter Property="CornerRadius" Value="2 0 0 2" />
-                                </Style>
-                                <Style Selector="RadioButton:nth-last-child(1) /template/ ToggleButton">
-                                    <Setter Property="CornerRadius" Value="0 2 2 0" />
-                                </Style>
-                                <Style Selector="avalonia|MaterialIcon">
-                                    <Setter Property="Height" Value="14" />
-                                    <Setter Property="Width" Value="14" />
-                                </Style>
-                            </UniformGrid.Styles>
-                            <ToggleButton CornerRadius="6" IsChecked="{Binding CalculatedTextFontBold}">
-                                <avalonia:MaterialIcon Kind="FormatBold" />
-                            </ToggleButton>
-                            <ToggleButton CornerRadius="6" IsChecked="{Binding CalculatedTextFontItalic}">
-                                <avalonia:MaterialIcon Kind="FormatItalic" />
-                            </ToggleButton>
-                            <ToggleButton CornerRadius="6" IsChecked="{Binding CalculatedTextFontUnderline}">
-                                <avalonia:MaterialIcon Kind="FormatUnderline" />
-                            </ToggleButton>
-                        </UniformGrid>
-                    </Border>
-
-                    <Border
-                        Background="#808080"
-                        Height="1"
-                        Margin="0,10" />
-
-                    <TextBlock Text="Line Height" />
-                    <controls:NumericSliderBox
-                        Maximum="3"
-                        Minimum="0.1"
-                        Text="{Binding LineHeightEm, FallbackValue=1}"
-                        TickFrequency="0.01" />
-
-                    <!--  <ComboBox Name="TextAlignmentComboBox"  -->
-                    <!--  SelectedItem="{Binding #designsListBox.SelectedItem.TextAlignment}" />  -->
-                    <Border
-                        Background="#808080"
-                        Height="1"
-                        Margin="0,10" />
-
-                    <DockPanel>
-                        <ColorPicker
-                            Color="{Binding TextArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}"
-                            DockPanel.Dock="Right"
-                            Name="TextColour" />
-                        <TextBlock Text="Colour" />
-                    </DockPanel>
-
-                    <Border
-                        Background="#808080"
-                        Height="1"
-                        Margin="0,10" />
-
-                    <TextBlock Text="Background" />
-
-                    <ColorPicker
-                        Color="{Binding BackgroundArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}"
-                        HorizontalAlignment="Right"
-                        Name="BackgroundColour" />
-
-                    <TextBlock Text="Graphic" />
-                    <DockPanel>
-                        <Button Click="ChangeThemeBgGraphic_OnClick" DockPanel.Dock="Right">...</Button>
-                        <TextBox
-                            Name="bgGraphicFilePath"
-                            Text="{Binding BackgroundGraphicFilePath}"
-                            Watermark="" />
-                    </DockPanel>
-
-                    <!--  Blends the image / motion video over the Background colour. Only meaningful with media.  -->
-                    <TextBlock Margin="0,6,0,0" Text="Background Opacity (%)" />
-                    <controls:NumericSliderBox
-                        Maximum="100"
-                        Minimum="0"
-                        Text="{Binding BackgroundOpacity, FallbackValue=100}"
-                        TextBoxMinWidth="40"
-                        TickFrequency="1">
-                        <controls:NumericSliderBox.IsEnabled>
-                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                                <Binding Converter="{x:Static StringConverters.IsNotNullOrEmpty}" Path="BackgroundGraphicFilePath" />
-                                <Binding Converter="{StaticResource IsMotionBackgroundModeConverter}" Path="BackgroundMode" />
-                            </MultiBinding>
-                        </controls:NumericSliderBox.IsEnabled>
-                    </controls:NumericSliderBox>
-
-                    <!--  mpv playback speed multiplier for the motion video; 1 = normal.  -->
-                    <TextBlock Margin="0,6,0,0" Text="Motion Speed (x)" />
-                    <controls:NumericSliderBox
-                        IsEnabled="{Binding BackgroundMode, Converter={StaticResource IsMotionBackgroundModeConverter}}"
-                        Maximum="4"
-                        Minimum="0.1"
-                        Text="{Binding MotionBackgroundSpeed, FallbackValue=1}"
-                        TextBoxMinWidth="40"
-                        TickFrequency="0.05" />
-
-                    <Border
-                        Background="#808080"
-                        Height="1"
-                        Margin="0,10" />
-
-                    <DockPanel Margin="0,0,0,4">
-                        <CheckBox DockPanel.Dock="Right" IsChecked="{Binding DropShadowEnabled}" />
-                        <TextBlock Text="Drop Shadow" VerticalAlignment="Center" />
-                    </DockPanel>
-
-                    <StackPanel IsEnabled="{Binding DropShadowEnabled}">
-                        <Grid ColumnDefinitions="*, *, *">
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Offset Y" />
-                                <controls:NumericSliderBox
-                                    Maximum="100"
-                                    Minimum="-100"
-                                    Text="{Binding DropShadowOffsetY, FallbackValue=8}"
-                                    TextBoxMinWidth="40"
-                                    TickFrequency="1" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                <TextBlock Text="Offset X" />
-                                <controls:NumericSliderBox
-                                    Maximum="100"
-                                    Minimum="-100"
-                                    Text="{Binding DropShadowOffsetX, FallbackValue=0}"
-                                    TextBoxMinWidth="40"
-                                    TickFrequency="1" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2" Margin="6,0,0,0">
-                                <TextBlock Text="Blur" />
-                                <controls:NumericSliderBox
-                                    Maximum="100"
-                                    Minimum="0"
-                                    Text="{Binding DropShadowBlurRadius, FallbackValue=20}"
-                                    TextBoxMinWidth="40"
-                                    TickFrequency="1" />
-                            </StackPanel>
-                        </Grid>
-
-                        <DockPanel Margin="0,4,0,0">
-                            <ColorPicker Color="{Binding DropShadowArgb, Converter={x:Static dtc:ArgbToColorConverter.Instance}}" DockPanel.Dock="Right" />
-                            <TextBlock Text="Colour" VerticalAlignment="Center" />
-                        </DockPanel>
-                    </StackPanel>
-
-                    <!--  =============================  -->
-                    <!--  Song Lyric only  -->
-                    <!--  =============================  -->
-                    <StackPanel IsVisible="{Binding #previewLyricToggle.IsChecked}">
-
-                        <Border
-                            Background="#808080"
-                            Height="1"
-                            Margin="0,10" />
-                        <TextBlock Classes="SectionHeader" Text="Song Lyric" />
-
-                        <TextBlock Text="Font Size" />
+                        <!--  mpv playback speed multiplier for the motion video; 1 = normal.  -->
+                        <TextBlock Margin="0,6,0,0" Text="Motion Speed (x)" />
                         <controls:NumericSliderBox
-                            Maximum="400"
-                            Minimum="1"
-                            Text="{Binding FontSize, FallbackValue=90}"
-                            TickFrequency="1" />
-
-                        <TextBlock Margin="0,6,0,0" Text="Text Horizontal Alignment" />
-                        <Border
-                            Background="Transparent"
-                            DockPanel.Dock="Top"
-                            Margin="0,6">
-                            <UniformGrid
-                                Columns="4"
-                                Height="35"
-                                HorizontalAlignment="Left"
-                                Rows="1">
-                                <UniformGrid.Styles>
-                                    <Style Selector="RadioButton">
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
-                                        <Setter Property="VerticalAlignment" Value="Stretch" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate>
-                                                    <ToggleButton
-                                                        Background="Transparent"
-                                                        BorderBrush="{DynamicResource OutlineBrush}"
-                                                        Content="{Binding Path=Content, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                        HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
-                                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                        IsChecked="{Binding Path=IsChecked, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                        Padding="8,0"
-                                                        VerticalAlignment="{TemplateBinding VerticalAlignment}" />
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                    <Style Selector="RadioButton:checked /template/ ToggleButton /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
-                                    </Style>
-                                    <Style Selector="RadioButton:pointerover /template/ ToggleButton /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="#b7a6e7" />
-                                    </Style>
-                                    <Style Selector="RadioButton /template/ ToggleButton:pressed /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="#9072EA" />
-                                    </Style>
-                                    <Style Selector="RadioButton:nth-child(1) /template/ ToggleButton">
-                                        <Setter Property="CornerRadius" Value="2 0 0 2" />
-                                    </Style>
-                                    <Style Selector="RadioButton:nth-last-child(1) /template/ ToggleButton">
-                                        <Setter Property="CornerRadius" Value="0 2 2 0" />
-                                    </Style>
-                                    <Style Selector="avalonia|MaterialIcon">
-                                        <Setter Property="Height" Value="14" />
-                                        <Setter Property="Width" Value="14" />
-                                    </Style>
-                                </UniformGrid.Styles>
-                                <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTextAlignmentLeft}">
-                                    <avalonia:MaterialIcon Kind="AlignHorizontalLeft" />
-                                </RadioButton>
-                                <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTextAlignmentCenter}">
-                                    <avalonia:MaterialIcon Kind="AlignHorizontalCentre" />
-                                </RadioButton>
-                                <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTextAlignmentRight}">
-                                    <avalonia:MaterialIcon Kind="AlignHorizontalRight" />
-                                </RadioButton>
-                                <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTextAlignmentJustify}">
-                                    <avalonia:MaterialIcon Kind="AlignHorizontalDistribute" />
-                                </RadioButton>
-                            </UniformGrid>
-                        </Border>
-
-                        <TextBlock Margin="0,10,0,0" Text="Autofit" />
-                        <CheckBox
-                            Content="Shrink font to fit stanza"
-                            IsChecked="{Binding AutofitEnabled}"
-                            Name="AutofitEnabledCheckBox" />
-                        <controls:NumericSliderBox
-                            IsEnabled="{Binding #AutofitEnabledCheckBox.IsChecked}"
-                            Maximum="1.0"
+                            Maximum="4"
                             Minimum="0.1"
-                            Text="{Binding AutofitMinFontSizeRatio, FallbackValue=0.5}"
-                            TextBoxMinWidth="30"
-                            TickFrequency="0.01" />
-
+                            Text="{Binding MotionBackgroundSpeed, FallbackValue=1}"
+                            TextBoxMinWidth="40"
+                            TickFrequency="0.05" />
                     </StackPanel>
 
-                    <!--  =============================  -->
-                    <!--  Scripture only  -->
-                    <!--  =============================  -->
-                    <StackPanel IsVisible="{Binding #previewScriptureToggle.IsChecked}">
-
-                        <Border
-                            Background="#808080"
-                            Height="1"
-                            Margin="0,10" />
-                        <TextBlock Classes="SectionHeader" Text="Scripture" />
-
-                        <TextBlock Text="Font Size" />
-                        <controls:NumericSliderBox
-                            Maximum="400"
-                            Minimum="1"
-                            Text="{Binding FontSize, FallbackValue=90}"
-                            TickFrequency="1" />
-
-                        <TextBlock Margin="0,6,0,0" Text="Max font shrink to avoid an extra slide" />
+                    <!--  General themes can be used for readings too.  -->
+                    <StackPanel Margin="0,6,0,0" Name="scriptureShrinkPanel">
+                        <StackPanel.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                <Binding Converter="{StaticResource IsScriptureThemeTypeConverter}" Path="Type" />
+                                <Binding Converter="{StaticResource IsGeneralThemeTypeConverter}" Path="Type" />
+                            </MultiBinding>
+                        </StackPanel.IsVisible>
+                        <TextBlock Text="Max font shrink to avoid an extra slide" TextWrapping="Wrap" />
                         <controls:NumericSliderBox
                             Maximum="0.5"
                             Minimum="0"
@@ -734,238 +392,6 @@
                             Margin="0,4,0,0"
                             Text="If a reading is only a few lines too long for one slide, the font may shrink by up to this fraction of the theme font size to fit. 0 = never shrink; longer readings split across slides at full size."
                             TextWrapping="Wrap" />
-
-                    </StackPanel>
-
-                    <!--  =============================  -->
-                    <!--  Song Title only  -->
-                    <!--  =============================  -->
-                    <StackPanel IsVisible="{Binding #previewTitleToggle.IsChecked}">
-
-                        <Border
-                            Background="#808080"
-                            Height="1"
-                            Margin="0,10" />
-                        <TextBlock Classes="SectionHeader" Text="Song Title" />
-
-                        <Grid ColumnDefinitions="*, *">
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Title Font Size" />
-                                <controls:NumericSliderBox
-                                    Maximum="400"
-                                    Minimum="1"
-                                    Text="{Binding TitleFontSize, FallbackValue=100}"
-                                    TickFrequency="1" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                <TextBlock Text="Copyright Font Size" />
-                                <controls:NumericSliderBox
-                                    Maximum="150"
-                                    Minimum="1"
-                                    Text="{Binding CopyrightFontSize, FallbackValue=45}"
-                                    TickFrequency="1" />
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid ColumnDefinitions="*, *" Margin="0,6,0,0">
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Title Horizontal Alignment" />
-                                <Border
-                                    Background="Transparent"
-                                    DockPanel.Dock="Top"
-                                    Margin="0,6">
-                                    <UniformGrid
-                                        Columns="3"
-                                        Height="35"
-                                        HorizontalAlignment="Left"
-                                        Rows="1">
-                                        <UniformGrid.Styles>
-                                            <Style Selector="RadioButton">
-                                                <Setter Property="Background" Value="Transparent" />
-                                                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                                <Setter Property="HorizontalAlignment" Value="Stretch" />
-                                                <Setter Property="VerticalAlignment" Value="Stretch" />
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate>
-                                                            <ToggleButton
-                                                                Background="Transparent"
-                                                                BorderBrush="{DynamicResource OutlineBrush}"
-                                                                Content="{Binding Path=Content, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                                HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
-                                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                                IsChecked="{Binding Path=IsChecked, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                                Padding="8,0"
-                                                                VerticalAlignment="{TemplateBinding VerticalAlignment}" />
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Style>
-                                            <Style Selector="RadioButton:checked /template/ ToggleButton /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
-                                            </Style>
-                                            <Style Selector="RadioButton:pointerover /template/ ToggleButton /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="#b7a6e7" />
-                                            </Style>
-                                            <Style Selector="RadioButton /template/ ToggleButton:pressed /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="#9072EA" />
-                                            </Style>
-                                            <Style Selector="RadioButton:nth-child(1) /template/ ToggleButton">
-                                                <Setter Property="CornerRadius" Value="2 0 0 2" />
-                                            </Style>
-                                            <Style Selector="RadioButton:nth-last-child(1) /template/ ToggleButton">
-                                                <Setter Property="CornerRadius" Value="0 2 2 0" />
-                                            </Style>
-                                            <Style Selector="avalonia|MaterialIcon">
-                                                <Setter Property="Height" Value="14" />
-                                                <Setter Property="Width" Value="14" />
-                                            </Style>
-                                        </UniformGrid.Styles>
-                                        <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTitleTextAlignmentLeft}">
-                                            <avalonia:MaterialIcon Kind="AlignHorizontalLeft" />
-                                        </RadioButton>
-                                        <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTitleTextAlignmentCenter}">
-                                            <avalonia:MaterialIcon Kind="AlignHorizontalCentre" />
-                                        </RadioButton>
-                                        <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTitleTextAlignmentRight}">
-                                            <avalonia:MaterialIcon Kind="AlignHorizontalRight" />
-                                        </RadioButton>
-                                    </UniformGrid>
-                                </Border>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                <TextBlock Text="Title Vertical Alignment" />
-                                <Border
-                                    Background="Transparent"
-                                    DockPanel.Dock="Top"
-                                    Margin="0,6">
-                                    <UniformGrid
-                                        Columns="3"
-                                        Height="35"
-                                        HorizontalAlignment="Left"
-                                        Rows="1">
-                                        <UniformGrid.Styles>
-                                            <Style Selector="RadioButton">
-                                                <Setter Property="Background" Value="Transparent" />
-                                                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                                <Setter Property="HorizontalAlignment" Value="Stretch" />
-                                                <Setter Property="VerticalAlignment" Value="Stretch" />
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate>
-                                                            <ToggleButton
-                                                                Background="Transparent"
-                                                                BorderBrush="{DynamicResource OutlineBrush}"
-                                                                Content="{Binding Path=Content, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                                HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
-                                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                                IsChecked="{Binding Path=IsChecked, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                                Padding="8,0"
-                                                                VerticalAlignment="{TemplateBinding VerticalAlignment}" />
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Style>
-                                            <Style Selector="RadioButton:checked /template/ ToggleButton /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
-                                            </Style>
-                                            <Style Selector="RadioButton:pointerover /template/ ToggleButton /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="#b7a6e7" />
-                                            </Style>
-                                            <Style Selector="RadioButton /template/ ToggleButton:pressed /template/ ContentPresenter">
-                                                <Setter Property="Background" Value="#9072EA" />
-                                            </Style>
-                                            <Style Selector="RadioButton:nth-child(1) /template/ ToggleButton">
-                                                <Setter Property="CornerRadius" Value="2 0 0 2" />
-                                            </Style>
-                                            <Style Selector="RadioButton:nth-last-child(1) /template/ ToggleButton">
-                                                <Setter Property="CornerRadius" Value="0 2 2 0" />
-                                            </Style>
-                                            <Style Selector="avalonia|MaterialIcon">
-                                                <Setter Property="Height" Value="14" />
-                                                <Setter Property="Width" Value="14" />
-                                            </Style>
-                                        </UniformGrid.Styles>
-                                        <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTitleVerticalAlignmentTop}">
-                                            <avalonia:MaterialIcon Kind="AlignVerticalTop" />
-                                        </RadioButton>
-                                        <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTitleVerticalAlignmentCenter}">
-                                            <avalonia:MaterialIcon Kind="AlignVerticalCenter" />
-                                        </RadioButton>
-                                        <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedTitleVerticalAlignmentBottom}">
-                                            <avalonia:MaterialIcon Kind="AlignVerticalBottom" />
-                                        </RadioButton>
-                                    </UniformGrid>
-                                </Border>
-                            </StackPanel>
-                        </Grid>
-
-                        <TextBlock Margin="0,6,0,0" Text="Copyright Alignment" />
-                        <Border
-                            Background="Transparent"
-                            DockPanel.Dock="Top"
-                            Margin="0,6">
-                            <UniformGrid
-                                Columns="3"
-                                Height="35"
-                                HorizontalAlignment="Left"
-                                Rows="1">
-                                <UniformGrid.Styles>
-                                    <Style Selector="RadioButton">
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
-                                        <Setter Property="VerticalAlignment" Value="Stretch" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate>
-                                                    <ToggleButton
-                                                        Background="Transparent"
-                                                        BorderBrush="{DynamicResource OutlineBrush}"
-                                                        Content="{Binding Path=Content, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                        HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
-                                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                        IsChecked="{Binding Path=IsChecked, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type RadioButton}}}"
-                                                        Padding="8,0"
-                                                        VerticalAlignment="{TemplateBinding VerticalAlignment}" />
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                    <Style Selector="RadioButton:checked /template/ ToggleButton /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="{DynamicResource PrimaryActionBrush}" />
-                                    </Style>
-                                    <Style Selector="RadioButton:pointerover /template/ ToggleButton /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="#b7a6e7" />
-                                    </Style>
-                                    <Style Selector="RadioButton /template/ ToggleButton:pressed /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="#9072EA" />
-                                    </Style>
-                                    <Style Selector="RadioButton:nth-child(1) /template/ ToggleButton">
-                                        <Setter Property="CornerRadius" Value="2 0 0 2" />
-                                    </Style>
-                                    <Style Selector="RadioButton:nth-last-child(1) /template/ ToggleButton">
-                                        <Setter Property="CornerRadius" Value="0 2 2 0" />
-                                    </Style>
-                                    <Style Selector="avalonia|MaterialIcon">
-                                        <Setter Property="Height" Value="14" />
-                                        <Setter Property="Width" Value="14" />
-                                    </Style>
-                                </UniformGrid.Styles>
-                                <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedCopyrightTextAlignmentLeft}">
-                                    <avalonia:MaterialIcon Kind="AlignHorizontalLeft" />
-                                </RadioButton>
-                                <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedCopyrightTextAlignmentCenter}">
-                                    <avalonia:MaterialIcon Kind="AlignHorizontalCentre" />
-                                </RadioButton>
-                                <RadioButton CornerRadius="6" IsChecked="{Binding CalculatedCopyrightTextAlignmentRight}">
-                                    <avalonia:MaterialIcon Kind="AlignHorizontalRight" />
-                                </RadioButton>
-                            </UniformGrid>
-                        </Border>
-
                     </StackPanel>
 
                 </StackPanel>
