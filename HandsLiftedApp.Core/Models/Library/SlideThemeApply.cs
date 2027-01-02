@@ -24,19 +24,27 @@ public static class SlideThemeApply
         if (targets.Count == 0) return 0;
 
         // pictures are copied once, before any slide is touched
+        var layout = LocalisedLayout(theme, kind, mediaLibraryPath);
+
+        var action = SlideEditsAction.Run(targets, s => SlideThemeApplier.Apply(s, layout, kind), "Apply Theme",
+            out var changed);
+        if (action != null) stack.Record(action);
+        return changed;
+    }
+
+    /// <summary>The theme's layout, with its picture files copied into the Media Library.</summary>
+    /// <exception cref="MediaLibraryNotConfiguredException">There is a picture file and no Media Library.</exception>
+    internal static LayoutSnapshot LocalisedLayout(BaseSlideTheme theme, ThemeLayoutKind kind,
+        string? mediaLibraryPath)
+    {
         var layout = ThemeLayouts.Resolve(theme.ToSnapshot(), kind);
-        layout = layout with
+        return layout with
         {
             BackgroundGraphicPath = Localise(layout.BackgroundGraphicPath, mediaLibraryPath),
             Items = layout.Items.Select(item => item is ArtItem { Element: ImageElementSnapshot image }
                 ? new ArtItem(image with { FilePath = Localise(image.FilePath, mediaLibraryPath) ?? "" })
                 : item).ToList(),
         };
-
-        var action = SlideEditsAction.Run(targets, s => SlideThemeApplier.Apply(s, layout, kind), "Apply Theme",
-            out var changed);
-        if (action != null) stack.Record(action);
-        return changed;
     }
 
     // built-in avares:// pictures (not fully qualified) and missing files stay as they are
