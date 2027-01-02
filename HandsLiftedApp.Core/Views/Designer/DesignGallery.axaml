@@ -1,0 +1,85 @@
+<UserControl
+    d:DesignHeight="260"
+    d:DesignWidth="800"
+    mc:Ignorable="d"
+    x:Class="HandsLiftedApp.Core.Views.Designer.DesignGallery"
+    x:DataType="viewModels:MainViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:avalonia="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:designer="clr-namespace:HandsLiftedApp.Core.Views.Designer"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:viewModels="clr-namespace:HandsLiftedApp.Core.ViewModels"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.SectionHeader">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="4,0,0,2" />
+        </Style>
+        <Style Selector="designer|DesignTile Border#TileBorder">
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="designer|DesignTile:pointerover Border#TileBorder">
+            <Setter Property="BorderBrush" Value="#55888888" />
+        </Style>
+        <Style Selector="designer|DesignTile:focus Border#TileBorder">
+            <Setter Property="BorderBrush" Value="#7E57C2" />
+        </Style>
+        <Style Selector="Button#AddDesignButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#5C3AB6" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <ScrollViewer
+            HorizontalScrollBarVisibility="Auto"
+            Name="GalleryScroller"
+            VerticalScrollBarVisibility="Disabled">
+            <!--  One section per type, filled from code. The right margin lets the last tile clear the + button.  -->
+            <StackPanel
+                HorizontalAlignment="Left"
+                Margin="0,0,64,0"
+                Name="Sections"
+                Orientation="Horizontal"
+                Spacing="20"
+                VerticalAlignment="Top" />
+        </ScrollViewer>
+        <Button
+            Background="#4d347f"
+            CornerRadius="22"
+            Foreground="White"
+            Height="44"
+            HorizontalAlignment="Right"
+            HorizontalContentAlignment="Center"
+            Margin="0,0,8,8"
+            Name="AddDesignButton"
+            Padding="0"
+            ToolTip.Tip="Add a design"
+            VerticalAlignment="Bottom"
+            VerticalContentAlignment="Center"
+            Width="44">
+            <Button.Effect>
+                <DropShadowEffect
+                    BlurRadius="6"
+                    Color="#55000000"
+                    OffsetX="0"
+                    OffsetY="1" />
+            </Button.Effect>
+            <avalonia:MaterialIcon
+                Height="22"
+                Kind="Plus"
+                Width="22" />
+            <Button.Flyout>
+                <MenuFlyout Placement="TopEdgeAlignedRight">
+                    <MenuItem Click="AddDesign_OnClick" Header="General design" Tag="General" />
+                    <MenuItem Click="AddDesign_OnClick" Header="Song design" Tag="SongTheme" />
+                    <MenuItem Click="AddDesign_OnClick" Header="Scripture design" Tag="ScriptureTheme" />
+                    <Separator />
+                    <MenuItem Click="Import_OnClick" Header="Import..." />
+                </MenuFlyout>
+            </Button.Flyout>
+        </Button>
+    </Panel>
+</UserControl>

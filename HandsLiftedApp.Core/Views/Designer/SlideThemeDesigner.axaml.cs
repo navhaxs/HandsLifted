@@ -1,7 +1,5 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -12,7 +10,6 @@ using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.Views.Editors;
-using HandsLiftedApp.Views.Editor;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Data.SlideTheme;
@@ -57,74 +54,8 @@ namespace HandsLiftedApp.Core.Views.Designer
             SyncEditorToSelection();
         }
 
-        /// <summary>
-        /// Shows the theme's layouts as previews, with a button that opens the designer window, instead of editing them.
-        /// </summary>
-        public bool PreviewOnly { get; set; }
-
-        /// <summary>The designer window last opened from here.</summary>
-        internal SlideDesignerWindow? OpenedDesigner { get; private set; }
-
-        private void OpenDesignerButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (DataContext is not MainViewModel vm) return;
-            var window = new SlideDesignerWindow { DataContext = vm };
-            window.Show();
-            if (SelectedDesign is { } theme) window.ShowTheme(theme);
-            OpenedDesigner = window;
-        }
-
         /// <summary>Scales the edited slide to the room there is now.</summary>
         internal void FitLayout() => LayoutEditor.FindControl<CustomSlideDesigner>("VisualEditor")?.FitToView();
-
-        // Previews follow a theme that may be edited continuously elsewhere (a drag in the designer window), so they
-        // are redrawn once it settles. Running only between a change and the redraw, so it keeps nothing alive.
-        private DispatcherTimer? _previewDelay;
-
-        private void RefreshPreviewsLater()
-        {
-            if (_previewDelay == null)
-            {
-                _previewDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-                _previewDelay.Tick += (_, _) =>
-                {
-                    _previewDelay.Stop();
-                    Refresh();
-                };
-            }
-
-            _previewDelay.Stop();
-            _previewDelay.Start();
-        }
-
-        private void RefreshLayoutPreviews(BaseSlideTheme? theme)
-        {
-            var kinds = theme == null ? Array.Empty<ThemeLayoutKind>() : ThemeLayoutDrafts.KindsOf(theme.Type).ToArray();
-            var shown = LayoutPreviews.Children.Select(c => (ThemeLayoutKind)c.Tag!);
-            if (!shown.SequenceEqual(kinds))
-            {
-                LayoutPreviews.Children.Clear();
-                foreach (var kind in kinds) LayoutPreviews.Children.Add(LayoutPreview(kind));
-            }
-
-            foreach (DockPanel preview in LayoutPreviews.Children)
-            {
-                var canvas = (SlideCanvas)((Panel)((Viewbox)preview.Children[1]).Child!).Children[0];
-                canvas.Spec = ThemePreviewSpecBuilder.Build(theme!, (ThemeLayoutKind)preview.Tag!);
-            }
-        }
-
-        private static DockPanel LayoutPreview(ThemeLayoutKind kind)
-        {
-            var caption = new TextBlock { Text = TabHeader(kind), HorizontalAlignment = HorizontalAlignment.Center };
-            DockPanel.SetDock(caption, Dock.Top);
-            var slide = new Panel { Width = 1920, Height = 1080, Children = { new SlideCanvas() } };
-            return new DockPanel
-            {
-                Tag = kind,
-                Children = { caption, new Viewbox { Child = slide, VerticalAlignment = VerticalAlignment.Top } },
-            };
-        }
 
         private void DesignsListBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
         {
@@ -196,7 +127,6 @@ namespace HandsLiftedApp.Core.Views.Designer
         private void Detach()
         {
             _onScreen = false;
-            _previewDelay?.Stop();
             LayoutEditor.EndEditing();
             Watch(null);
             LayoutEditor.DataContext = null;
@@ -255,12 +185,6 @@ namespace HandsLiftedApp.Core.Views.Designer
         // it. Posted: an undo writes a theme one property at a time, and only the end result matters.
         private void OnShownThemeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (PreviewOnly)
-            {
-                RefreshPreviewsLater();
-                return;
-            }
-
             if (_refreshPending) return;
             _refreshPending = true;
             Dispatcher.UIThread.Post(() =>
@@ -274,15 +198,8 @@ namespace HandsLiftedApp.Core.Views.Designer
         {
             var theme = _shownTheme;
             themeEditorPanel.DataContext = theme;
-            LayoutPanel.IsVisible = theme != null && !PreviewOnly;
-            PreviewOnlyPanel.IsVisible = theme != null && PreviewOnly;
+            LayoutPanel.IsVisible = theme != null;
             if (theme != null) KeepInItsList(theme);
-            if (PreviewOnly)
-            {
-                RefreshLayoutPreviews(theme);
-                return;
-            }
-
             SyncTabs(theme);
 
             var kind = SelectedKind;
