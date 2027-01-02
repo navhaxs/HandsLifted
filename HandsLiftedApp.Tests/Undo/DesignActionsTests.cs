@@ -79,7 +79,7 @@ public class DesignActionsTests
     {
         var source = playlist.Designs[1];
 
-        var copy = actions.Duplicate(source);
+        var copy = actions.Duplicate(source, SlideThemeType.ScriptureTheme);
 
         Assert.AreNotEqual(source.Id, copy.Id);
         AssertOneStep(playlist, "Add Theme",
@@ -89,7 +89,8 @@ public class DesignActionsTests
                 Assert.AreEqual(copy.Id, playlist.Designs[2].Id);
                 Assert.AreEqual("Worship (Copy)", playlist.Designs[2].Name);
                 Assert.AreEqual(90, playlist.Designs[2].FontSize);
-                Assert.AreEqual(SlideThemeType.SongTheme, playlist.Designs[2].Type);
+                Assert.AreEqual(SlideThemeType.ScriptureTheme, playlist.Designs[2].Type);
+                Assert.AreEqual(SlideThemeType.SongTheme, source.Type);
             });
     });
 
@@ -121,39 +122,6 @@ public class DesignActionsTests
                 Assert.AreEqual("Worship", playlist.Designs[1].Name);
             },
             () => Assert.AreEqual(1, playlist.Designs.Count));
-    });
-
-    [TestMethod]
-    public Task MoveTo_IsOneStep() => Run((playlist, actions) =>
-    {
-        var theme = playlist.Designs[1];
-
-        actions.MoveTo(theme, SlideThemeType.ScriptureTheme);
-
-        AssertOneStep(playlist, "Move Theme",
-            () => Assert.AreEqual(SlideThemeType.SongTheme, theme.Type),
-            () => Assert.AreEqual(SlideThemeType.ScriptureTheme, theme.Type));
-    });
-
-    [TestMethod]
-    public Task MoveTo_UndoLeavesEditsMadeSince() => Run((playlist, actions) =>
-    {
-        var theme = playlist.Designs[1];
-        actions.MoveTo(theme, SlideThemeType.ScriptureTheme);
-        theme.FontSize = 42; // as the designer window would: not in this history
-
-        playlist.UndoStack.Undo();
-
-        Assert.AreEqual(SlideThemeType.SongTheme, theme.Type);
-        Assert.AreEqual(42, theme.FontSize);
-    });
-
-    [TestMethod]
-    public Task MoveTo_TheSameType_RecordsNothing() => Run((playlist, actions) =>
-    {
-        actions.MoveTo(playlist.Designs[1], SlideThemeType.SongTheme);
-
-        Assert.IsFalse(playlist.UndoStack.CanUndo);
     });
 
     [TestMethod]
@@ -232,22 +200,6 @@ public class DesignActionsTests
         });
 
     [TestMethod]
-    public Task UndoingAGalleryMove_OfADesignDeletedInTheDesigner_DoesNothing() =>
-        RunWithDesigner((playlist, actions, _) =>
-        {
-            EarlierStep(actions, playlist);
-            var theme = playlist.Designs[1];
-            actions.MoveTo(theme, SlideThemeType.ScriptureTheme);
-            playlist.Designs.Remove(theme);
-
-            Assert.IsTrue(playlist.UndoStack.Undo());
-            Assert.IsTrue(playlist.UndoStack.Redo());
-            Assert.IsTrue(playlist.UndoStack.Undo());
-            Assert.IsTrue(playlist.UndoStack.CanUndo);
-            Assert.AreEqual(1, playlist.Designs.Count);
-        });
-
-    [TestMethod]
     public Task UndoingADesignerEdit_OfADesignRemovedInTheGallery_DoesNothing() =>
         RunWithDesigner((playlist, actions, designer) =>
         {
@@ -312,22 +264,6 @@ public class DesignActionsTests
         });
 
     [TestMethod]
-    public Task UndoingADesignerEdit_LeavesALaterGalleryMove() =>
-        RunWithDesigner((playlist, actions, designer) =>
-        {
-            var theme = playlist.Designs[1];
-            theme.FontSize = 55;
-            actions.MoveTo(theme, SlideThemeType.ScriptureTheme);
-
-            Assert.IsTrue(designer.Undo());
-            Assert.AreEqual(90, theme.FontSize);
-            Assert.AreEqual(SlideThemeType.ScriptureTheme, theme.Type);
-            Assert.IsTrue(designer.Redo());
-            Assert.AreEqual(55, theme.FontSize);
-            Assert.AreEqual(SlideThemeType.ScriptureTheme, theme.Type);
-        });
-
-    [TestMethod]
     public Task UndoingAGalleryAdd_OfADesignSinceMadeADefault_LeavesIt() =>
         RunWithDesigner((playlist, actions, _) =>
         {
@@ -375,8 +311,6 @@ public class DesignActionsTests
 
         var added = actions.Add(SlideThemeType.General);
         StepAndBack();
-        actions.MoveTo(playlist.Designs[1], SlideThemeType.ScriptureTheme);
-        StepAndBack();
         Assert.IsNull(actions.Remove(playlist.Designs.Single(t => t.Id == added.Id)));
         StepAndBack();
 
@@ -386,6 +320,5 @@ public class DesignActionsTests
         designer.Undo();
         Assert.IsFalse(designer.CanUndo);
         Assert.AreEqual(90, playlist.Designs[1].FontSize);
-        Assert.AreEqual(SlideThemeType.ScriptureTheme, playlist.Designs[1].Type);
     });
 }

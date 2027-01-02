@@ -318,7 +318,7 @@ public class DesignerPanelUiTests
 
         var menu = Open(main, Tile(gallery, song));
         CollectionAssert.AreEqual(
-            new[] { "Open in designer", "Export", "Duplicate", "Remove", "Move to", "Set as default for Songs",
+            new[] { "Open in designer", "Export", "Duplicate", "Remove", "Set as default for Songs",
                 "Set as default for Songs (motion bg)", "Set as default for Scripture" },
             menu.Items.OfType<MenuItem>().Select(i => (string)i.Header!).ToArray());
         Item(menu, "Remove").ClickInPopup();
@@ -337,15 +337,58 @@ public class DesignerPanelUiTests
         var (main, gallery) = OpenPanel(song, other);
         var designs = Globals.Instance.MainViewModel.Playlist.Designs;
 
-        Item(Open(main, Tile(gallery, other)), "Set as default for Scripture").ClickInPopup();
-        CollectionAssert.Contains(Texts(Tile(gallery, other)), "default (scripture)");
+        Item(Open(main, Tile(gallery, other)), "Set as default for Songs").ClickInPopup();
+        CollectionAssert.Contains(Texts(Tile(gallery, other)), "default (songs)");
 
         Item(Open(main, Tile(gallery, song)), "Duplicate").ClickInPopup();
+        var cancelled = main.OwnedWindows.OfType<DuplicateDesignDialog>().Single();
+        Assert.IsTrue(cancelled.FindControl<RadioButton>("SongChoice")!.IsChecked, "the source's type is preselected");
+        cancelled.Click(cancelled.FindControl<Button>("CancelButton")!);
+        UiTestHelpers.Settle();
+        Assert.AreEqual(2, designs.Count, "cancel added a theme");
+
+        Item(Open(main, Tile(gallery, song)), "Duplicate").ClickInPopup();
+        var dialog = main.OwnedWindows.OfType<DuplicateDesignDialog>().Single();
+        dialog.Click(dialog.FindControl<RadioButton>("ScriptureChoice")!);
+        UiTestHelpers.Settle();
+        dialog.Screenshot("duplicate-design-dialog");
+        dialog.Click(dialog.FindControl<Button>("ConfirmButton")!);
+        UiTestHelpers.Settle();
+        Assert.AreEqual(SlideThemeType.ScriptureTheme, designs[2].Type);
         CollectionAssert.AreEqual(new[] { "Worship", "Other", "Worship (Copy)" },
             Tiles(gallery).Select(t => t.Design.Name).ToArray());
 
         Item(Open(main, Tile(gallery, song)), "Remove").ClickInPopup();
         CollectionAssert.AreEqual(new[] { other, designs[1] }, Tiles(gallery).Select(t => t.Design).ToArray());
+        main.Close();
+    });
+
+    [TestMethod]
+    public Task ContextMenu_OffersOnlyTheDefaultsTheThemeTypeCanBe() => HeadlessSession.Run(() =>
+    {
+        var general = Theme("Plain", SlideThemeType.General);
+        var song = Theme("Worship", SlideThemeType.SongTheme);
+        var scripture = Theme("Reading", SlideThemeType.ScriptureTheme);
+        var (main, gallery) = OpenPanel(general, song, scripture);
+        const string songs = "Set as default for Songs";
+        const string motion = "Set as default for Songs (motion bg)";
+        const string readings = "Set as default for Scripture";
+
+        foreach (var (theme, offered) in new[]
+                 {
+                     (general, new[] { songs, motion, readings }),
+                     (song, new[] { songs, motion }),
+                     (scripture, new[] { readings }),
+                 })
+        {
+            var menu = Open(main, Tile(gallery, theme));
+            CollectionAssert.AreEqual(offered, menu.Items.OfType<MenuItem>()
+                .Where(i => i.IsVisible && ((string)i.Header!).StartsWith("Set as default"))
+                .Select(i => (string)i.Header!).ToArray(), theme.Name);
+            menu.Close();
+            UiTestHelpers.Settle();
+        }
+
         main.Close();
     });
 
