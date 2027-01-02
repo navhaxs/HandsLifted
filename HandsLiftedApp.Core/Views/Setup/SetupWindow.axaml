@@ -150,81 +150,86 @@
                 </TabControl.Styles>
 
                 <TabItem Header="General">
-                    <StackPanel>
-                        <Label>Theme</Label>
-                        <ComboBox
-                            DisplayMemberBinding="{Binding Key, x:DataType=ThemeVariant}"
-                            HorizontalAlignment="Stretch"
-                            SelectedIndex="0"
-                            x:Name="ThemeVariants">
-                            <ComboBox.Items>
-                                <ThemeVariant>Default</ThemeVariant>
-                                <ThemeVariant>Light</ThemeVariant>
-                                <ThemeVariant>Dark</ThemeVariant>
-                            </ComboBox.Items>
-                        </ComboBox>
-                    </StackPanel>
+                    <ScrollViewer>
+                        <StackPanel>
+                            <Label>Theme</Label>
+                            <ComboBox
+                                DisplayMemberBinding="{Binding Key, x:DataType=ThemeVariant}"
+                                HorizontalAlignment="Stretch"
+                                SelectedIndex="0"
+                                x:Name="ThemeVariants">
+                                <ComboBox.Items>
+                                    <ThemeVariant>Default</ThemeVariant>
+                                    <ThemeVariant>Light</ThemeVariant>
+                                    <ThemeVariant>Dark</ThemeVariant>
+                                </ComboBox.Items>
+                            </ComboBox>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
 
                 <TabItem Header="Displays">
-                    <StackPanel Margin="8">
-                        <Label>Output Display (Projector)</Label>
-                        <ComboBox
-                            ItemsSource="{Binding AllAvailableScreens}"
-                            SelectedItem="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OutputDisplayBounds}"
-                            SelectionChanged="ProjectorOutput_OnSelectionChanged">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding TargetNullValue='(Unset)'}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <Grid Height="16" />
-                        <Label>Stage Display</Label>
-                        <ComboBox
-                            ItemsSource="{Binding AllAvailableScreens}"
-                            Name="StageDisplayComboBox"
-                            SelectedItem="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.StageDisplayBounds}"
-                            SelectionChanged="StageOutput_OnSelectionChanged">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding TargetNullValue='(Unset)'}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <Grid Height="16" />
-                        <ToggleButton Click="Button_OnClick" x:Name="IdentifyToggleButton">Identify</ToggleButton>
-                    </StackPanel>
-
+                    <ScrollViewer>
+                        <StackPanel Margin="8">
+                            <Label>Output Display (Projector)</Label>
+                            <ComboBox
+                                ItemsSource="{Binding AllAvailableScreens}"
+                                SelectedItem="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OutputDisplayBounds}"
+                                SelectionChanged="ProjectorOutput_OnSelectionChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding TargetNullValue='(Unset)'}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Grid Height="16" />
+                            <Label>Stage Display</Label>
+                            <ComboBox
+                                ItemsSource="{Binding AllAvailableScreens}"
+                                Name="StageDisplayComboBox"
+                                SelectedItem="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.StageDisplayBounds}"
+                                SelectionChanged="StageOutput_OnSelectionChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding TargetNullValue='(Unset)'}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Grid Height="16" />
+                            <ToggleButton Click="Button_OnClick" x:Name="IdentifyToggleButton">Identify</ToggleButton>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
 
                 <TabItem Header="Startup">
-                    <StackPanel>
-                        <Label>Startup</Label>
-                        <CheckBox IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OnStartupShowOutput}">
-                            Show output display on startup
-                        </CheckBox>
-                        <CheckBox IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OnStartupShowStage}">
-                            Show stage display on startup
-                        </CheckBox>
-                        <CheckBox IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OnStartupShowLogo}">
-                            Show logo on startup
-                        </CheckBox>
-                    </StackPanel>
-
+                    <ScrollViewer>
+                        <StackPanel>
+                            <Label>Startup</Label>
+                            <CheckBox IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OnStartupShowOutput}">
+                                Show output display on startup
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OnStartupShowStage}">
+                                Show stage display on startup
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.OnStartupShowLogo}">
+                                Show logo on startup
+                            </CheckBox>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
 
                 <TabItem Header="NDI">
-                    <StackPanel>
-                        <Label>NDI</Label>
-                        <Label>Output Display (Projector)</Label>
-                        <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.NdiMainOutputName}" />
-                        <Label>Lyrics (Lower Thirds)</Label>
-                        <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.NdiLyricsOutputName}" />
-                        <Label>Stage Display</Label>
-                        <Label>(TODO not yet implemented)</Label>
-                    </StackPanel>
-
+                    <ScrollViewer>
+                        <StackPanel>
+                            <Label>NDI</Label>
+                            <Label>Output Display (Projector)</Label>
+                            <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.NdiMainOutputName}" />
+                            <Label>Lyrics (Lower Thirds)</Label>
+                            <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.NdiLyricsOutputName}" />
+                            <Label>Stage Display</Label>
+                            <Label>(TODO not yet implemented)</Label>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
 
                 <TabItem Header="Library">
@@ -365,73 +370,75 @@
                 </TabItem>
 
                 <TabItem Header="Integrations">
-                    <StackPanel Margin="12">
+                    <ScrollViewer>
+                        <StackPanel Margin="12">
 
-                        <!--  Native PowerPoint Import (Windows only)  -->
-                        <StackPanel IsVisible="{OnPlatform Default=False, Windows=True}">
+                            <!--  Native PowerPoint Import (Windows only)  -->
+                            <StackPanel IsVisible="{OnPlatform Default=False, Windows=True}">
+                                <TextBlock
+                                    FontSize="13"
+                                    FontWeight="SemiBold"
+                                    Margin="0,0,0,4"
+                                    Text="PowerPoint Import" />
+                                <CheckBox Content="Use native PowerPoint import (requires Microsoft Office installed)" IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.UseNativePowerPointImport}" />
+                                <TextBlock
+                                    Foreground="{DynamicResource SystemColorGrayTextBrush}"
+                                    Margin="22,2,0,0"
+                                    Text="Uses COM automation via Microsoft PowerPoint for higher-fidelity slide export. Falls back to built-in converter when disabled."
+                                    TextWrapping="Wrap" />
+                                <Grid Margin="0,8,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="Google Slides API Key" />
+
+                            <Grid Margin="0,4,0,0" />
+                            <TextBlock Text="Client Id" />
+                            <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.GoogleClientId}" />
+
+                            <Grid Margin="0,4,0,0" />
+                            <TextBlock Text="Client Secret" />
+                            <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.GoogleClientSecret}" />
+
+                            <Grid Margin="0,4,0,0" />
+
+                            <Button
+                                Click="SignInWithGoogle_OnClick"
+                                HorizontalAlignment="Left"
+                                Margin="0,6,0,0"
+                                Padding="16,6"
+                                x:Name="SignInWithGoogleButton">
+                                Sign in with Google
+                            </Button>
+                            <TextBlock
+                                IsVisible="False"
+                                Margin="0,8,0,0"
+                                x:Name="SignInStatusText" />
+
+                            <!--  Online song import browser  -->
                             <TextBlock
                                 FontSize="13"
                                 FontWeight="SemiBold"
-                                Margin="0,0,0,4"
-                                Text="PowerPoint Import" />
-                            <CheckBox Content="Use native PowerPoint import (requires Microsoft Office installed)" IsChecked="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.UseNativePowerPointImport}" />
+                                Margin="0,24,0,4"
+                                Text="Online Song Import" />
                             <TextBlock
                                 Foreground="{DynamicResource SystemColorGrayTextBrush}"
-                                Margin="22,2,0,0"
-                                Text="Uses COM automation via Microsoft PowerPoint for higher-fidelity slide export. Falls back to built-in converter when disabled."
+                                Text="The import browser remembers your logins between sessions. Clear its saved data to sign out of every site and reset the browser."
                                 TextWrapping="Wrap" />
-                            <Grid Margin="0,8,0,0" />
+                            <Button
+                                Click="ClearImporterBrowserData_OnClick"
+                                HorizontalAlignment="Left"
+                                Margin="0,8,0,0"
+                                Padding="16,6"
+                                x:Name="ClearImporterBrowserDataButton">
+                                Clear saved browser data
+                            </Button>
+                            <TextBlock
+                                IsVisible="False"
+                                Margin="0,8,0,0"
+                                TextWrapping="Wrap"
+                                x:Name="ClearImporterBrowserDataStatusText" />
                         </StackPanel>
-
-                        <TextBlock Text="Google Slides API Key" />
-
-                        <Grid Margin="0,4,0,0" />
-                        <TextBlock Text="Client Id" />
-                        <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.GoogleClientId}" />
-
-                        <Grid Margin="0,4,0,0" />
-                        <TextBlock Text="Client Secret" />
-                        <TextBox Text="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.GoogleClientSecret}" />
-
-                        <Grid Margin="0,4,0,0" />
-
-                        <Button
-                            Click="SignInWithGoogle_OnClick"
-                            HorizontalAlignment="Left"
-                            Margin="0,6,0,0"
-                            Padding="16,6"
-                            x:Name="SignInWithGoogleButton">
-                            Sign in with Google
-                        </Button>
-                        <TextBlock
-                            IsVisible="False"
-                            Margin="0,8,0,0"
-                            x:Name="SignInStatusText" />
-
-                        <!--  Online song import browser  -->
-                        <TextBlock
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Margin="0,24,0,4"
-                            Text="Online Song Import" />
-                        <TextBlock
-                            Foreground="{DynamicResource SystemColorGrayTextBrush}"
-                            Text="The import browser remembers your logins between sessions. Clear its saved data to sign out of every site and reset the browser."
-                            TextWrapping="Wrap" />
-                        <Button
-                            Click="ClearImporterBrowserData_OnClick"
-                            HorizontalAlignment="Left"
-                            Margin="0,8,0,0"
-                            Padding="16,6"
-                            x:Name="ClearImporterBrowserDataButton">
-                            Clear saved browser data
-                        </Button>
-                        <TextBlock
-                            IsVisible="False"
-                            Margin="0,8,0,0"
-                            TextWrapping="Wrap"
-                            x:Name="ClearImporterBrowserDataStatusText" />
-                    </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
 
             </TabControl>
