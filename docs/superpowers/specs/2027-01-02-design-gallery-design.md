@@ -1,6 +1,6 @@
 # Design gallery in the main window
 
-Date: 2027-01-02. Status: awaiting approval.
+Date: 2027-01-02. Status: approved 2027-01-02.
 
 Items marked **(my call)** were not asked for; change any of them.
 
@@ -45,6 +45,11 @@ An ordinary media group (a group embedded in the playlist, holding pictures, vid
 as a Slide Block, except that it lives in the playlist: a change to it affects that playlist only. Everything below
 that says "Slide Block" includes it. Only its custom slides can take a design. PDF, PowerPoint and Google Slides
 groups are not included.
+
+## Follow-up after this work
+
+**Editor parity** (not part of this spec): give media group editors the "Apply layout" menu that the Slide Block
+editor window has.
 
 ## Approaches
 
