@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
+using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels.Editor;
 using HandsLiftedApp.Core.Views.Editors;
@@ -11,6 +13,7 @@ using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.UiTests.Support;
+using ReactiveUI;
 
 namespace HandsLiftedApp.UiTests;
 
@@ -80,8 +83,8 @@ public class SlideBlockHoverAddUiTests
         UiTestHelpers.Settle();
     }
 
-    // Adding with the playlist's hover "+" shifted the slides under the open editor, whose undo steps say "slide N",
-    // so its Undo removed (and the library file lost) somebody else's slide.
+    // Adding with the playlist's hover "+" once shifted the slides under the open editor, whose undo steps say
+    // "slide N", so its Undo removed (and the library file lost) somebody else's slide.
     [TestMethod]
     public Task HoverPlusOnABlock_WhileItsEditorIsOpen_DoesNotMisdirectTheEditorsUndo() => HeadlessSession.Run(() =>
         WithPlaylistBlock((main, block) =>
@@ -93,29 +96,86 @@ public class SlideBlockHoverAddUiTests
             UiTestHelpers.Settle();
 
             PickFromHoverPlus(main, "Add Custom Slide");
+            Assert.AreEqual("(blank), Line 1, Line 2, Added in the editor", string.Join(", ", Texts(block)));
+
             vm.UndoStack.Undo();
             UiTestHelpers.Settle();
+            Assert.AreEqual("Line 1, Line 2, Added in the editor", string.Join(", ", Texts(block)));
+            vm.UndoStack.Undo();
+            UiTestHelpers.Settle();
+            Assert.AreEqual("Line 1, Line 2", string.Join(", ", Texts(block)));
 
-            Assert.AreEqual("Line 1, Line 2", string.Join(", ", Texts(block)),
-                "the editor's undo did not remove just the slide the editor added");
             editor.Close();
             UiTestHelpers.Settle();
         }));
 
-    // like the slide menu's Delete / Duplicate and files dropped on a block: nothing is changed from the playlist
     [TestMethod]
-    [DataRow("Add Custom Slide")]
-    [DataRow("Add Media")]
-    public Task HoverPlusOnABlock_OpensTheBlockEditorInsteadOfAdding(string choice) => HeadlessSession.Run(() =>
+    public Task HoverPlusOnABlock_AddsToTheBlock_AndThePlaylistCanUndoIt() => HeadlessSession.Run(() =>
         WithPlaylistBlock((main, block) =>
         {
-            Assert.IsFalse(SlideBlockEditorWindow.IsOpen(block.UUID));
+            var playlist = Globals.Instance.MainViewModel!.Playlist;
+            playlist.UndoStack.Clear();
 
-            PickFromHoverPlus(main, choice);
+            PickFromHoverPlus(main, "Add Custom Slide");
 
-            Assert.IsTrue(SlideBlockEditorWindow.IsOpen(block.UUID), "the block's editor did not open");
-            Assert.AreEqual("Line 1, Line 2", string.Join(", ", Texts(block)));
-            SlideBlockEditorWindow.Open(block).Close();
+            Assert.IsFalse(SlideBlockEditorWindow.IsOpen(block.UUID), "the editor opened");
+            Assert.AreEqual("(blank), Line 1, Line 2", string.Join(", ", Texts(block)));
+            Assert.AreEqual(3, ((SlideBlockItemInstance)playlist.Items[0]).Slides.Count);
+            Assert.IsTrue(playlist.UndoStack.Undo());
             UiTestHelpers.Settle();
+            Assert.AreEqual("Line 1, Line 2", string.Join(", ", Texts(block)));
         }));
+
+    [TestMethod]
+    public Task FilesDroppedOnABlock_AreAddedInOrder() => HeadlessSession.RunAsync(async () =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "SlideBlockDrop_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var library = Globals.Instance.AppPreferences;
+        string? previous = null;
+        try
+        {
+            var main = UiTestHelpers.OpenMainWindow();
+            library = Globals.Instance.AppPreferences;
+            previous = library.MediaLibraryPath;
+            library.MediaLibraryPath = dir;
+
+            var block = new SlideBlockItem { Title = "Confession" };
+            block.Items.Add(Slide("Line 1"));
+            block.Items.Add(Slide("Line 2"));
+            Globals.Instance.SlideBlockIndex.Register(block, Path.Combine(dir, "c.slideblock.xml"), dir);
+            var playlist = Globals.Instance.MainViewModel!.Playlist;
+            playlist.Items.Clear();
+            var item = new SlideBlockItemInstance(playlist) { SlideBlockId = block.UUID };
+            playlist.Items.Add(item);
+            UiTestHelpers.Settle();
+            playlist.UndoStack.Clear();
+
+            var files = new List<IStorageItem>();
+            foreach (var name in new[] { "one.png", "two.png" })
+            {
+                var path = Path.Combine(dir, name);
+                File.WriteAllBytes(path, new byte[] { 1 });
+                files.Add((await main.StorageProvider.TryGetFileFromPathAsync(new Uri(path)))!);
+            }
+
+            MessageBus.Current.SendMessage(new AddFilesToGroupItemCommand
+                { SourceFiles = files, DestItemUUID = item.UUID, DestSlideIndex = 1 });
+            UiTestHelpers.Settle();
+
+            Assert.IsFalse(SlideBlockEditorWindow.IsOpen(block.UUID), "the editor opened");
+            CollectionAssert.AreEqual(new[] { "one.png", "two.png" }, block.Items.Skip(1).Take(2)
+                .Select(i => Path.GetFileName(((MediaGroupItem.MediaItem)i).SourceMediaFilePath)).ToArray());
+            Assert.AreEqual(4, block.Items.Count);
+            Assert.IsTrue(playlist.UndoStack.Undo(), "one step for all the files");
+            UiTestHelpers.Settle();
+            Assert.AreEqual("Line 1, Line 2", string.Join(", ", Texts(block)));
+            main.Close();
+        }
+        finally
+        {
+            if (library != null && previous != null) library.MediaLibraryPath = previous;
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    });
 }

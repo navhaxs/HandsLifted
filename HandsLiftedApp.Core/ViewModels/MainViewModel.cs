@@ -271,7 +271,7 @@ public class MainViewModel : ViewModelBase
                 switch (parameters[1])
                 {
                     case SlideBlockItemInstance block:
-                        OpenBlockEditorInstead(block, target == null ? -1 : block.ItemIndexOfSlide(target));
+                        OpenBlockEditor(block, target == null ? -1 : block.ItemIndexOfSlide(target));
                         return;
                     case MediaGroupItemInstance group:
                         var groupWindow = new GenericContentEditorWindow { DataContext = group };
@@ -863,10 +863,17 @@ public class MainViewModel : ViewModelBase
                         return;
                     }
 
-                    // files dropped on a slide block belong in the block editor (shared slides, no playlist undo)
+                    // a slide block is shared, and its edits find slides by object (see SlideBlockEdits)
                     if (destItemInstance is SlideBlockItemInstance droppedOnBlock)
                     {
-                        OpenBlockEditorInstead(droppedOnBlock);
+                        var added = command.SourceFiles.OfType<IStorageFile>()
+                            .Select(file => (MediaGroupItem.GroupItem)new MediaGroupItem.MediaItem
+                            {
+                                SourceMediaFilePath = PortableAssetCopier.ImportIntoMediaLibrary(
+                                    file.Path.LocalPath, addFilesLibraryPath)
+                            })
+                            .ToList();
+                        SlideBlockEdits.Insert(droppedOnBlock, command.DestSlideIndex, added, "Add Block Media");
                         return;
                     }
 
@@ -917,11 +924,10 @@ public class MainViewModel : ViewModelBase
     public SlideMarks SlideMarks => SlideMarks.Instance;
 
     /// <summary>
-    /// A slide block's slides are shared by every playlist that uses it. Adding to one from a playlist (hover "+",
-    /// dropped files) opens the block's editor instead. The slide menu's delete, duplicate, hide and
-    /// change media act on the block directly (<see cref="SlideBlockEdits"/>).
+    /// Opens the editor of the block behind a playlist item ("Edit..."). Other edits from a playlist change the block
+    /// directly, through <see cref="SlideBlockEdits"/>.
     /// </summary>
-    internal static void OpenBlockEditorInstead(SlideBlockItemInstance instance, int selectItemIndex = -1)
+    internal static void OpenBlockEditor(SlideBlockItemInstance instance, int selectItemIndex = -1)
     {
         if (instance.ResolvedBlock is not { } block) return;
         var window = SlideBlockEditorWindow.Open(block);
@@ -937,8 +943,6 @@ public class MainViewModel : ViewModelBase
 
     /// <summary>Hides the slide (and every marked slide) from navigation, or unhides it if it is hidden. Parameter: (slide, group).</summary>
     public ReactiveCommand<object, Unit> ToggleSlideHiddenCommand { get; }
-
-    /// <summary>Splits the slide's media group in two, the second starting at that slide. Parameter: (slide, group).</summary>
 
     private PlaylistInstance _playlist = new();
 

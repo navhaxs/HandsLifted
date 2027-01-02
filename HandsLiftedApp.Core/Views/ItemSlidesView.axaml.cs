@@ -390,6 +390,15 @@ namespace HandsLiftedApp.Controls
             Avalonia.Controls.Shapes.Line? gapLine = null;
             int? shownInsertIndex = null;
 
+            void Add(int insertIndex, MediaGroupItem.GroupItem item, string description)
+            {
+                var index = Math.Clamp(insertIndex, 0, mediaGroupItemInstance.Items.Count);
+                // a slide block is shared, and may be open in its editor
+                if (mediaGroupItemInstance is SlideBlockItemInstance block)
+                    SlideBlockEdits.Insert(block, index, new[] { item }, description);
+                else GroupSlideEdits.Insert(mediaGroupItemInstance, index, item, description);
+            }
+
             MenuFlyout BuildInsertFlyout(Func<int> resolveInsertIndex)
             {
                 var flyout = new MenuFlyout { Placement = PlacementMode.Bottom };
@@ -397,13 +406,6 @@ namespace HandsLiftedApp.Controls
                 var addMedia = new MenuItem { Header = "Add Media" };
                 addMedia.Click += async (_, _) =>
                 {
-                    // a slide block is shared: it is added to in its own editor (also before the file picker)
-                    if (mediaGroupItemInstance is SlideBlockItemInstance block)
-                    {
-                        Core.ViewModels.MainViewModel.OpenBlockEditorInstead(block);
-                        return;
-                    }
-
                     // Unlike a SlideItem/CustomSlide, a MediaItem with no SourceMediaFilePath
                     // yet renders no Slide at all (CreateItem.GenerateMediaContentSlide returns
                     // null for it), so GenerateSlides() would just silently drop it - browse for
@@ -439,22 +441,14 @@ namespace HandsLiftedApp.Controls
                         return;
                     }
 
-                    var index = Math.Clamp(resolveInsertIndex(), 0, mediaGroupItemInstance.Items.Count);
-                    GroupSlideEdits.Insert(mediaGroupItemInstance, index,
+                    Add(resolveInsertIndex(),
                         new MediaGroupItem.MediaItem { SourceMediaFilePath = localizedMediaPath }, "Add Media");
                 };
 
                 var addSlide = new MenuItem { Header = "Add Custom Slide" };
                 addSlide.Click += (_, _) =>
                 {
-                    if (mediaGroupItemInstance is SlideBlockItemInstance block)
-                    {
-                        Core.ViewModels.MainViewModel.OpenBlockEditorInstead(block);
-                        return;
-                    }
-
-                    var index = Math.Clamp(resolveInsertIndex(), 0, mediaGroupItemInstance.Items.Count);
-                    GroupSlideEdits.Insert(mediaGroupItemInstance, index,
+                    Add(resolveInsertIndex(),
                         new MediaGroupItem.SlideItem { SlideData = new CustomSlide() }, "Add Custom Slide");
                 };
 

@@ -8,7 +8,8 @@ using HandsLiftedApp.Data.Models.Items;
 namespace HandsLiftedApp.Core.Undo
 {
     /// <summary>
-    /// Edits of a slide block made from a playlist item (its slide menu). They change the shared block, so every
+    /// Edits of a slide block made from a playlist item (its slide menu, hover "+"
+    /// and dropped files). They change the shared block, so every
     /// playlist that uses it, and are steps of the playlist's history.
     ///
     /// The steps find slides by the object, never by position: the block can be edited elsewhere between the edit and
@@ -40,6 +41,26 @@ namespace HandsLiftedApp.Core.Undo
                         GroupSlideEdits.Insert(target, at, removed, "Restore Slide");
                     }
                 });
+        }
+
+        /// <summary>Adds slides before the one now at <paramref name="index"/> (or at the end), as one step.</summary>
+        public static void Insert(SlideBlockItemInstance item, int index,
+            IReadOnlyList<MediaGroupItem.GroupItem> added, string description)
+        {
+            if (item.ResolvedBlock == null || added.Count == 0) return;
+
+            var at = Math.Clamp(index, 0, item.Items.Count);
+            var after = at > 0 ? item.Items[at - 1] : null;
+
+            Run(item, description,
+                target =>
+                {
+                    var previous = after == null ? -1 : target.Items.IndexOf(after);
+                    var place = after == null ? 0 : previous >= 0 ? previous + 1 : Math.Min(at, target.Items.Count);
+                    GroupSlideEdits.InsertRange(target, place, added.Where(a => !target.Items.Contains(a)).ToList(),
+                        "Add Slide");
+                },
+                target => Remove(target, added, "Delete Slide"));
         }
 
         /// <summary>Copies of the slides, as one run right after the last of them.</summary>
