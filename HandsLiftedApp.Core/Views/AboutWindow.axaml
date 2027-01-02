@@ -63,7 +63,7 @@
                         FontWeight="Bold"
                         Padding="0,0,4,0"
                         Text="VisionScreens" />
-                    <TextBlock Text="© Jeremy Wong 2015-2026" />
+                    <TextBlock Text="{Binding Copyright, Mode=OneWay}" />
                 </WrapPanel>
                 <WrapPanel>
                     <TextBlock Text="Build #" />

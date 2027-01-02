@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
@@ -32,6 +33,8 @@ namespace HandsLiftedApp.Core.Views
         
         public String BuildDateTime { get { return BuildInfo.Version.GetBuildDateTime(); } }
         public String GitHash { get { return BuildInfo.Version.GetGitHash(); } }
+        public String Copyright => typeof(AboutWindow).Assembly
+            .GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? "";
 
     }
 }

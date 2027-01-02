@@ -4,8 +4,8 @@
   Build warnings (hundreds of nullable/obsolete warnings) are hidden, which keeps the output small for humans and agents.
 
 .DESCRIPTION
-  Without -Filter, the UI tests run in batches of test classes, one testhost each: memory builds up in testhost over
-  a run (several GB for the whole suite) and is only given back when it exits.
+  Without -Filter, the unit and UI tests run in batches of test classes, one testhost each: memory builds up in
+  testhost over a run (rendered slides; many GB for a whole suite) and is only given back when it exits.
 
 .EXAMPLES
   tools\test.ps1                                   # Rendering.Tests, Tests, then UiTests
@@ -24,17 +24,18 @@ $repo = Split-Path $PSScriptRoot -Parent
 $env:PATH = "$env:USERPROFILE\.dotnet;$env:PATH"
 $projects = switch ($Project) { 'Tests' { @('HandsLiftedApp.Tests') } 'UiTests' { @('HandsLiftedApp.UiTests') } 'RenderingTests' { @('HandsLiftedApp.Rendering.Tests') } default { @('HandsLiftedApp.Rendering.Tests', 'HandsLiftedApp.Tests', 'HandsLiftedApp.UiTests') } }
 
-# Whole test classes, at most this many test methods per batch.
-$maxTestsPerBatch = 20
-function Get-TestBatchFilters([string]$dir) {
+# Whole test classes, at most this many test methods per batch (UI tests use far more memory each).
+$maxTestsPerBatch = @{ 'HandsLiftedApp.Tests' = 200; 'HandsLiftedApp.UiTests' = 20 }
+function Get-TestBatchFilters([string]$dir, [int]$max) {
     $batches = @(); $batch = @(); $count = 0
-    foreach ($file in Get-ChildItem $dir -Filter *.cs -File | Sort-Object Name) {
+    $files = Get-ChildItem $dir -Filter *.cs -File -Recurse | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }
+    foreach ($file in $files | Sort-Object FullName) {
         $text = Get-Content $file.FullName -Raw
         $tests = [regex]::Matches($text, '\[(TestMethod|DataTestMethod)\b').Count
         if ($tests -eq 0) { continue }
-        $names = [regex]::Matches($text, '\[TestClass\]\s*public\s+(?:sealed\s+|partial\s+)*class\s+(\w+)') | ForEach-Object { $_.Groups[1].Value }
+        $names = [regex]::Matches($text, '\[TestClass(?:\(\))?\]\s*(?:\[[^\]]*\][^\n]*\n\s*)*public\s+(?:sealed\s+|partial\s+)*class\s+(\w+)') | ForEach-Object { $_.Groups[1].Value }
         if (!$names) { throw "No test class found in $($file.Name): it would be left out of the run." }
-        if ($batch -and $count + $tests -gt $maxTestsPerBatch) {
+        if ($batch -and $count + $tests -gt $max) {
             $batches += $batch -join '|'; $batch = @(); $count = 0
         }
         $batch += $names | ForEach-Object { "FullyQualifiedName~.$_." }
@@ -47,7 +48,7 @@ function Get-TestBatchFilters([string]$dir) {
 $failed = $false
 foreach ($p in $projects) {
     $filters = if ($Filter) { @("FullyQualifiedName~$Filter") }
-               elseif ($p -eq 'HandsLiftedApp.UiTests') { @(Get-TestBatchFilters "$repo\$p") }
+               elseif ($maxTestsPerBatch[$p]) { @(Get-TestBatchFilters "$repo\$p" $maxTestsPerBatch[$p]) }
                else { @('') }
     foreach ($i in 1..$Repeat) {
       foreach ($b in 0..($filters.Count - 1)) {
