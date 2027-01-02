@@ -23,8 +23,11 @@ public static class SlideGridMetrics
     public const double ExtraWidth = 2 * ItemMargin;
     public const double ExtraHeight = LabelStripHeight + 2 * ItemMargin;
 
-    /// <summary>ListBox padding (8) + panel margin (8) + scrollbar allowance (16).</summary>
-    public const double PanelInsetWidth = 8 + 8 + 16;
+    /// <summary>Padding inside the slide grid's ListBox (from its theme).</summary>
+    public const double ListBoxPadding = 4;
+
+    /// <summary>ListBox padding + panel margin (both sides) + scrollbar allowance (16).</summary>
+    public const double PanelInsetWidth = 2 * ListBoxPadding + 2 * PanelMarginX + 16;
 
     private const double MinNotch = 10;
 
