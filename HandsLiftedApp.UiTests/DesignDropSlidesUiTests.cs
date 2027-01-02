@@ -311,7 +311,6 @@ public class DesignDropSlidesUiTests
         {
             // from an accepted slide, so there is an overlay to take away
             Over(In(Thumbnail(s.Window, s.Group, 0)), s);
-            Drag(DragDrop.DragLeaveEvent, In(Thumbnail(s.Window, s.Group, 0)), s);
             AssertRefused(s, Drag(DragDrop.DragEnterEvent, target, s), what + ", entering");
             AssertRefused(s, Over(target, s), what);
             Drop(target, s);
