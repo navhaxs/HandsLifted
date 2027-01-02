@@ -76,7 +76,7 @@
                                             <avalonia:MaterialIcon Foreground="#888888" Kind="ArrowRight" />
                                         </MenuItem.Icon>
                                     </MenuItem>
-                                    <!-- library slide blocks only; filled when the menu opens -->
+                                    <!-- custom slides only; filled when the menu opens -->
                                     <MenuItem Header="Apply layout" Tag="ApplyLayout">
                                         <!--  Two tiles a row (158 each, with slack for display scaling), as in the theme pickers.  -->
                                         <MenuItem.ItemsPanel>

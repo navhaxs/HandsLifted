@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Controls;
+using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.ViewModels.Editor;
@@ -784,22 +785,93 @@ public class SlideBlockEditorUiTests
             window.Close();
         }));
 
+    // a playlist's own media group: two slides of one box each, in its editor window
+    private static void InGroupEditor(
+        Action<GenericContentEditorWindow, MediaGroupItemInstance, CustomSlide[]> body)
+    {
+        var playlist = Globals.Instance.MainViewModel!.Playlist;
+        var group = new MediaGroupItemInstance(playlist) { Title = "G" };
+        var slides = new[] { "one", "two" }.Select(text =>
+        {
+            var slide = new CustomSlide();
+            slide.SlideElements.Add(new TextElement { Text = text, X = 20, Y = 20, Width = 600, Height = 200 });
+            group.Items.Add(new MediaGroupItem.SlideItem { SlideData = slide });
+            return slide;
+        }).ToArray();
+        playlist.Items.Add(group);
+        var window = new GenericContentEditorWindow { DataContext = group };
+        window.Show();
+        UiTestHelpers.Settle();
+        playlist.UndoStack.Clear();
+        try
+        {
+            body(window, group, slides);
+        }
+        finally
+        {
+            window.Close();
+            playlist.Items.Remove(group);
+            playlist.UndoStack.Clear();
+            UiTestHelpers.Settle();
+        }
+    }
+
+    private static void Press(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.Control);
+        UiTestHelpers.Settle();
+    }
+
     [TestMethod]
-    public Task ApplyLayout_IsHiddenInAPlaylistGroupEditor() => HeadlessSession.Run(() =>
-        WithThemes((_, _) =>
+    public Task ApplyLayout_InAPlaylistGroupEditor_IsOneStepThatCtrlZUndoes() => HeadlessSession.Run(() =>
+        WithThemes((_, _) => InGroupEditor((window, group, slides) =>
         {
             var playlist = Globals.Instance.MainViewModel!.Playlist;
-            var group = new HandsLiftedApp.Core.Models.RuntimeData.Items.MediaGroupItemInstance(playlist) { Title = "G" };
-            group.Items.Add(new MediaGroupItem.SlideItem { SlideData = new CustomSlide() });
-            var window = new GenericContentEditorWindow { DataContext = group };
-            window.Show();
+            var untouched = SlideSnapshot.Of(slides[0]);
+
+            // an earlier edit of the slide, which the apply must not lose from the history
+            MediaGroupItemEditor.SelectItemIn(window, 1);
+            UiTestHelpers.Settle();
+            var history = CustomSlideEditHistories.Get(window, slides[1]);
+            var original = SlideSnapshot.Of(slides[1]);
+            slides[1].SlideElements.OfType<TextElement>().Single().Text = "typed";
+            var typed = SlideSnapshot.Of(slides[1]);
+            MediaGroupItemEditor.SelectItemIn(window, 0);
             UiTestHelpers.Settle();
 
-            var menu = OpenSlideMenu(window, 0);
-            Assert.IsFalse(ApplyLayoutItem(menu)!.IsVisible);
-            menu.Close();
-            window.Close();
-        }));
+            PickLayout(window, 1, "Lower band", "Slide");
+            var applied = SlideSnapshot.Of(slides[1]);
+            Assert.AreNotEqual(typed, applied, "the layout was not applied");
+            Assert.AreEqual(untouched, SlideSnapshot.Of(slides[0]));
+            Assert.AreEqual(1, Strip(window).SelectedIndex, "the slide applied to is not the one shown");
+            Assert.IsFalse(playlist.UndoStack.CanUndo, "the step is in two histories");
+            LetSlidesRender();
+            window.Screenshot("group-editor-apply-layout-applied");
+
+            // straight after applying, without clicking anywhere
+            Press(window, PhysicalKey.Z);
+            Assert.AreEqual(typed, SlideSnapshot.Of(slides[1]), "Ctrl+Z did not undo the apply");
+            Press(window, PhysicalKey.Y);
+            Assert.AreEqual(applied, SlideSnapshot.Of(slides[1]), "Ctrl+Y did not redo it");
+
+            Assert.IsTrue(history.Stack.Undo());
+            Assert.IsTrue(history.Stack.Undo());
+            Assert.AreEqual(original, SlideSnapshot.Of(slides[1]));
+            Assert.IsFalse(history.Stack.CanUndo, "the apply is more than one step");
+        })));
+
+    [TestMethod]
+    public Task ApplyLayout_InAPlaylistGroupEditor_CanBeUndoneFromTheToolbar() => HeadlessSession.Run(() =>
+        WithThemes((_, _) => InGroupEditor((window, _, slides) =>
+        {
+            var before = SlideSnapshot.Of(slides[0]);
+            PickLayout(window, 0, "Lower band", "Slide");
+            Assert.AreNotEqual(before, SlideSnapshot.Of(slides[0]));
+
+            window.Click(window.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "UndoButton"));
+            UiTestHelpers.Settle();
+            Assert.AreEqual(before, SlideSnapshot.Of(slides[0]));
+        })));
 
     // Nothing in this window replaces the slide list today (the group editor's Import is hidden for a block). If
     // something ever does, the history is about slides that are gone: undo would appear to do nothing.
