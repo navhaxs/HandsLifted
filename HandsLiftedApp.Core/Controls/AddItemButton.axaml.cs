@@ -158,8 +158,17 @@ namespace HandsLiftedApp.Core.Controls
                 this.Background = SolidColorBrush.Parse("Transparent");
             }
 
+            // DragEnter, not DragOver, is raised on reaching a new child
+            void DragEnter(object? sender, DragEventArgs e)
+            {
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                    e.DragEffects = DragDropEffects.None;
+            }
+
             async void Drop(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
@@ -230,6 +239,7 @@ namespace HandsLiftedApp.Core.Controls
 
             AddHandler(DragDrop.DropEvent, Drop);
             AddHandler(DragDrop.DragOverEvent, DragOver);
+            AddHandler(DragDrop.DragEnterEvent, DragEnter);
             AddHandler(DragDrop.DragLeaveEvent, DragLeave);
         }
     }
