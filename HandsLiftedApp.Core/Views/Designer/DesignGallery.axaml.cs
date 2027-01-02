@@ -169,6 +169,8 @@ public partial class DesignGallery : UserControl
                 theme.PropertyChanged += OnThemeChanged;
 
         foreach (var gone in _tiles.Keys.Except(themes).ToList()) _tiles.Remove(gone);
+        // a kept tile may have missed a rename while the gallery was off screen
+        foreach (var tile in _tiles.Values) tile.RefreshName();
 
         var wanted = ThemePickerItems.GroupOrder
             .Select(type => (Type: type, Tiles: themes.Where(t => t.Type == type).Select(TileFor).ToList()))

@@ -200,6 +200,43 @@ public class DesignerPanelUiTests
         main.Close();
     });
 
+    // another tab of the panel is shown while the design is renamed in the designer window. A tab switch takes the
+    // gallery off screen but keeps its DataContext, so its tiles are kept
+    [TestMethod]
+    public Task Reattached_ShowsNamesChangedMeanwhile() => HeadlessSession.Run(() =>
+    {
+        var main = UiTestHelpers.OpenMainWindow();
+        var vm = Globals.Instance.MainViewModel;
+        var song = Theme("Worship", SlideThemeType.SongTheme);
+        vm.Playlist.Designs.Clear();
+        vm.Playlist.Designs.Add(song);
+        var gallery = new DesignGallery();
+        var tabs = new TabControl
+        {
+            Items = { new TabItem { Header = "Design", Content = gallery }, new TabItem { Header = "Logo" } },
+        };
+        var window = new Window { Content = tabs, DataContext = vm, Width = 600, Height = 260 };
+        window.Show();
+        UiTestHelpers.Settle();
+        var before = Tile(gallery, song);
+
+        tabs.SelectedIndex = 1;
+        window.UpdateLayout();
+        UiTestHelpers.Settle();
+        Assert.IsNull(gallery.GetVisualParent(), "still on screen");
+        song.Name = "Renamed";
+        tabs.SelectedIndex = 0;
+        window.UpdateLayout();
+        UiTestHelpers.Settle();
+
+        var tile = Tile(gallery, song);
+        Assert.AreSame(before, tile, "the tile is reused");
+        CollectionAssert.Contains(Texts(tile), "Renamed");
+        Assert.AreEqual("Renamed", ToolTip.GetTip(tile));
+        window.Close();
+        main.Close();
+    });
+
     [TestMethod]
     public async Task DoubleClick_OpensDesignerOnThatDesign()
     {
