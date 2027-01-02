@@ -222,7 +222,7 @@ public class ApplyThemeTests
         var slides = ThreeSlides();
         var before = Snapshots(slides);
 
-        Assert.ThrowsException<MediaLibraryNotConfiguredException>(() =>
+        Assert.ThrowsExactly<MediaLibraryNotConfiguredException>(() =>
             SlideThemeApply.Execute(stack, slides, theme, ThemeLayoutKind.Slide, null));
 
         CollectionAssert.AreEqual(before, Snapshots(slides));

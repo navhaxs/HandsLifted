@@ -51,8 +51,11 @@ public static class HeadlessSession
     }
 
     [AssemblyCleanup]
-    public static void Cleanup()
+    public static async Task Cleanup()
     {
+        // MSTest runs this straight after the last test, possibly inline on the session's own thread (the
+        // continuation of its last Dispatch). Dispose waits for that thread to finish, so get off it first.
+        await Task.Yield();
         _session?.Dispose();
         _memoryGuard?.Dispose();
         try { Directory.Delete(DataDir, recursive: true); } catch { /* best effort */ }

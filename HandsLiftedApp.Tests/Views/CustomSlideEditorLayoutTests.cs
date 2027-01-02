@@ -170,7 +170,7 @@ public class CustomSlideEditorLayoutTests
         var editor = EditorOnEmptySlide(out _);
         editor.MediaLibraryPathProvider = () => dirs.Library;
 
-        await Assert.ThrowsExceptionAsync<System.InvalidOperationException>(() => Pumped(editor.AddImagesFromFilesAsync(
+        await Assert.ThrowsExactlyAsync<System.InvalidOperationException>(() => Pumped(editor.AddImagesFromFilesAsync(
             new[] { dirs.OutsideFile("a.png") }, null,
             _ => throw new System.InvalidOperationException("measure failed"))));
 

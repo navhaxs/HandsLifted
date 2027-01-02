@@ -174,7 +174,7 @@ public class GroupSlideHiddenTests
         var p = new PlaylistInstance();
         var g = Group(p, "G", "A", "B");
 
-        Assert.ThrowsException<InvalidOperationException>(() => GroupSlideEdits.SetHidden(g, new[] { 2 }, true));
+        Assert.ThrowsExactly<InvalidOperationException>(() => GroupSlideEdits.SetHidden(g, new[] { 2 }, true));
         Assert.IsFalse(p.UndoStack.CanUndo);
         return Task.CompletedTask;
     });

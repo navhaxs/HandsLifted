@@ -100,7 +100,7 @@ public class GroupSlideBatchActionsTests
         var p = new PlaylistInstance();
         var g = Group(p, "G", "A", "B");
 
-        Assert.ThrowsException<InvalidOperationException>(() => GroupSlideEdits.RemoveRange(g, new[] { 0, 5 }));
+        Assert.ThrowsExactly<InvalidOperationException>(() => GroupSlideEdits.RemoveRange(g, new[] { 0, 5 }));
 
         Assert.AreEqual("A,B", Paths(g));
         Assert.IsFalse(p.UndoStack.CanUndo);

@@ -41,7 +41,7 @@ namespace HandsLiftedApp.Tests.Services
         public void Validate_RejectsExistingFile()
         {
             Assert.IsNotNull(PlaylistTemplateService.Validate(_source, "sunday"));
-            Assert.ThrowsException<IOException>(() => PlaylistTemplateService.Create(_source, "Sunday"));
+            Assert.ThrowsExactly<IOException>(() => PlaylistTemplateService.Create(_source, "Sunday"));
             Assert.AreEqual(SourceXml, File.ReadAllText(_source));
         }
 

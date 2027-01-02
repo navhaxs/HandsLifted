@@ -739,7 +739,7 @@ public class SlideMoveServiceTests
         MakeLive(p, deck, 1);
         deck.Items.CollectionChanged += (_, _) => throw new InvalidOperationException("boom");
 
-        Assert.ThrowsException<InvalidOperationException>(() => GroupSlideEdits.RemoveAt(deck, 0));
+        Assert.ThrowsExactly<InvalidOperationException>(() => GroupSlideEdits.RemoveAt(deck, 0));
 
         Assert.IsNull(deck.HeldSlide);
         return Task.CompletedTask;
