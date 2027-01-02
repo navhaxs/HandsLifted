@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:HandsLiftedApp.Core.Controls"
              xmlns:freeText="clr-namespace:HandsLiftedApp.Core.Views.Editors.FreeText"
              xmlns:items="clr-namespace:HandsLiftedApp.Core.Models.RuntimeData.Items"
              xmlns:items1="clr-namespace:HandsLiftedApp.Data.Models.Items;assembly=HandsLiftedApp.Data"
@@ -17,6 +18,34 @@
     <Design.DataContext>
         <editor1:ExampleMediaGroupItemInstance />
     </Design.DataContext>
+    <UserControl.Styles>
+        <!--  The previews in a slide's "Apply layout" menu: plain tiles, without a menu row's icon and arrow columns.  -->
+        <Style Selector="MenuItem.layoutTile">
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Tile" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Header}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="MenuItem.layoutTile:selected /template/ Border#Tile">
+            <Setter Property="Background" Value="{DynamicResource MenuFlyoutItemBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="Separator.layoutHeading">
+            <Setter Property="Width" Value="320" />
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <TextBlock Margin="6,8,6,0" FontSize="12" FontWeight="SemiBold" Opacity="0.7"
+                               Text="{ReflectionBinding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                               TextTrimming="CharacterEllipsis" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
     <DockPanel>
         
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" x:Name="LegacyToolbar">
@@ -77,6 +106,12 @@
                                     </MenuItem>
                                     <!-- library slide blocks only; filled when the menu opens -->
                                     <MenuItem Header="Apply layout" Tag="ApplyLayout">
+                                        <!--  Two tiles a row (158 each, with slack for display scaling), as in the theme pickers.  -->
+                                        <MenuItem.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <controls:MenuWrapPanel Width="320" />
+                                            </ItemsPanelTemplate>
+                                        </MenuItem.ItemsPanel>
                                         <MenuItem.Icon>
                                             <avalonia:MaterialIcon Foreground="#888888" Kind="PaletteOutline" />
                                         </MenuItem.Icon>

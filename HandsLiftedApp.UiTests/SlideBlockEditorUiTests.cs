@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core;
+using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.ViewModels.Editor;
@@ -600,14 +601,14 @@ public class SlideBlockEditorUiTests
     private static MenuItem? ApplyLayoutItem(ContextMenu menu) =>
         menu.Items.OfType<MenuItem>().SingleOrDefault(m => Equals(m.Header, "Apply layout"));
 
-    private static bool OnScreen(MenuItem item) =>
+    private static bool OnScreen(Control item) =>
         TopLevel.GetTopLevel(item) != null && item.IsEffectivelyVisible && item.Bounds is { Width: > 0, Height: > 0 };
 
-    private static List<MenuItem> OpenSubMenu(MenuItem parent)
+    private static List<Control> OpenSubMenu(MenuItem parent)
     {
         parent.ClickInPopup();
         Assert.IsTrue(parent.IsSubMenuOpen, $"'{parent.Header}' did not open a submenu");
-        var children = Enumerable.Range(0, parent.ItemCount).Select(i => parent.ContainerFromIndex(i) as MenuItem).ToList();
+        var children = Enumerable.Range(0, parent.ItemCount).Select(parent.ContainerFromIndex).ToList();
         Assert.IsTrue(children.Count > 0 && children.All(c => c != null && OnScreen(c)),
             $"the submenu of '{parent.Header}' does not show its items");
         return children.Select(c => c!).ToList();
@@ -620,10 +621,30 @@ public class SlideBlockEditorUiTests
     {
         var apply = ApplyLayoutItem(OpenSlideMenu(window, slide))!;
         Assert.IsTrue(OnScreen(apply), "Apply layout is not shown");
-        var themes = OpenSubMenu(apply);
-        Named(OpenSubMenu(Named(themes, theme)), layout).ClickInPopup();
+        Layout(OpenSubMenu(apply), theme, layout).ClickInPopup();
         UiTestHelpers.Settle();
     }
+
+    // "Apply layout" is one grid: a heading per theme, then a preview per layout of it
+    private static string Heading(Control item) => (string)item.Tag!;
+
+    private static string Caption(MenuItem tile) => ((Panel)tile.Header!).Children.OfType<TextBlock>().Single().Text!;
+
+    private static List<(string Theme, MenuItem Tile)> Tiles(IEnumerable<Control> items)
+    {
+        var tiles = new List<(string, MenuItem)>();
+        var theme = "";
+        foreach (var item in items)
+            if (item.Classes.Contains("layoutHeading")) theme = Heading(item);
+            else tiles.Add((theme, (MenuItem)item));
+        return tiles;
+    }
+
+    private static MenuItem Layout(IEnumerable<Control> items, string theme, string layout) =>
+        Tiles(items).Single(t => t.Theme == theme && Caption(t.Tile) == layout).Tile;
+
+    private static string[] Layouts(IEnumerable<Control> items, string theme) =>
+        Tiles(items).Where(t => t.Theme == theme).Select(t => Caption(t.Tile)).ToArray();
 
     private static CustomSlide Slide(SlideBlockItem block, int index) =>
         ((MediaGroupItem.SlideItem)block.Items[index]).SlideData;
@@ -641,19 +662,25 @@ public class SlideBlockEditorUiTests
             var menu = OpenSlideMenu(window, 1);
             Assert.AreSame(block.Items[1], menu.DataContext, "the menu is not about the right-clicked slide");
             var apply = ApplyLayoutItem(menu)!;
-            var themes = OpenSubMenu(apply);
-            var names = themes.Select(m => (string)m.Header!).ToList();
+            var items = OpenSubMenu(apply);
+            var names = items.Where(i => i.Classes.Contains("layoutHeading")).Select(Heading).ToList();
             CollectionAssert.IsSubsetOf(new[] { "Lower band", "Hymns", "Readings" }, names);
             Assert.IsTrue(names.IndexOf("Lower band") < names.IndexOf("Hymns"), "themes are in group order");
             Assert.IsTrue(names.IndexOf("Hymns") < names.IndexOf("Readings"));
-            CollectionAssert.AreEqual(new[] { "Slide" },
-                OpenSubMenu(Named(themes, "Lower band")).Select(m => (string)m.Header!).ToArray());
-            var layouts = OpenSubMenu(Named(themes, "Hymns"));
-            CollectionAssert.AreEqual(new[] { "Song title", "Stanza" },
-                layouts.Select(m => (string)m.Header!).ToArray());
+            CollectionAssert.AreEqual(new[] { "Slide" }, Layouts(items, "Lower band"));
+            CollectionAssert.AreEqual(new[] { "Song title", "Stanza" }, Layouts(items, "Hymns"));
+
+            var title = Layout(items, "Hymns", "Song title");
+            var stanza = Layout(items, "Hymns", "Stanza");
+            var pictures = new[] { title, stanza }
+                .Select(t => t.GetVisualDescendants().OfType<ThemePreviewImage>().Single().Source).ToList();
+            Assert.IsTrue(pictures.All(p => p != null), "a layout has no preview");
+            Assert.AreNotSame(pictures[0], pictures[1], "both layouts show one picture");
+            Assert.AreEqual(title.Bounds.Y, stanza.Bounds.Y, "a theme's layouts are not side by side");
+            Assert.IsTrue(stanza.Bounds.X >= title.Bounds.Right, "the tiles overlap");
             window.Screenshot("slide-block-apply-layout-menu");
 
-            Named(layouts, "Song title").ClickInPopup();
+            title.ClickInPopup();
             UiTestHelpers.Settle();
 
             Assert.IsFalse(menu.IsOpen, "the menu stayed open");
@@ -678,6 +705,34 @@ public class SlideBlockEditorUiTests
             PickLayout(window, 0, "Lower band", "Slide");
             Assert.IsTrue(Moved(block, 0));
             Assert.IsFalse(Moved(block, 1));
+            window.Close();
+        }));
+
+    [TestMethod]
+    public Task ApplyLayout_CanBePickedWithTheKeyboard() => HeadlessSession.Run(() =>
+        WithThemes((dir, _) =>
+        {
+            var block = TwoSlideBlock(dir);
+            var window = SlideBlockEditorWindow.Open(block);
+            UiTestHelpers.Settle();
+
+            var menu = OpenSlideMenu(window, 0);
+            var apply = ApplyLayoutItem(menu)!;
+            var items = OpenSubMenu(apply);
+            apply.IsSubMenuOpen = false;
+            apply.IsSelected = true;
+            apply.Focus();
+            var root = TopLevel.GetTopLevel(apply)!;
+            foreach (var key in new[] { PhysicalKey.ArrowRight, PhysicalKey.Enter })
+            {
+                root.KeyPressQwerty(key, RawInputModifiers.None);
+                UiTestHelpers.Settle();
+            }
+
+            Assert.IsFalse(menu.IsOpen, "nothing was picked; selected: " +
+                string.Join(", ", items.OfType<MenuItem>().Where(i => i.IsSelected).Select(i => i.Tag)));
+            Assert.AreEqual(2, block.Items.Count, "another menu item ran");
+            Assert.IsTrue(Moved(block, 0), "the first layout was not applied");
             window.Close();
         }));
 

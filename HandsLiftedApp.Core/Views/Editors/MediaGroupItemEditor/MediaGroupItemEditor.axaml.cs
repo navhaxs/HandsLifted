@@ -29,6 +29,9 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
     {
         private static readonly DataFormat<MediaGroupItem.GroupItem> DragDataFormat =
             DataFormat.CreateInProcessFormat<MediaGroupItem.GroupItem>("MediaGroupItemDrag");
+        /// <summary>Width of a preview in the "Apply layout" menu, as in the theme pickers.</summary>
+        private const double LayoutTileWidth = 150;
+
         private MediaGroupItem.GroupItem? _dragSourceItem;
         private Point _pointerPressedPoint;
         private PointerPressedEventArgs? _pointerPressedEventArgs;
@@ -400,16 +403,36 @@ namespace HandsLiftedApp.Core.Views.Editors.MediaGroupItemEditor
             parent.Items.Clear();
             foreach (var theme in ThemePickerItems.GroupOrder.SelectMany(type => themes.Where(t => t.Type == type)))
             {
-                // a single underscore in a header marks an access key
-                var themeItem = new MenuItem { Header = theme.Name.Replace("_", "__") };
+                // A full-width row, so the theme's layouts start a row of their own. A separator, as keyboard
+                // navigation stops dead at a disabled menu item.
+                var heading = new Separator { Tag = theme.Name };
+                heading.Classes.Add("layoutHeading");
+                parent.Items.Add(heading);
+
                 foreach (var kind in ThemeLayoutDrafts.KindsOf(theme.Type))
                 {
-                    var item = new MenuItem { Header = SlideThemeDesigner.TabHeader(kind) };
-                    item.Click += (_, _) => window.ApplyTheme(theme, kind, new[] { slide });
-                    themeItem.Items.Add(item);
+                    var tile = new MenuItem
+                    {
+                        Header = new StackPanel
+                        {
+                            Spacing = 3,
+                            Width = LayoutTileWidth,
+                            Children =
+                            {
+                                new ThemePreviewImage { SlideTheme = theme, LayoutKind = kind },
+                                new TextBlock
+                                {
+                                    Text = SlideThemeDesigner.TabHeader(kind),
+                                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                                },
+                            },
+                        },
+                        Tag = (theme, kind),
+                    };
+                    tile.Classes.Add("layoutTile");
+                    tile.Click += (_, _) => window.ApplyTheme(theme, kind, new[] { slide });
+                    parent.Items.Add(tile);
                 }
-
-                parent.Items.Add(themeItem);
             }
 
             if (parent.Items.Count == 0)

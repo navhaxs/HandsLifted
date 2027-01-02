@@ -1,17 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.CompilerServices;
 using Avalonia.Media.Imaging;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.SlideTheme;
+using HandsLiftedApp.Rendering;
 using ReactiveUI;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Services;
 
 /// <summary>
-/// One rendered thumbnail per theme object, shared by every control that shows that theme. A thumbnail is dropped (and
+/// One rendered thumbnail per theme object (and one per layout of it, where a layout is asked for), shared by every
+/// control that shows it. A theme's thumbnails are dropped (and
 /// <see cref="Invalidated"/> fires) when the theme is edited, so the next <see cref="GetOrRender"/> draws a fresh one.
 /// UI thread only. Entries are held weakly, so a deleted theme's bitmap and subscription go away with the theme.
 /// </summary>
@@ -23,6 +26,7 @@ public static class ThemeThumbnailCache
     private sealed class Entry
     {
         public Bitmap? Bitmap;
+        public readonly Dictionary<ThemeLayoutKind, Bitmap> Layouts = new();
         public IDisposable? Subscription;
     }
 
@@ -37,23 +41,31 @@ public static class ThemeThumbnailCache
     /// <summary>Number of thumbnails rendered so far. Test hook.</summary>
     public static int RenderCount { get; private set; }
 
-    /// <summary>The theme's thumbnail, rendered on first request and cached until the theme is edited. Null for a null theme or if rendering failed.</summary>
-    public static Bitmap? GetOrRender(BaseSlideTheme? theme)
+    /// <summary>
+    /// The theme's thumbnail (with <paramref name="kind"/>, that layout of it), rendered on first request and cached until
+    /// the theme is edited. Null for a null theme or if rendering failed.
+    /// </summary>
+    public static Bitmap? GetOrRender(BaseSlideTheme? theme, ThemeLayoutKind? kind = null)
     {
         if (theme == null)
             return null;
 
         var entry = Entries.GetValue(theme, Subscribe);
-        if (entry.Bitmap != null)
-            return entry.Bitmap;
+        var cached = kind == null ? entry.Bitmap : entry.Layouts.GetValueOrDefault(kind.Value);
+        if (cached != null)
+            return cached;
 
         try
         {
-            var spec = ThemePreviewSpecBuilder.Build(theme);
+            var spec = kind == null
+                ? ThemePreviewSpecBuilder.Build(theme)
+                : ThemePreviewSpecBuilder.Build(theme, kind.Value);
             // A replaced bitmap is never disposed: several controls may still be showing it. The GC reclaims it.
-            entry.Bitmap = BitmapUtils.RenderThumbnail(spec, PixelWidth);
+            var bitmap = BitmapUtils.RenderThumbnail(spec, PixelWidth);
+            if (kind == null) entry.Bitmap = bitmap;
+            else entry.Layouts[kind.Value] = bitmap;
             RenderCount++;
-            return entry.Bitmap;
+            return bitmap;
         }
         catch (Exception ex)
         {
@@ -80,6 +92,7 @@ public static class ThemeThumbnailCache
             .Subscribe(_ =>
             {
                 entry.Bitmap = null;
+                entry.Layouts.Clear();
                 if (weakTheme.TryGetTarget(out var t))
                     InvalidatedSubject.OnNext(t);
             });
