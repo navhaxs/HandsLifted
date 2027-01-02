@@ -17,6 +17,7 @@ using HandsLiftedApp.Core.Views.Designer;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Models.SlideElement;
+using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Rendering;
 using HandsLiftedApp.UiTests.Support;
@@ -265,6 +266,56 @@ public class DesignDropOutlineUiTests
         Assert.AreEqual(DragDropEffects.None, over.DragEffects);
         Assert.AreSame(background, button.Background, "the button was highlighted");
         s.Window.Close();
+    });
+
+    // the live output takes dropped files and text: a design released on it must not blank it
+    [TestMethod]
+    public Task LivePane_IgnoresADesign() => HeadlessSession.Run(() =>
+    {
+        var s = Open();
+        var target = s.Window.GetVisualDescendants().OfType<LivePane>().Single()
+            .GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "DragTarget");
+        var state = s.Vm.Playlist.PresentationState;
+        var quickShow = new LogoSlide();
+        s.Vm.Playlist.QuickShowItem = quickShow;
+
+        Assert.AreEqual(DragDropEffects.None, Drag(DragDrop.DragEnterEvent, target, s.Theme.Id).DragEffects);
+        Assert.AreEqual(DragDropEffects.None, Drag(DragDrop.DragOverEvent, target, s.Theme.Id).DragEffects);
+        var drop = Drag(DragDrop.DropEvent, target, s.Theme.Id);
+
+        Assert.AreEqual(DragDropEffects.None, drop.DragEffects);
+        Assert.AreEqual(state, s.Vm.Playlist.PresentationState, "the live output was switched");
+        Assert.AreSame(quickShow, s.Vm.Playlist.QuickShowItem);
+        s.Vm.Playlist.QuickShowItem = null;
+        s.Window.Close();
+    });
+
+    // a hand that moves a little while clicking must not start a drag, which would swallow the double-click
+    [TestMethod]
+    public Task ClickingATileWithASmallMovement_StartsNoDrag() => HeadlessSession.Run(() =>
+    {
+        var s = Open();
+        var window = s.Window;
+        window.Click(window.GetVisualDescendants().OfType<ToggleButton>()
+            .Single(b => b.Name == "DesignerToggleButton"));
+        var gallery = window.GetVisualDescendants().OfType<DesignGallery>().Single();
+        var from = window.GetVisualDescendants().OfType<DesignTile>().Single(t => t.Design == s.Theme)
+            .CentreIn(window);
+        var moved = from + new Vector(2, 2);
+
+        for (var i = 0; i < 2; i++)
+        {
+            window.MouseMove(from);
+            window.MouseDown(from, MouseButton.Left);
+            window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
+            UiTestHelpers.Settle();
+            window.MouseUp(moved, MouseButton.Left);
+            UiTestHelpers.Settle();
+        }
+
+        Assert.IsNotNull(gallery.OpenedDesigner, "the double-click did not open the designer");
+        gallery.OpenedDesigner!.Close();
+        window.Close();
     });
 
     // the whole drag, through Avalonia's own drag and drop

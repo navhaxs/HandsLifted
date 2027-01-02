@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
@@ -185,10 +186,27 @@ namespace HandsLiftedApp.Core.Views
                 if (!e.DataTransfer.Contains(DataFormat.Text)
                     && !e.DataTransfer.Contains(DataFormat.File))
                     e.DragEffects = DragDropEffects.None;
+                // a design goes onto items, never to the live output
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                    e.DragEffects = DragDropEffects.None;
+            }
+
+            // Avalonia raises this, not DragOver, as the pointer reaches another control
+            void DragEnter(object? sender, DragEventArgs e)
+            {
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                    e.DragEffects = DragDropEffects.None;
             }
 
             async void Drop(object? sender, DragEventArgs e)
             {
+                // released before a DragOver refused it: the live output stays as it is
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                {
+                    e.DragEffects = DragDropEffects.None;
+                    return;
+                }
+
                 Globals.Instance.MainViewModel.Playlist.QuickShowItem = null;
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
@@ -243,6 +261,7 @@ namespace HandsLiftedApp.Core.Views
 
             AddHandler(DragDrop.DropEvent, Drop);
             AddHandler(DragDrop.DragOverEvent, DragOver);
+            AddHandler(DragDrop.DragEnterEvent, DragEnter);
         }
     }
 }
