@@ -9,6 +9,7 @@
         <ApplicationIcon>app.ico</ApplicationIcon>
         <Company>TwoHandsLifted</Company>
         <Product>VisionScreens Church Presentation Software</Product>
+        <Copyright>$(AppCopyright)</Copyright>
         <PackageIcon>app.ico</PackageIcon>
         <UserSecretsId>b7aca156-4577-4098-b109-b5a2160f5c03</UserSecretsId>
         <SignAssembly>true</SignAssembly>

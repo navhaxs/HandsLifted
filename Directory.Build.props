@@ -3,5 +3,6 @@
     <Nullable>enable</Nullable>
     <AvaloniaVersion>12.1.1</AvaloniaVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AppCopyright>© Jeremy Wong 2015-2027</AppCopyright>
   </PropertyGroup>
 </Project>

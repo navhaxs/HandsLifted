@@ -73,6 +73,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         // SongLibraryIndex and keeps re-running its re-render logic for a song this instance
         // no longer represents anywhere in the UI.
         private readonly IDisposable _songChangedSubscription;
+        private readonly IDisposable? _playlistSubscription;
 
         // The Arrangement/Stanzas collections this instance's CollectionChanged /
         // CollectionItemChanged handlers are currently attached to. Under the library facade
@@ -315,6 +316,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             ParentPlaylist = parentPlaylist;
 
             _songChangedSubscription = Globals.Instance.SongLibraryIndex.SongChanged
+                .Weakly()
                 .Where(changedId => changedId == SongId)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ =>
@@ -341,26 +343,24 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             // SlideThemeDesigner while this item stays selected in ItemEditDockRoot) - not just when
             // Design repoints to a different theme entirely.
             this.WhenAnyValue(x => x.ResolvedDesignTheme)
-                .Select(theme => theme?.Changed.Select(_ => Unit.Default) ?? Observable.Never<Unit>())
+                .Select(theme => theme?.Changed.Weakly().Select(_ => Unit.Default) ?? Observable.Never<Unit>())
                 .Switch()
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowMotionBackgroundVideoButton)));
 
             // An item with no explicit Design rides the playlist/app default song themes, so the
-            // button must also re-evaluate when those assignments change. Weak self-capture: the
-            // playlist observable is app-lifetime and must not root this instance.
-            var weakSelf = new WeakReference<SongItemInstance>(this);
+            // button must also re-evaluate when those assignments change.
             // (also when a theme is added to / removed from the library: the explicit theme this item points at may
             // have just gone, or come back)
-            parentPlaylist?.DefaultThemeAssignmentsChanged
+            _playlistSubscription = parentPlaylist?.DefaultThemeAssignmentsChanged
                 .Merge(parentPlaylist.ThemeLibraryChanged)
+                .Weakly()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ =>
                 {
-                    if (!weakSelf.TryGetTarget(out var self)) return;
-                    self.RaisePropertyChanged(nameof(ResolvedDesignTheme));
-                    self.RaisePropertyChanged(nameof(ShowMotionBackgroundVideoButton));
-                    self.RaisePropertyChanged(nameof(ResolvedMotionBackgroundVideoPath));
-                    self.RaisePropertyChanged(nameof(HasMotionBackground));
+                    this.RaisePropertyChanged(nameof(ResolvedDesignTheme));
+                    this.RaisePropertyChanged(nameof(ShowMotionBackgroundVideoButton));
+                    this.RaisePropertyChanged(nameof(ResolvedMotionBackgroundVideoPath));
+                    this.RaisePropertyChanged(nameof(HasMotionBackground));
                 });
 
             titleSlide = new SongTitleSlideInstance(this);
@@ -472,6 +472,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         public void Dispose()
         {
             _songChangedSubscription.Dispose();
+            _playlistSubscription?.Dispose();
             if (_lastSubscribedArrangement != null)
                 _lastSubscribedArrangement.CollectionChanged -= OnArrangementCollectionChanged;
             if (_lastSubscribedStanzas != null)
