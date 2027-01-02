@@ -46,7 +46,7 @@ public class LivePaneDropUiTests
         return args.DragEffects;
     }
 
-    private static void AssertRefused(DataTransfer data, DragDropEffects allowed) => HeadlessSession.Run(() =>
+    private static Task AssertRefused(DataTransfer data, DragDropEffects allowed) => HeadlessSession.Run(() =>
     {
         var window = UiTestHelpers.OpenMainWindow(1536, 912);
         var playlist = ((MainViewModel)window.DataContext!).Playlist;
@@ -62,25 +62,25 @@ public class LivePaneDropUiTests
         Assert.AreSame(quickShow, playlist.QuickShowItem, "the quick show slide was replaced");
         playlist.QuickShowItem = null;
         window.Close();
-    }).GetAwaiter().GetResult();
+    });
 
     private static Grid Target(Window window) =>
         window.GetVisualDescendants().OfType<LivePane>().Single()
             .GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "DragTarget");
 
     [TestMethod]
-    public void ASlide_IsRefused() => AssertRefused(SlideDrag(), DragDropEffects.Copy);
+    public Task ASlide_IsRefused() => AssertRefused(SlideDrag(), DragDropEffects.Copy);
 
     [TestMethod]
-    public void DataOfNoKnownKind_IsRefused() => AssertRefused(new DataTransfer(), DragDropEffects.Copy);
+    public Task DataOfNoKnownKind_IsRefused() => AssertRefused(new DataTransfer(), DragDropEffects.Copy);
 
     // the pane only copies
     [TestMethod]
-    public void ADragThatMayOnlyMove_IsRefused() => AssertRefused(TextDrag(), DragDropEffects.Move);
+    public Task ADragThatMayOnlyMove_IsRefused() => AssertRefused(TextDrag(), DragDropEffects.Move);
 
     // The pane has nothing to show for text: Quick Show with no slide is a black screen.
     [TestMethod]
-    public void Text_IsRefused() => AssertRefused(TextDrag(), DragDropEffects.Copy);
+    public Task Text_IsRefused() => AssertRefused(TextDrag(), DragDropEffects.Copy);
 
     [TestMethod]
     public Task AFolder_LeavesTheOutputAlone() => AssertFilesLeaveOutputAlone(dir =>
