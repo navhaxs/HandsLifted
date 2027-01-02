@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive;
+using HandsLiftedApp.Data.Data.Models.Slides;
 using ReactiveUI;
 using Serilog;
 
@@ -36,6 +37,12 @@ namespace HandsLiftedApp.Core.Undo
     public interface IPositionalAction
     {
         bool AddressesItem(Guid itemId);
+    }
+
+    /// <summary>A step that writes the saved content of custom slides.</summary>
+    internal interface ISlideRewrite
+    {
+        bool Rewrites(CustomSlide slide);
     }
 
     /// <summary>
@@ -172,15 +179,21 @@ namespace HandsLiftedApp.Core.Undo
         /// (renames, theme changes, add/delete of the item itself) are unaffected and stay.
         /// </summary>
         /// <returns>How many steps were dropped.</returns>
-        public int DiscardStepsFor(Guid itemId)
-        {
-            bool About(IUndoableAction a) => a is IPositionalAction p && p.AddressesItem(itemId);
+        public int DiscardStepsFor(Guid itemId) =>
+            DiscardSteps(a => a is IPositionalAction p && p.AddressesItem(itemId));
 
-            var removed = _undo.RemoveAll(About) + _redo.RemoveAll(About);
+        /// <summary>Whether any step, on the undo or the redo side, matches.</summary>
+        internal bool AnyStep(Predicate<IUndoableAction> match) => _undo.Exists(match) || _redo.Exists(match);
+
+        /// <summary>Drops every step (undo and redo side) that matches.</summary>
+        /// <returns>How many steps were dropped.</returns>
+        internal int DiscardSteps(Predicate<IUndoableAction> match)
+        {
+            var removed = _undo.RemoveAll(match) + _redo.RemoveAll(match);
             if (removed == 0) return 0;
 
-            Log.Debug("[UNDO] Dropped {Count} step(s) that addressed slides of item {Item} by position: its contents were replaced",
-                removed, itemId);
+            Log.Debug("[UNDO] Dropped {Count} step(s) that no longer fit: what they edit was changed from outside",
+                removed);
             _lastRecordedAt = DateTime.MinValue; // never merge into a step that sits before a dropped one
             NotifyChanged();
             return removed;
@@ -289,7 +302,7 @@ namespace HandsLiftedApp.Core.Undo
         }
 
         /// <summary>Several already-applied actions undone/redone as one step.</summary>
-        private sealed class CompositeAction : IUndoableAction, IPositionalAction
+        private sealed class CompositeAction : IUndoableAction, IPositionalAction, ISlideRewrite
         {
             private readonly IReadOnlyList<IUndoableAction> _actions;
             public CompositeAction(string description, IReadOnlyList<IUndoableAction> actions)
@@ -302,6 +315,9 @@ namespace HandsLiftedApp.Core.Undo
 
             public bool AddressesItem(Guid itemId) =>
                 _actions.Any(a => a is IPositionalAction p && p.AddressesItem(itemId));
+
+            public bool Rewrites(CustomSlide slide) =>
+                _actions.Any(a => a is ISlideRewrite r && r.Rewrites(slide));
 
             public void Do()
             {

@@ -63,6 +63,14 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         /// </summary>
         protected virtual bool ChangesMarkItemModified => true;
 
+        /// <summary>
+        /// For a change inside a custom slide, which <see cref="MediaGroupItem.ContentChanged"/> does not report.
+        /// </summary>
+        internal void NotifySlideContentChanged()
+        {
+            if (ChangesMarkItemModified) ItemDataModified?.Invoke(this, EventArgs.Empty);
+        }
+
         // Cache of GroupItem -> generated Slide, so that reordering Items (or regenerating
         // slides for an unrelated reason) reuses the same Slide instance instead of
         // constructing a fresh one (CreateItem.GenerateMediaContentSlide always `new`s a

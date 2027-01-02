@@ -1,18 +1,15 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.Views.Editors;
-using HandsLiftedApp.Views.Editor;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.SlideElement;
 using HandsLiftedApp.Data.SlideTheme;
@@ -57,74 +54,8 @@ namespace HandsLiftedApp.Core.Views.Designer
             SyncEditorToSelection();
         }
 
-        /// <summary>
-        /// Shows the theme's layouts as previews, with a button that opens the designer window, instead of editing them.
-        /// </summary>
-        public bool PreviewOnly { get; set; }
-
-        /// <summary>The designer window last opened from here.</summary>
-        internal SlideDesignerWindow? OpenedDesigner { get; private set; }
-
-        private void OpenDesignerButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (DataContext is not MainViewModel vm) return;
-            var window = new SlideDesignerWindow { DataContext = vm };
-            window.Show();
-            if (SelectedDesign is { } theme) window.ShowTheme(theme);
-            OpenedDesigner = window;
-        }
-
         /// <summary>Scales the edited slide to the room there is now.</summary>
         internal void FitLayout() => LayoutEditor.FindControl<CustomSlideDesigner>("VisualEditor")?.FitToView();
-
-        // Previews follow a theme that may be edited continuously elsewhere (a drag in the designer window), so they
-        // are redrawn once it settles. Running only between a change and the redraw, so it keeps nothing alive.
-        private DispatcherTimer? _previewDelay;
-
-        private void RefreshPreviewsLater()
-        {
-            if (_previewDelay == null)
-            {
-                _previewDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-                _previewDelay.Tick += (_, _) =>
-                {
-                    _previewDelay.Stop();
-                    Refresh();
-                };
-            }
-
-            _previewDelay.Stop();
-            _previewDelay.Start();
-        }
-
-        private void RefreshLayoutPreviews(BaseSlideTheme? theme)
-        {
-            var kinds = theme == null ? Array.Empty<ThemeLayoutKind>() : ThemeLayoutDrafts.KindsOf(theme.Type).ToArray();
-            var shown = LayoutPreviews.Children.Select(c => (ThemeLayoutKind)c.Tag!);
-            if (!shown.SequenceEqual(kinds))
-            {
-                LayoutPreviews.Children.Clear();
-                foreach (var kind in kinds) LayoutPreviews.Children.Add(LayoutPreview(kind));
-            }
-
-            foreach (DockPanel preview in LayoutPreviews.Children)
-            {
-                var canvas = (SlideCanvas)((Panel)((Viewbox)preview.Children[1]).Child!).Children[0];
-                canvas.Spec = ThemePreviewSpecBuilder.Build(theme!, (ThemeLayoutKind)preview.Tag!);
-            }
-        }
-
-        private static DockPanel LayoutPreview(ThemeLayoutKind kind)
-        {
-            var caption = new TextBlock { Text = TabHeader(kind), HorizontalAlignment = HorizontalAlignment.Center };
-            DockPanel.SetDock(caption, Dock.Top);
-            var slide = new Panel { Width = 1920, Height = 1080, Children = { new SlideCanvas() } };
-            return new DockPanel
-            {
-                Tag = kind,
-                Children = { caption, new Viewbox { Child = slide, VerticalAlignment = VerticalAlignment.Top } },
-            };
-        }
 
         private void DesignsListBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
         {
@@ -196,7 +127,6 @@ namespace HandsLiftedApp.Core.Views.Designer
         private void Detach()
         {
             _onScreen = false;
-            _previewDelay?.Stop();
             LayoutEditor.EndEditing();
             Watch(null);
             LayoutEditor.DataContext = null;
@@ -255,12 +185,6 @@ namespace HandsLiftedApp.Core.Views.Designer
         // it. Posted: an undo writes a theme one property at a time, and only the end result matters.
         private void OnShownThemeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (PreviewOnly)
-            {
-                RefreshPreviewsLater();
-                return;
-            }
-
             if (_refreshPending) return;
             _refreshPending = true;
             Dispatcher.UIThread.Post(() =>
@@ -274,15 +198,8 @@ namespace HandsLiftedApp.Core.Views.Designer
         {
             var theme = _shownTheme;
             themeEditorPanel.DataContext = theme;
-            LayoutPanel.IsVisible = theme != null && !PreviewOnly;
-            PreviewOnlyPanel.IsVisible = theme != null && PreviewOnly;
+            LayoutPanel.IsVisible = theme != null;
             if (theme != null) KeepInItsList(theme);
-            if (PreviewOnly)
-            {
-                RefreshLayoutPreviews(theme);
-                return;
-            }
-
             SyncTabs(theme);
 
             var kind = SelectedKind;
@@ -535,30 +452,18 @@ namespace HandsLiftedApp.Core.Views.Designer
                 {
                     if (control.DataContext is BaseSlideTheme item)
                     {
-                        var prefs = Globals.Instance.AppPreferences;
-                        var playlist = mainViewModel.Playlist;
-                        if (item.Id == prefs?.DefaultTheme?.Id
-                            || item.Id == prefs?.DefaultSongThemeId
-                            || item.Id == prefs?.DefaultSongMotionThemeId
-                            || item.Id == prefs?.DefaultScriptureThemeId
-                            || item.Id == playlist.DefaultSongThemeId
-                            || item.Id == playlist.DefaultSongMotionThemeId
-                            || item.Id == playlist.DefaultScriptureThemeId)
+                        var refusal = DesignActions.RemoveRefusal(item, mainViewModel.Playlist,
+                            Globals.Instance.AppPreferences);
+                        if (refusal != null)
                         {
-                            MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                                { Title = "Cannot remove a theme that is set as a default" });
+                            MessageBus.Current.SendMessage(new MessageWindowViewModel() { Title = refusal });
                         }
-                        else if (mainViewModel.Playlist.Designs.Count > 1)
+                        else
                         {
                             var remainingDesigns = mainViewModel.Playlist.Designs.Where(d => d.Id != item.Id).ToList();
                             mainViewModel.Playlist.Designs.Remove(item);
                             if (remainingDesigns.Count > 0)
                                 SelectDesign(remainingDesigns[0]);
-                        }
-                        else
-                        {
-                            MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                                { Title = "Must have at least one slide theme" });
                         }
                     }
                 }
@@ -584,10 +489,7 @@ namespace HandsLiftedApp.Core.Views.Designer
                 {
                     if (control.DataContext is BaseSlideTheme item)
                     {
-                        var copy = new BaseSlideTheme();
-                        copy.CopyFrom(item);
-                        copy.Id = Guid.NewGuid();
-                        copy.Name = $"{item.Name} (Copy)";
+                        var copy = DesignActions.CopyOf(item);
                         mainViewModel.Playlist.Designs.Add(copy);
                         SelectDesign(copy);
                     }
@@ -597,87 +499,23 @@ namespace HandsLiftedApp.Core.Views.Designer
 
         private async void ExportItem_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (this.DataContext is MainViewModel mainViewModel)
+            if (DataContext is MainViewModel && sender is Control { DataContext: BaseSlideTheme item }
+                && TopLevel.GetTopLevel(this) is { } topLevel)
             {
-                if (sender is Control control)
-                {
-                    if (control.DataContext is BaseSlideTheme item)
-                    {
-                        var topLevel = TopLevel.GetTopLevel(this);
-                        var xmlFileType = new FilePickerFileType("XML Document")
-                        {
-                            Patterns = new[] { "*.xml" },
-                            MimeTypes = new[] { "text/xml" }
-                        };
-
-                        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                        {
-                            Title = "Save File",
-                            FileTypeChoices = new[] { xmlFileType }
-                        });
-
-                        if (file != null)
-                        {
-                            await using (var stream = await file.OpenWriteAsync())
-                            {
-                                // OpenWriteAsync may not truncate an existing file; stale trailing bytes would corrupt it.
-                                stream.SetLength(0);
-                                // Serialize with centralized utility and error handling
-                                var ok = await Utils.SlideThemeXmlSerializer.TrySerializeAsync(item, stream);
-                                if (!ok)
-                                {
-                                    MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                                    {
-                                        Title = "Export failed",
-                                        Content = "There was a problem writing the XML for this theme. Please check logs for details."
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
+                await DesignActions.ExportAsync(topLevel, item);
             }
         }
 
         private async void ImportItem_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (this.DataContext is MainViewModel mainViewModel)
-            {
-                var topLevel = TopLevel.GetTopLevel(this);
-                var xmlFileType = new FilePickerFileType("XML Document")
-                {
-                    Patterns = new[] { "*.xml" },
-                    MimeTypes = new[] { "text/xml" }
-                };
+            if (DataContext is not MainViewModel mainViewModel || TopLevel.GetTopLevel(this) is not { } topLevel)
+                return;
 
-                var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-                {
-                    Title = "Save File",
-                    FileTypeFilter = new[] { xmlFileType }
-                });
-                
-                if (files.Count >= 1)
-                {
-                    await using var stream = await files[0].OpenReadAsync();
+            if (await DesignActions.PickImportAsync(topLevel) is not { } theme) return;
 
-                    if (Utils.SlideThemeXmlSerializer.TryDeserialize(stream, out var theme) && theme != null)
-                    {
-                        if (mainViewModel.Playlist.Designs.Any(x => x.Id == theme.Id))
-                            theme.Id = Guid.NewGuid();
-
-                        mainViewModel.Playlist.Designs.Add(theme);
-                        SelectDesign(theme);
-                    }
-                    else
-                    {
-                        MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                        {
-                            Title = "Import failed",
-                            Content = "There was a problem reading the XML for this theme. The file may be invalid or corrupted."
-                        });
-                    }
-                }
-            }
+            DesignActions.EnsureUniqueId(mainViewModel.Playlist.Designs, theme);
+            mainViewModel.Playlist.Designs.Add(theme);
+            SelectDesign(theme);
         }
     }
 }

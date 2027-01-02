@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.Models.RuntimeData.Slides;
@@ -13,7 +14,9 @@ using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Slides;
 using ReactiveUI;
 using Serilog;
+using SkiaSharp;
 using System;
+using System.IO;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Reflection;
@@ -30,6 +33,7 @@ namespace HandsLiftedApp.Core.Views
         private readonly VideoSlidePlayer _videoPlayer = new();
         private MainViewModel? _vm;
         private int _transitionGeneration;
+        private int _dropGeneration;
         private CancellationTokenSource? _prevFlashCts;
         private CancellationTokenSource? _nextFlashCts;
         private static readonly TimeSpan NavFlashDuration = TimeSpan.FromMilliseconds(200);
@@ -170,79 +174,89 @@ namespace HandsLiftedApp.Core.Views
 
         private void SetupDnd(string suffix, Func<DataTransfer, Task> factory, DragDropEffects effects)
         {
-            void DragOver(object? sender, DragEventArgs e)
+            // The one rule for what the pane takes. Each drag event must apply it: Avalonia raises DragEnter, not
+            // DragOver, as the pointer reaches another control, so a release there goes straight to Drop.
+            static DragDropEffects AcceptedEffects(DragEventArgs e)
             {
-                if (e.Source is Control c && c.Name == "MoveTarget")
-                {
-                    e.DragEffects = e.DragEffects & (DragDropEffects.Move);
-                }
-                else
-                {
-                    e.DragEffects = e.DragEffects & (DragDropEffects.Copy);
-                }
+                // picture files only, and never a design: that goes onto items, not to the live output
+                if (e.DataTransfer.Contains(DesignDragData.Format) || PictureFiles(e.DataTransfer).Length == 0)
+                    return DragDropEffects.None;
 
-                // Only allow if the dragged data contains text or filenames.
-                if (!e.DataTransfer.Contains(DataFormat.Text)
-                    && !e.DataTransfer.Contains(DataFormat.File))
-                    e.DragEffects = DragDropEffects.None;
+                return e.Source is Control c && c.Name == "MoveTarget"
+                    ? e.DragEffects & DragDropEffects.Move
+                    : e.DragEffects & DragDropEffects.Copy;
             }
+
+            void DragEnterOrOver(object? sender, DragEventArgs e) => e.DragEffects = AcceptedEffects(e);
 
             async void Drop(object? sender, DragEventArgs e)
             {
-                Globals.Instance.MainViewModel.Playlist.QuickShowItem = null;
-                if (e.Source is Control c && c.Name == "MoveTarget")
-                {
-                    e.DragEffects = e.DragEffects & (DragDropEffects.Move);
-                }
-                else
-                {
-                    e.DragEffects = e.DragEffects & (DragDropEffects.Copy);
-                }
+                e.DragEffects = AcceptedEffects(e);
+                // refused: the live output stays as it is
+                if (e.DragEffects == DragDropEffects.None) return;
 
-                if (e.DataTransfer.Contains(DataFormat.Text))
-                {
-                    _dropState.Text = e.DataTransfer.TryGetText();
-                }
-                else if (e.DataTransfer.Contains(DataFormat.File))
-                {
-                    var files = e.DataTransfer.TryGetFiles() ?? Array.Empty<IStorageItem>();
-                    var contentStr = "";
-
-                    foreach (var item in files)
-                    {
-                        if (item is IStorageFile file)
-                        {
-                            // var content = await DialogsPage.ReadTextFromFile(file, 500);
-                            contentStr +=
-                                $"File {item.Name}:{Environment.NewLine}{file.Name}{Environment.NewLine}{Environment.NewLine}";
-
-                            var quickSlide = new ImageSlideInstance(file.Path.LocalPath);
-                            quickSlide.OnPreloadSlide();
-                            Globals.Instance.MainViewModel.Playlist.QuickShowItem = quickSlide; // TODO this doesnt let the slides XFADE between consecutive QuickShowItems. implement a slot A and slot B mechanism
-                        }
-                        else if (item is IStorageFolder folder)
-                        {
-                            var childrenCount = 0;
-                            await foreach (var _ in folder.GetItemsAsync())
-                            {
-                                childrenCount++;
-                            }
-
-                            contentStr +=
-                                $"Folder {item.Name}: items {childrenCount}{Environment.NewLine}{Environment.NewLine}";
-                        }
-                    }
-
-                    _dropState.Text = contentStr;
-                }
-
-
-                Globals.Instance.MainViewModel.Playlist.PresentationState =
-                    PlaylistInstance.PresentationStateEnum.QuickShow;
+                // the data is only good until this handler first awaits
+                await ShowDroppedPicture(PictureFiles(e.DataTransfer));
             }
 
             AddHandler(DragDrop.DropEvent, Drop);
-            AddHandler(DragDrop.DragOverEvent, DragOver);
+            AddHandler(DragDrop.DragOverEvent, DragEnterOrOver);
+            AddHandler(DragDrop.DragEnterEvent, DragEnterOrOver);
+        }
+
+        // SUPPORTED_IMAGE, plus the other formats the renderer draws
+        private static readonly string[] DroppablePictures =
+            Constants.SUPPORTED_IMAGE.Concat(new[] { "gif", "webp" }).ToArray();
+
+        /// <summary>Paths of the dragged files that are pictures by name. Folders are never included.</summary>
+        private static string[] PictureFiles(IDataTransfer data) =>
+            (data.TryGetFiles() ?? Array.Empty<IStorageItem>())
+            .OfType<IStorageFile>()
+            .Select(file => file.TryGetLocalPath())
+            .OfType<string>()
+            .Where(path => DroppablePictures.Contains(
+                Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase))
+            .ToArray();
+
+        private static bool CanBeDrawn(string path)
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                using var bitmap = SKBitmap.Decode(stream);
+                return bitmap != null;
+            }
+            catch (Exception e)
+            {
+                Log.Warning(e, "[LivePane] Could not read dropped picture: {Path}", path);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Quick Shows the last of <paramref name="paths"/> that can be drawn; with none, the output is left alone.
+        /// </summary>
+        private async Task ShowDroppedPicture(string[] paths)
+        {
+            var playlist = Globals.Instance.MainViewModel.Playlist;
+            var liveBefore = playlist.ActiveSlide;
+            var myDrop = ++_dropGeneration;
+
+            // a name says nothing about the contents, and the file may be on a slow share
+            var path = await Task.Run(() => paths.LastOrDefault(CanBeDrawn));
+
+            // a later drop, or anything else that changed the output meanwhile, wins
+            if (path == null || myDrop != _dropGeneration
+                             || !ReferenceEquals(playlist, Globals.Instance.MainViewModel.Playlist)
+                             || !ReferenceEquals(liveBefore, playlist.ActiveSlide))
+                return;
+
+            var quickSlide = new ImageSlideInstance(path);
+            quickSlide.OnPreloadSlide();
+            // TODO this doesnt let the slides XFADE between consecutive QuickShowItems. implement a slot A and slot B mechanism
+            playlist.QuickShowItem = quickSlide;
+            playlist.PresentationState = PlaylistInstance.PresentationStateEnum.QuickShow;
+            _dropState.Text = Path.GetFileName(path);
         }
     }
 }

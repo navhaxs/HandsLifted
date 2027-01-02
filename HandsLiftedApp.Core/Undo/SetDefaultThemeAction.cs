@@ -5,12 +5,13 @@ using HandsLiftedApp.Core.ViewModels;
 namespace HandsLiftedApp.Core.Undo
 {
     /// <summary>
-    /// "Set as default for Songs / Songs (motion bg) / Scripture" in the theme designer: makes the theme the
+    /// "Set as default for Songs / Songs (motion bg) / Scripture" in the theme designer or design gallery: makes the theme the
     /// app-wide default (saved in the app preferences straight away) and clears the open playlist's own override
     /// of that default. Undo restores both the app preference and the playlist override.
     ///
-    /// The playlist's own undo recorder is told to stand aside while this runs: the change belongs to the theme
-    /// designer's history, and the playlist's history must not also pick up the override being cleared.
+    /// The playlist's own undo recorder is told to stand aside while this runs: this step is the whole change, on
+    /// whichever history it was made (the designer window's, or the playlist's for the gallery), and the recorder
+    /// must not also pick up the override being cleared.
     /// </summary>
     public sealed class SetDefaultThemeAction : IUndoableAction
     {

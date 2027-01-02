@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
+using HandsLiftedApp.Core.Views.Editors.FreeText;
 using HandsLiftedApp.Data.Data.Models.Slides;
 
 namespace HandsLiftedApp.Core.Undo
@@ -44,6 +47,15 @@ namespace HandsLiftedApp.Core.Undo
         /// window's first <see cref="Get"/>: a history already made keeps its own stack.
         /// </summary>
         public static void UseSharedStack(TopLevel window, UndoStack stack) => SharedStacks.AddOrUpdate(window, stack);
+
+        /// <summary>Writes out any inline text box open on one of <paramref name="slides"/>, in any window.</summary>
+        public static void CommitInlineEdits(IReadOnlyCollection<CustomSlide> slides)
+        {
+            foreach (var (window, _) in Windows.ToList())
+            foreach (var editor in window.GetVisualDescendants().OfType<CustomSlideEditor>())
+                if (editor.DataContext is CustomSlide slide && slides.Contains(slide))
+                    editor.CommitInlineEdit();
+        }
 
         public static CustomSlideEditHistory Get(TopLevel window, CustomSlide slide)
         {

@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using HandsLiftedApp.Behaviours;
 using HandsLiftedApp.Controls;
+using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Controls.Messages;
@@ -70,6 +71,44 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 d => d.Add(DataTransferItem.Create(DataFormat.Text,
                     Assembly.GetEntryAssembly()?.GetModules().FirstOrDefault()?.FullyQualifiedName ?? string.Empty)),
                 DragDropEffects.Copy);
+        }
+
+        // the row showing a design overlay
+        private Control? _designTarget;
+
+        private void ClearDesignOverlay()
+        {
+            if (_designTarget != null) DesignDropOverlay.Clear(_designTarget);
+            _designTarget = null;
+        }
+
+        // A dragged design goes onto the item whose row is under the pointer. It never inserts anything.
+        private void HandleDesignDrag(DragEventArgs e, DesignDragData dragged, bool drop)
+        {
+            e.Handled = true;
+            var playlist = Globals.Instance.MainViewModel.Playlist;
+            var row = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+            var theme = playlist.Designs.FirstOrDefault(t => t.Id == dragged.ThemeId);
+            var item = row?.DataContext as Item;
+            var plan = theme != null && item != null ? DesignDrop.Plan(theme, item) : null;
+
+            if (drop || plan == null || row != _designTarget) ClearDesignOverlay();
+
+            if (plan == null)
+            {
+                e.DragEffects = DragDropEffects.None;
+                return;
+            }
+
+            e.DragEffects &= DragDropEffects.Copy;
+            if (drop)
+            {
+                DesignDropApply.Execute(playlist, item!, theme!, plan);
+                return;
+            }
+
+            _designTarget = row;
+            DesignDropOverlay.Show(row!, plan.Text);
         }
 
         private bool _ignoreNextSelection;
@@ -140,6 +179,12 @@ namespace HandsLiftedApp.Core.Controls.Navigation
 
             void DragOver(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
+                {
+                    HandleDesignDrag(e, design, drop: false);
+                    return;
+                }
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
@@ -178,8 +223,21 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 InsertIndicator.Show(lastAdornerElement, drawBottomEdge);
             }
 
+            // Avalonia raises this, not DragOver, as the pointer reaches another control
+            void DragEnter(object? sender, DragEventArgs e)
+            {
+                if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
+                    HandleDesignDrag(e, design, drop: false);
+            }
+
             void Drop(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.TryGetValue(DesignDragData.Format) is { } design)
+                {
+                    HandleDesignDrag(e, design, drop: true);
+                    return;
+                }
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                 {
                     e.DragEffects = e.DragEffects & (DragDropEffects.Move);
@@ -213,8 +271,15 @@ namespace HandsLiftedApp.Core.Controls.Navigation
                 }
             }
 
-            void DragLeave(object? sender, RoutedEventArgs e)
+            void DragLeave(object? sender, DragEventArgs e)
             {
+                ClearDesignOverlay();
+                if (e.DataTransfer.Contains(DesignDragData.Format))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
                 clearLastAdornerLayer();
             }
 
@@ -229,6 +294,7 @@ namespace HandsLiftedApp.Core.Controls.Navigation
             }
             AddHandler(DragDrop.DropEvent, Drop);
             AddHandler(DragDrop.DragOverEvent, DragOver);
+            AddHandler(DragDrop.DragEnterEvent, DragEnter);
             AddHandler(DragDrop.DragLeaveEvent, DragLeave);
         }
 

@@ -217,6 +217,23 @@ namespace HandsLiftedApp.Core.Views.Editors
             Reflow.CommitAll();
         }
 
+        /// <summary>
+        /// The playlist's history has just written these slides. Steps here that would write their old content back
+        /// are dropped (as a slide's own history is, see <c>ExternalSlideEdit</c>). If one of them also moves, adds or
+        /// removes slides (a Reflow split or merge), every step that finds slides by position goes with it: those left
+        /// would hit the wrong slide.
+        /// </summary>
+        internal void OnSlidesRewritten(IReadOnlyList<CustomSlide> slides)
+        {
+            if (DataContext is not SlideBlockEditorViewModel vm) return;
+            bool Stale(IUndoableAction a) => a is ISlideRewrite r && slides.Any(r.Rewrites);
+            bool ByPosition(IUndoableAction a) => a is IPositionalAction p && p.AddressesItem(vm.Editing.UUID);
+
+            var partly = vm.UndoStack.AnyStep(a => Stale(a) && ByPosition(a));
+            vm.UndoStack.DiscardSteps(a => Stale(a) || partly && ByPosition(a));
+            _reflowVm?.Refresh();
+        }
+
         internal const string NoThemes = "No themes in this playlist";
 
         // A preview per theme of the layout that would be applied, grouped as in the theme pickers.
@@ -243,23 +260,25 @@ namespace HandsLiftedApp.Core.Views.Editors
             if (flyout.Items.Count == 0) flyout.Items.Add(new MenuItem { Header = NoThemes, IsEnabled = false });
         }
 
-        private IReadOnlyList<CustomSlide> AllSlides() =>
+        internal IReadOnlyList<CustomSlide> AllSlides() =>
             DataContext is SlideBlockEditorViewModel vm
                 ? vm.Block.Items.OfType<MediaGroupItem.SlideItem>().Select(i => i.SlideData).ToList()
                 : new List<CustomSlide>();
 
         /// <summary>Copies one layout of a theme onto <paramref name="slides"/>, as one step of this window's history.</summary>
-        internal void ApplyTheme(BaseSlideTheme theme, ThemeLayoutKind kind, IReadOnlyList<CustomSlide> slides)
+        /// <returns>How many slides changed.</returns>
+        internal int ApplyTheme(BaseSlideTheme theme, ThemeLayoutKind kind, IReadOnlyList<CustomSlide> slides)
         {
-            if (DataContext is not SlideBlockEditorViewModel vm) return;
+            if (DataContext is not SlideBlockEditorViewModel vm) return 0;
 
             // commit what is being typed, so it is part of the "before" state
             foreach (var editor in this.GetVisualDescendants().OfType<CustomSlideEditor>()) editor.EndEditing();
             Reflow.CommitAll();
 
+            var changed = 0;
             try
             {
-                var changed = SlideThemeApply.Execute(vm.UndoStack, slides, theme, kind,
+                changed = SlideThemeApply.Execute(vm.UndoStack, slides, theme, kind,
                     Globals.Instance.AppPreferences?.MediaLibraryPath);
                 ApplyStatus.Text = changed switch
                 {
@@ -284,12 +303,13 @@ namespace HandsLiftedApp.Core.Views.Editors
             {
                 var row = Reflow.CurrentIndex;
                 Reflow.FocusRow(row, row < 0 ? 0 : _reflowVm!.Rows[row].Draft.Length);
-                return;
+                return changed;
             }
 
             // (the ListBox itself takes no focus; its selected item does)
             var strip = Editor.FindControl<ListBox>("Thumbstrip");
             strip?.ContainerFromIndex(strip.SelectedIndex)?.Focus();
+            return changed;
         }
 
         /// <summary>Ctrl+Z = undo; Ctrl+Y or Ctrl+Shift+Z = redo. A focused text box keeps its own Ctrl+Z.</summary>

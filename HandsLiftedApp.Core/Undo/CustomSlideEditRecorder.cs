@@ -151,7 +151,8 @@ namespace HandsLiftedApp.Core.Undo
             if (old.Equals(now)) return;
             if (Environment.CurrentManagedThreadId != _ownerThread) return;
 
-            _stack.Record(new SlideStateAction(old, now, forcedDescription ?? SlideSnapshot.Describe(old, now), Write));
+            _stack.Record(new SlideStateAction(old, now, forcedDescription ?? SlideSnapshot.Describe(old, now), Write)
+                { Slide = _slide });
         }
 
         private void Write(SlideSnapshot target)
@@ -161,7 +162,7 @@ namespace HandsLiftedApp.Core.Undo
         }
     }
 
-    internal sealed class SlideStateAction : IUndoableAction
+    internal sealed class SlideStateAction : IUndoableAction, ISlideRewrite
     {
         // continuous edits (drags, typing, colour pickers) merge into the previous step when recorded soon after it
         private static readonly HashSet<string> Mergeable = new()
@@ -186,6 +187,10 @@ namespace HandsLiftedApp.Core.Undo
         }
 
         public string Description { get; private set; }
+
+        public CustomSlide? Slide { get; init; }
+
+        public bool Rewrites(CustomSlide slide) => ReferenceEquals(Slide, slide);
 
         public void Do() => _write(_after);
         public void Undo() => _write(_before);
