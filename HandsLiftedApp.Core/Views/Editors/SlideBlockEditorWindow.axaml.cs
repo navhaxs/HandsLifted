@@ -219,12 +219,18 @@ namespace HandsLiftedApp.Core.Views.Editors
 
         /// <summary>
         /// The playlist's history has just written these slides. Steps here that would write their old content back
-        /// are dropped (as a slide's own history is, see <c>ExternalSlideEdit</c>).
+        /// are dropped (as a slide's own history is, see <c>ExternalSlideEdit</c>). If one of them also moves, adds or
+        /// removes slides (a Reflow split or merge), every step that finds slides by position goes with it: those left
+        /// would hit the wrong slide.
         /// </summary>
         internal void OnSlidesRewritten(IReadOnlyList<CustomSlide> slides)
         {
             if (DataContext is not SlideBlockEditorViewModel vm) return;
-            vm.UndoStack.DiscardSteps(a => a is ISlideRewrite r && slides.Any(r.Rewrites));
+            bool Stale(IUndoableAction a) => a is ISlideRewrite r && slides.Any(r.Rewrites);
+            bool ByPosition(IUndoableAction a) => a is IPositionalAction p && p.AddressesItem(vm.Editing.UUID);
+
+            var partly = vm.UndoStack.AnyStep(a => Stale(a) && ByPosition(a));
+            vm.UndoStack.DiscardSteps(a => Stale(a) || partly && ByPosition(a));
             _reflowVm?.Refresh();
         }
 

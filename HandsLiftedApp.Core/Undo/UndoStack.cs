@@ -182,6 +182,9 @@ namespace HandsLiftedApp.Core.Undo
         public int DiscardStepsFor(Guid itemId) =>
             DiscardSteps(a => a is IPositionalAction p && p.AddressesItem(itemId));
 
+        /// <summary>Whether any step, on the undo or the redo side, matches.</summary>
+        internal bool AnyStep(Predicate<IUndoableAction> match) => _undo.Exists(match) || _redo.Exists(match);
+
         /// <summary>Drops every step (undo and redo side) that matches.</summary>
         /// <returns>How many steps were dropped.</returns>
         internal int DiscardSteps(Predicate<IUndoableAction> match)

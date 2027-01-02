@@ -54,6 +54,26 @@ public class DesignDropApplyWindowTests
             Assert.AreEqual(before[1], SlideSnapshot.Of(slides[1]));
         }));
 
+    [TestMethod]
+    public Task Block_EditorOpenedAfterTheDrop_UndoNeverDropsPartOfTheWindowsPositionalHistory() => HeadlessSession.Run(() =>
+        OpenedAfterTheDrop((playlist, window, vm, slides, before) =>
+        {
+            var original = vm.Block.Items[1];
+            GroupSlideEdits.Insert(vm.Editing, 2, original.Clone(), "Duplicate Slide", regenerate: false);
+            SlideReflow.Split(vm.Editing, 0, 1);
+            SlideReflow.SetText(vm.Editing, 0, "one");
+
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            UiTestHelpers.Settle();
+            var items = vm.Block.Items.ToArray();
+
+            while (vm.UndoStack.CanUndo) Assert.IsTrue(vm.UndoStack.Undo());
+
+            CollectionAssert.Contains(vm.Block.Items.ToArray(), original, "the original slide is not removed");
+            CollectionAssert.AreEqual(items, vm.Block.Items.ToArray());
+            Assert.IsFalse(vm.UndoStack.CanRedo);
+        }));
+
     private static TextElement Body(CustomSlide slide) =>
         slide.SlideElements.OfType<TextElement>().Single(t => t.Role == TextRole.Body);
 
