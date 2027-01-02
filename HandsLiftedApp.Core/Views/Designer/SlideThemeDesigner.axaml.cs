@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
@@ -535,30 +535,18 @@ namespace HandsLiftedApp.Core.Views.Designer
                 {
                     if (control.DataContext is BaseSlideTheme item)
                     {
-                        var prefs = Globals.Instance.AppPreferences;
-                        var playlist = mainViewModel.Playlist;
-                        if (item.Id == prefs?.DefaultTheme?.Id
-                            || item.Id == prefs?.DefaultSongThemeId
-                            || item.Id == prefs?.DefaultSongMotionThemeId
-                            || item.Id == prefs?.DefaultScriptureThemeId
-                            || item.Id == playlist.DefaultSongThemeId
-                            || item.Id == playlist.DefaultSongMotionThemeId
-                            || item.Id == playlist.DefaultScriptureThemeId)
+                        var refusal = DesignActions.RemoveRefusal(item, mainViewModel.Playlist,
+                            Globals.Instance.AppPreferences);
+                        if (refusal != null)
                         {
-                            MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                                { Title = "Cannot remove a theme that is set as a default" });
+                            MessageBus.Current.SendMessage(new MessageWindowViewModel() { Title = refusal });
                         }
-                        else if (mainViewModel.Playlist.Designs.Count > 1)
+                        else
                         {
                             var remainingDesigns = mainViewModel.Playlist.Designs.Where(d => d.Id != item.Id).ToList();
                             mainViewModel.Playlist.Designs.Remove(item);
                             if (remainingDesigns.Count > 0)
                                 SelectDesign(remainingDesigns[0]);
-                        }
-                        else
-                        {
-                            MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                                { Title = "Must have at least one slide theme" });
                         }
                     }
                 }
@@ -584,10 +572,7 @@ namespace HandsLiftedApp.Core.Views.Designer
                 {
                     if (control.DataContext is BaseSlideTheme item)
                     {
-                        var copy = new BaseSlideTheme();
-                        copy.CopyFrom(item);
-                        copy.Id = Guid.NewGuid();
-                        copy.Name = $"{item.Name} (Copy)";
+                        var copy = DesignActions.CopyOf(item);
                         mainViewModel.Playlist.Designs.Add(copy);
                         SelectDesign(copy);
                     }
@@ -597,87 +582,23 @@ namespace HandsLiftedApp.Core.Views.Designer
 
         private async void ExportItem_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (this.DataContext is MainViewModel mainViewModel)
+            if (DataContext is MainViewModel && sender is Control { DataContext: BaseSlideTheme item }
+                && TopLevel.GetTopLevel(this) is { } topLevel)
             {
-                if (sender is Control control)
-                {
-                    if (control.DataContext is BaseSlideTheme item)
-                    {
-                        var topLevel = TopLevel.GetTopLevel(this);
-                        var xmlFileType = new FilePickerFileType("XML Document")
-                        {
-                            Patterns = new[] { "*.xml" },
-                            MimeTypes = new[] { "text/xml" }
-                        };
-
-                        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                        {
-                            Title = "Save File",
-                            FileTypeChoices = new[] { xmlFileType }
-                        });
-
-                        if (file != null)
-                        {
-                            await using (var stream = await file.OpenWriteAsync())
-                            {
-                                // OpenWriteAsync may not truncate an existing file; stale trailing bytes would corrupt it.
-                                stream.SetLength(0);
-                                // Serialize with centralized utility and error handling
-                                var ok = await Utils.SlideThemeXmlSerializer.TrySerializeAsync(item, stream);
-                                if (!ok)
-                                {
-                                    MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                                    {
-                                        Title = "Export failed",
-                                        Content = "There was a problem writing the XML for this theme. Please check logs for details."
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
+                await DesignActions.ExportAsync(topLevel, item);
             }
         }
 
         private async void ImportItem_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (this.DataContext is MainViewModel mainViewModel)
-            {
-                var topLevel = TopLevel.GetTopLevel(this);
-                var xmlFileType = new FilePickerFileType("XML Document")
-                {
-                    Patterns = new[] { "*.xml" },
-                    MimeTypes = new[] { "text/xml" }
-                };
+            if (DataContext is not MainViewModel mainViewModel || TopLevel.GetTopLevel(this) is not { } topLevel)
+                return;
 
-                var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-                {
-                    Title = "Save File",
-                    FileTypeFilter = new[] { xmlFileType }
-                });
-                
-                if (files.Count >= 1)
-                {
-                    await using var stream = await files[0].OpenReadAsync();
+            if (await DesignActions.PickImportAsync(topLevel) is not { } theme) return;
 
-                    if (Utils.SlideThemeXmlSerializer.TryDeserialize(stream, out var theme) && theme != null)
-                    {
-                        if (mainViewModel.Playlist.Designs.Any(x => x.Id == theme.Id))
-                            theme.Id = Guid.NewGuid();
-
-                        mainViewModel.Playlist.Designs.Add(theme);
-                        SelectDesign(theme);
-                    }
-                    else
-                    {
-                        MessageBus.Current.SendMessage(new MessageWindowViewModel()
-                        {
-                            Title = "Import failed",
-                            Content = "There was a problem reading the XML for this theme. The file may be invalid or corrupted."
-                        });
-                    }
-                }
-            }
+            DesignActions.EnsureUniqueId(mainViewModel.Playlist.Designs, theme);
+            mainViewModel.Playlist.Designs.Add(theme);
+            SelectDesign(theme);
         }
     }
 }

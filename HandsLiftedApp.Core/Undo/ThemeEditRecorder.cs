@@ -26,7 +26,8 @@ namespace HandsLiftedApp.Core.Undo
     ///    back with the same Id, so everything that referred to it (songs, scripture, defaults) points at it again.
     ///
     /// Undo writes back through the themes themselves, so the library saves, renames and deletes the files as it
-    /// would for any edit. Not recorded: changes while an undo/redo is running, or on another thread.
+    /// would for any edit. Not recorded: changes while an undo/redo is running, on another thread, or made by another
+    /// history (<see cref="ExternalThemeEdit"/>), though what those leave behind is what later edits compare with.
     /// </summary>
     public sealed class ThemeEditRecorder : IDisposable
     {
@@ -89,7 +90,8 @@ namespace HandsLiftedApp.Core.Undo
                 return;
             }
 
-            var record = !_stack.IsApplying && Environment.CurrentManagedThreadId == _ownerThread;
+            var record = !_stack.IsApplying && !ExternalThemeEdit.IsActive
+                         && Environment.CurrentManagedThreadId == _ownerThread;
             var steps = new List<IUndoableAction>();
 
             if (e.OldItems != null)
@@ -136,6 +138,12 @@ namespace HandsLiftedApp.Core.Undo
                 && (propertyName.StartsWith("Calculated", StringComparison.Ordinal)
                     || propertyName == nameof(BaseSlideTheme.LineHeight)))
                 return;
+
+            if (ExternalThemeEdit.IsActive)
+            {
+                _last[theme.Id] = ThemeSnapshot.Of(theme);
+                return;
+            }
 
             if (_batchDepth > 0) _changedInBatch.Add(theme);
             else Flush(theme, null);
@@ -321,7 +329,7 @@ namespace HandsLiftedApp.Core.Undo
     internal sealed class ThemeStructureAction : IUndoableAction
     {
         private readonly ObservableCollection<BaseSlideTheme> _themes;
-        private readonly ThemeSnapshot _snapshot;
+        private ThemeSnapshot _snapshot;
         private readonly int _index;
         private readonly bool _add;
 
@@ -361,6 +369,8 @@ namespace HandsLiftedApp.Core.Undo
         {
             var theme = _themes.FirstOrDefault(t => t.Id == _snapshot.Template.Id)
                         ?? throw new InvalidOperationException($"Theme {_snapshot.Template.Id} is no longer in the library");
+            // it may have been edited since, outside this history: that is what comes back
+            _snapshot = ThemeSnapshot.Of(theme);
             _themes.Remove(theme);
         }
     }
