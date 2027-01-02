@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -58,6 +59,12 @@ internal static class DispatcherTestThread
             if (_started) return;
             _started = true;
 
+            // App state (preferences, themes, libraries) goes to a folder of this process's own: never the user's
+            // real %APPDATA%, and nothing shared with a test run beside this one. Must happen before
+            // HandsLiftedApp.Core.Constants is first touched.
+            Environment.SetEnvironmentVariable("HANDSLIFTED_DATA_DIR",
+                Directory.CreateTempSubdirectory("HandsLiftedTests-").FullName);
+
             _memoryGuard = new Timer(_ =>
             {
                 using var process = System.Diagnostics.Process.GetCurrentProcess();
@@ -96,6 +103,9 @@ internal static class DispatcherTestThread
                 // (reached via a ConfigureAwait(false) continuation, so on an arbitrary ThreadPool
                 // thread) would win the race and bind the dispatcher to the wrong thread instead.
                 Dispatcher.UIThread.VerifyAccess();
+
+                // No background slide renders: a test that needs them turns this on for its own duration.
+                HandsLiftedApp.Core.Globals.Instance.SlideRenderQueue.RendersSlides = false;
                 ready.Set();
 
                 foreach (var (callback, state) in Queue.GetConsumingEnumerable())
