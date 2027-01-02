@@ -9,6 +9,9 @@ namespace HandsLiftedApp.Core.Views.Confirmation
     {
         public string? ResultName { get; private set; }
 
+        /// <summary>Returns why a name is not acceptable (shown in the dialog, which stays open), or null.</summary>
+        public Func<string, string?>? Validate { get; init; }
+
         /// <param name="heading">Heading and window title; defaults to "Rename".</param>
         /// <param name="confirmText">Text of the confirm button; defaults to "Rename".</param>
         public RenameDialog(string currentName, string heading = "Rename", string confirmText = "Rename")
@@ -37,11 +40,15 @@ namespace HandsLiftedApp.Core.Views.Confirmation
         private void Confirm()
         {
             var name = NameBox.Text?.Trim();
-            if (!string.IsNullOrEmpty(name))
-            {
-                ResultName = name;
-                Close();
-            }
+            if (string.IsNullOrEmpty(name)) return;
+
+            var error = Validate?.Invoke(name);
+            ErrorText.Text = error;
+            ErrorText.IsVisible = error != null;
+            if (error != null) return;
+
+            ResultName = name;
+            Close();
         }
 
         private void OnCancel(object? sender, RoutedEventArgs e) => Close();

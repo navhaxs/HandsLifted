@@ -9,7 +9,9 @@ using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using ByteSizeLib;
@@ -387,10 +389,26 @@ public class MainViewModel : ViewModelBase
                     var result = await confirmation.TaskCompletionSource.Task;
                     if (result == UnsavedChangesConfirmationWindow.DialogResult.Save)
                     {
+                        // never saved yet: ask where to, and treat backing out of that as a cancel
+                        if (Playlist.PlaylistFilePath == null &&
+                            Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
+                                { MainWindow: { } mainWindow })
+                        {
+                            var savedPath = await PlaylistSaveService.ShowSaveAsDialog(mainWindow, Playlist);
+                            if (savedPath == null)
+                            {
+                                msg.OnCancelled?.Invoke();
+                                return;
+                            }
+
+                            MessageBus.Current.SendMessage(new UpdateLastOpenedPlaylistAction() { FilePath = savedPath });
+                        }
+
                         PlaylistDocumentService.SaveDocument(Playlist);
                     }
                     else if (result == UnsavedChangesConfirmationWindow.DialogResult.Cancel)
                     {
+                        msg.OnCancelled?.Invoke();
                         return;
                     }
                     // else discard, proceed

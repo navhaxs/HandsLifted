@@ -4,7 +4,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Width="360"
-        Height="130"
+        MinHeight="130"
+        SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ExtendClientAreaToDecorationsHint="True"
         Background="Transparent"
@@ -29,6 +30,7 @@
             <StackPanel Spacing="8">
                 <TextBlock x:Name="HeadingText" Text="Rename" FontWeight="SemiBold" FontSize="14" Margin="0 4 0 0" />
                 <TextBox x:Name="NameBox" KeyDown="NameBox_OnKeyDown" />
+                <TextBlock x:Name="ErrorText" IsVisible="False" Foreground="#ff8a80" TextWrapping="Wrap" />
             </StackPanel>
         </DockPanel>
     </Border>
