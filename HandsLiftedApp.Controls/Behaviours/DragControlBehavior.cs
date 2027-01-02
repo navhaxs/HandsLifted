@@ -158,6 +158,7 @@ namespace HandsLiftedApp.Behaviours
 
             DetachKeyHandler();
             UpdateCursor(false);
+            ReportHover(null);
 
             if (_parent != null)
             {
@@ -248,6 +249,10 @@ namespace HandsLiftedApp.Behaviours
                     hoveredItem = lastItem;
                 }
 
+                // releasing outside the outline's left/right edges cancels, so that points nowhere
+                if (hoveredItem is null || pos.X < 0 || pos.X > parentItemsControls.Bounds.Width)
+                    ReportHover(null);
+
                 if (hoveredItem is null)
                     return;
                 
@@ -255,6 +260,9 @@ namespace HandsLiftedApp.Behaviours
                 var relativePoint = args.GetPosition(hoveredItem);
                 var isUpper = relativePoint.Y < hoveredItem.Bounds.Height / 2;
                 int calculatedTargetIndex = isUpper ? foundIndex : foundIndex + 1;
+
+                if (pos.X >= 0 && pos.X <= parentItemsControls.Bounds.Width)
+                    ReportHover(isPastLastItem ? parentItemsControls.ItemCount : calculatedTargetIndex);
 
                 if (hoveredItem != target)
                 {
@@ -270,6 +278,7 @@ namespace HandsLiftedApp.Behaviours
         {
             DetachKeyHandler();
             UpdateCursor(false);
+            ReportHover(null);
             if (_parent is { })
             {
                 var target = TargetControl ?? AssociatedObject;
@@ -363,6 +372,9 @@ namespace HandsLiftedApp.Behaviours
             }
         }
         
+        private static void ReportHover(int? slot) =>
+            MessageBus.Current.SendMessage(new DragHoverSlotMessage { Slot = slot });
+
         private void UpdateCursor(bool show)
         {
             if (_parent is { })
