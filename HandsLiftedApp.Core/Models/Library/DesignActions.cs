@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -40,8 +41,7 @@ public sealed class DesignActions
 
         var index = _playlist.Designs.IndexOf(theme);
         if (index >= 0)
-            _playlist.UndoStack.Execute(new ExternalThemeAction(new ThemeStructureAction(_playlist.Designs,
-                ThemeSnapshot.Of(theme), index, add: false, "Delete Theme")));
+            _playlist.UndoStack.Execute(StructureStep(_playlist.Designs, theme, index, add: false, "Delete Theme"));
         return null;
     }
 
@@ -142,9 +142,19 @@ public sealed class DesignActions
         var themes = _playlist.Designs;
         using (ExternalThemeEdit.Begin()) themes.Add(theme);
 
-        _playlist.UndoStack.Record(new ExternalThemeAction(new ThemeStructureAction(themes,
-            ThemeSnapshot.Of(theme), themes.IndexOf(theme), add: true, "Add Theme")));
+        _playlist.UndoStack.Record(StructureStep(themes, theme, themes.IndexOf(theme), add: true, "Add Theme"));
         return theme;
+    }
+
+    private IUndoableAction StructureStep(ObservableCollection<BaseSlideTheme> themes, BaseSlideTheme theme, int index,
+        bool add, string description)
+    {
+        var id = theme.Id;
+        return new ExternalThemeAction(
+            new ThemeStructureAction(themes, ThemeSnapshot.Of(theme), index, add, description), add,
+            // the same rule as for removing it by hand
+            () => themes.FirstOrDefault(t => t.Id == id) is { } current
+                  && RemoveRefusal(current, _playlist, Globals.Instance.AppPreferences) != null);
     }
 
     // Writes the type alone: a whole-theme snapshot would also take back what a designer window changed since.
@@ -170,9 +180,8 @@ public sealed class DesignActions
 
         private void Write(SlideThemeType type)
         {
-            var theme = _playlist.Designs.FirstOrDefault(t => t.Id == _id)
-                        ?? throw new InvalidOperationException($"Theme {_id} is no longer in the library");
-            theme.Type = type;
+            // it may have been removed in a designer window since
+            if (_playlist.Designs.FirstOrDefault(t => t.Id == _id) is { } theme) theme.Type = type;
         }
     }
 }

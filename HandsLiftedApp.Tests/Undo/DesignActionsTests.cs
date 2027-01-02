@@ -195,6 +195,169 @@ public class DesignActionsTests
         Assert.IsFalse(playlist.UndoStack.CanUndo);
     });
 
+    // ---------------- the designer window's history alongside ----------------
+
+    private static Task RunWithDesigner(Action<PlaylistInstance, DesignActions, UndoStack> body) =>
+        Run((playlist, actions) =>
+        {
+            var designer = new UndoStack();
+            using var recorder = new ThemeEditRecorder(designer, playlist.Designs);
+            body(playlist, actions, designer);
+        });
+
+    // an earlier gallery step, which must survive whatever the later one runs into
+    private static void EarlierStep(DesignActions actions, PlaylistInstance playlist) =>
+        actions.SetDefault(playlist.Designs[0], DefaultThemeKind.Scripture);
+
+    private static BaseSlideTheme? Find(PlaylistInstance playlist, Guid id) =>
+        playlist.Designs.FirstOrDefault(t => t.Id == id);
+
+    [TestMethod]
+    public Task UndoingAGalleryAdd_OfADesignDeletedInTheDesigner_DoesNothing() =>
+        RunWithDesigner((playlist, actions, designer) =>
+        {
+            EarlierStep(actions, playlist);
+            var id = actions.Add(SlideThemeType.General).Id;
+            playlist.Designs.Remove(Find(playlist, id)!);
+
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.IsTrue(playlist.UndoStack.Redo());
+            Assert.IsNull(Find(playlist, id), "deleted in the designer: redo does not bring it back");
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.IsTrue(playlist.UndoStack.Undo(), "the earlier step is still there");
+
+            // the designer can still take its delete back
+            Assert.IsTrue(designer.Undo());
+            Assert.IsNotNull(Find(playlist, id));
+        });
+
+    [TestMethod]
+    public Task UndoingAGalleryMove_OfADesignDeletedInTheDesigner_DoesNothing() =>
+        RunWithDesigner((playlist, actions, _) =>
+        {
+            EarlierStep(actions, playlist);
+            var theme = playlist.Designs[1];
+            actions.MoveTo(theme, SlideThemeType.ScriptureTheme);
+            playlist.Designs.Remove(theme);
+
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.IsTrue(playlist.UndoStack.Redo());
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.IsTrue(playlist.UndoStack.CanUndo);
+            Assert.AreEqual(1, playlist.Designs.Count);
+        });
+
+    [TestMethod]
+    public Task UndoingADesignerEdit_OfADesignRemovedInTheGallery_DoesNothing() =>
+        RunWithDesigner((playlist, actions, designer) =>
+        {
+            playlist.Designs[0].FontSize = 10;
+            var theme = playlist.Designs[1];
+            theme.FontSize = 55;
+            Assert.IsNull(actions.Remove(theme));
+
+            Assert.IsTrue(designer.Undo());
+            Assert.IsTrue(designer.Redo());
+            Assert.IsTrue(designer.Undo());
+            Assert.IsTrue(designer.Undo(), "the earlier step is still there");
+            Assert.AreEqual(100, playlist.Designs[0].FontSize);
+
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.AreEqual(55, playlist.Designs[1].FontSize);
+        });
+
+    [TestMethod]
+    public Task UndoingDesignerSteps_OfAGalleryAddSinceUndone_DoesNothing() =>
+        RunWithDesigner((playlist, actions, designer) =>
+        {
+            playlist.Designs[0].FontSize = 10;
+            var added = actions.Add(SlideThemeType.General);
+            added.FontSize = 55;
+            Assert.IsTrue(playlist.UndoStack.Undo());
+
+            Assert.IsTrue(designer.Undo());
+            Assert.IsTrue(designer.Undo());
+            Assert.AreEqual(100, playlist.Designs[0].FontSize);
+        });
+
+    [TestMethod]
+    public Task UndoingADesignerAdd_OfADesignRemovedInTheGallery_DoesNothing() =>
+        RunWithDesigner((playlist, actions, designer) =>
+        {
+            var added = new BaseSlideTheme();
+            playlist.Designs.Add(added);
+            Assert.IsNull(actions.Remove(added));
+
+            Assert.IsTrue(designer.Undo());
+            Assert.IsTrue(designer.Redo());
+            Assert.IsNull(Find(playlist, added.Id));
+
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.AreEqual(1, playlist.Designs.Count(t => t.Id == added.Id));
+        });
+
+    [TestMethod]
+    public Task UndoingADesignerDelete_OfADesignAlreadyRestoredByTheGallery_DoesNotAddItTwice() =>
+        RunWithDesigner((playlist, actions, designer) =>
+        {
+            var id = actions.Add(SlideThemeType.General).Id;
+            playlist.Designs.Remove(Find(playlist, id)!);
+            Assert.IsTrue(designer.Undo());
+            Assert.IsTrue(designer.Redo());
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.IsTrue(designer.Undo());
+            Assert.IsTrue(playlist.UndoStack.Redo());
+
+            Assert.AreEqual(1, playlist.Designs.Count(t => t.Id == id));
+        });
+
+    [TestMethod]
+    public Task UndoingADesignerEdit_LeavesALaterGalleryMove() =>
+        RunWithDesigner((playlist, actions, designer) =>
+        {
+            var theme = playlist.Designs[1];
+            theme.FontSize = 55;
+            actions.MoveTo(theme, SlideThemeType.ScriptureTheme);
+
+            Assert.IsTrue(designer.Undo());
+            Assert.AreEqual(90, theme.FontSize);
+            Assert.AreEqual(SlideThemeType.ScriptureTheme, theme.Type);
+            Assert.IsTrue(designer.Redo());
+            Assert.AreEqual(55, theme.FontSize);
+            Assert.AreEqual(SlideThemeType.ScriptureTheme, theme.Type);
+        });
+
+    [TestMethod]
+    public Task UndoingAGalleryAdd_OfADesignSinceMadeADefault_LeavesIt() =>
+        RunWithDesigner((playlist, actions, _) =>
+        {
+            EarlierStep(actions, playlist);
+            var id = actions.Add(SlideThemeType.SongTheme).Id;
+            Globals.Instance.AppPreferences.DefaultSongThemeId = id; // as the designer window would
+
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.IsNotNull(Find(playlist, id));
+            Assert.IsTrue(playlist.UndoStack.Redo());
+            Assert.AreEqual(1, playlist.Designs.Count(t => t.Id == id));
+
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.IsTrue(playlist.UndoStack.Undo(), "the earlier step is still there");
+        });
+
+    [TestMethod]
+    public Task RedoingAGalleryRemove_OfADesignSinceMadeADefault_LeavesIt() =>
+        RunWithDesigner((playlist, actions, _) =>
+        {
+            var id = playlist.Designs[1].Id;
+            actions.Remove(playlist.Designs[1]);
+            playlist.UndoStack.Undo();
+            Globals.Instance.AppPreferences.DefaultSongThemeId = id;
+
+            Assert.IsTrue(playlist.UndoStack.Redo());
+            Assert.IsTrue(playlist.UndoStack.Undo());
+            Assert.AreEqual(1, playlist.Designs.Count(t => t.Id == id));
+        });
+
     [TestMethod]
     public Task DesignerRecorder_DoesNotAlsoRecord() => Run((playlist, actions) =>
     {

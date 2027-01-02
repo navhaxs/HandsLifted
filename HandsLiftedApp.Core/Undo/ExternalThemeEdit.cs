@@ -25,19 +25,42 @@ namespace HandsLiftedApp.Core.Undo
     internal sealed class ExternalThemeAction : IUndoableAction
     {
         private readonly IUndoableAction _inner;
+        private readonly bool _adds;
+        private readonly Func<bool>? _mustStay;
+        private bool _stayed;
 
         public ExternalThemeAction(IUndoableAction inner) => _inner = inner;
 
-        public string Description => _inner.Description;
-
-        public void Do()
+        /// <summary>
+        /// For a step that adds (<paramref name="adds"/>) or removes a theme. When the step would remove one that
+        /// <paramref name="mustStay"/> (it has become a default since), it is left in place, and the step back the
+        /// other way then does nothing.
+        /// </summary>
+        public ExternalThemeAction(IUndoableAction inner, bool adds, Func<bool> mustStay) : this(inner)
         {
-            using (ExternalThemeEdit.Begin()) _inner.Do();
+            _adds = adds;
+            _mustStay = mustStay;
         }
 
-        public void Undo()
+        public string Description => _inner.Description;
+
+        public void Do() => Run(_inner.Do, removes: !_adds);
+        public void Undo() => Run(_inner.Undo, removes: _adds);
+
+        private void Run(Action step, bool removes)
         {
-            using (ExternalThemeEdit.Begin()) _inner.Undo();
+            if (removes)
+            {
+                _stayed = _mustStay?.Invoke() == true;
+                if (_stayed) return;
+            }
+            else if (_stayed)
+            {
+                _stayed = false;
+                return;
+            }
+
+            using (ExternalThemeEdit.Begin()) step();
         }
     }
 }
