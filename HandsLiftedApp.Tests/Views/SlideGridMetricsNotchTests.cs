@@ -29,16 +29,19 @@ public class SlideGridMetricsNotchTests
     }
 
     [TestMethod]
-    public void ColumnNotches_NarrowWidth_StillHasOneNotch()
+    public void ColumnNotches_NarrowWidth_StillHasOneNotchThatFits()
     {
-        // W=100 still yields 3 notches above the 10 clamp (3 columns at ~10.1); use truly narrow widths.
-        var notches = SlideGridMetrics.ColumnNotches(40, 290);
+        var notches = SlideGridMetrics.ColumnNotches(100, 290);
         Assert.AreEqual(1, notches.Length);
-        Assert.IsTrue(notches[0] >= 10);
+        Assert.IsTrue(290 * notches[0] / 100 <= 100);
+    }
 
-        var tiny = SlideGridMetrics.ColumnNotches(5, 290);
-        Assert.AreEqual(1, tiny.Length);
-        Assert.IsTrue(tiny[0] >= 10);
+    [TestMethod]
+    public void ColumnNotches_NeverGoBelowMinSlotWidth()
+    {
+        var notches = SlideGridMetrics.ColumnNotches(900, 290);
+        Assert.AreEqual(6, notches.Length);
+        Assert.IsTrue(290 * notches[0] / 100 >= SlideGridMetrics.MinSlotWidth);
     }
 
     [TestMethod]
