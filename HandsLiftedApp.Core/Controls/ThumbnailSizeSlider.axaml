@@ -14,11 +14,12 @@
                 <Setter Property="Background" Value="Transparent" />
             </Style>
         </DockPanel.Styles>
-        <Button Click="ZoomOutButton_OnClick" Padding="6,0,0,0">
+        <Button Click="ZoomOutButton_OnClick" Name="ZoomOutButton" Padding="6,0,0,0">
             <avalonia:MaterialIcon Foreground="#808080" Kind="Minus" />
         </Button>
         <Button
             Click="ZoomInButton_OnClick"
+            Name="ZoomInButton"
             DockPanel.Dock="Right"
             Padding="0,0,6,0">
             <avalonia:MaterialIcon Foreground="#808080" Kind="Plus" />
@@ -29,7 +30,6 @@
             Minimum="50"
             Name="ThumbnailSlider"
             TickFrequency="0.05"
-            Value="{Binding Value, RelativeSource={RelativeSource AncestorType=controls:ThumbnailSizeSlider}}"
             Width="100" />
     </DockPanel>
 </UserControl>

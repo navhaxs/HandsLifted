@@ -54,22 +54,6 @@ public static class SlideGridMetrics
         return notches.ToArray();
     }
 
-    /// <summary>Adjacent notch in direction +1/-1 from value; the nearest end if none; value if no notches.</summary>
-    public static double NextNotch(double[] notches, double value, int direction)
-    {
-        if (notches.Length == 0) return value;
-        const double tol = 0.001;
-        if (direction > 0)
-        {
-            foreach (var n in notches)
-                if (n > value + tol) return n;
-            return notches[^1];
-        }
-        for (int i = notches.Length - 1; i >= 0; i--)
-            if (notches[i] < value - tol) return notches[i];
-        return notches[0];
-    }
-
     public static double NearestNotch(double[] notches, double value)
     {
         if (notches.Length == 0) return value;

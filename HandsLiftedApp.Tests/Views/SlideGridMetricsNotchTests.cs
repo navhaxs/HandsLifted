@@ -56,28 +56,6 @@ public class SlideGridMetricsNotchTests
     }
 
     [TestMethod]
-    public void NextNotch_StepsPastValueBetweenNotches()
-    {
-        var n = new[] { 50.0, 75, 100 };
-        Assert.AreEqual(100, SlideGridMetrics.NextNotch(n, 80, 1));
-        Assert.AreEqual(75, SlideGridMetrics.NextNotch(n, 80, -1));
-    }
-
-    [TestMethod]
-    public void NextNotch_AtEndsStays()
-    {
-        var n = new[] { 50.0, 75, 100 };
-        Assert.AreEqual(100, SlideGridMetrics.NextNotch(n, 100, 1));
-        Assert.AreEqual(50, SlideGridMetrics.NextNotch(n, 50, -1));
-    }
-
-    [TestMethod]
-    public void NextNotch_EmptyReturnsValue()
-    {
-        Assert.AreEqual(42, SlideGridMetrics.NextNotch(System.Array.Empty<double>(), 42, 1));
-    }
-
-    [TestMethod]
     public void NearestNotch_PicksClosest()
     {
         var n = new[] { 50.0, 75, 100 };
