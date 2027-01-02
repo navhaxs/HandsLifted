@@ -254,23 +254,6 @@ public class GroupSlideSelectionTests
     });
 
     [TestMethod]
-    public Task Split_LiveSlideInTheTail_LandsOnAVisibleSlideOfTheKeptPart() => DispatcherTestThread.Run(() =>
-    {
-        var p = new PlaylistInstance();
-        var g = HandMade(p, 3, "A.png", "B.png", "C.png", "D.png", "E.png"); // D is live
-        HideAt(g, 1, 2); // B, C
-
-        p.UndoStack.Execute(new SplitMediaGroupAction(p, g, 3)); // keeps A B(h) C(h)
-        Assert.AreEqual("A.png", LiveOf(g));
-
-        var pdf = Pdf(p, 2, "1.png", "2.png", "3.png"); // 3 is live
-        HideAt(pdf, 0, 1);
-        p.UndoStack.Execute(new SplitMediaGroupAction(p, pdf, 2)); // keeps 1(h) 2(h)
-        Assert.AreEqual(-1, pdf.SelectedSlideIndex);
-        return Task.CompletedTask;
-    });
-
-    [TestMethod]
     public Task MovingTheLiveSlideToAnotherGroup_NeverLeavesAHiddenSlideSelectedInTheSource() =>
         DispatcherTestThread.Run(() =>
         {

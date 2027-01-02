@@ -136,29 +136,6 @@ public class MainViewModel : ViewModelBase
         // The ShowOpenFileDialog interaction requests the UI to show the file open dialog.
         ShowOpenFileDialog = new Interaction<FilePickerOpenOptions?, IReadOnlyList<IStorageFile>?>();
 
-        SlideSplitFromHere = ReactiveCommand.CreateFromTask<object>(async (object x) =>
-        {
-            if (x is ReadOnlyCollection<object> parameters)
-            {
-                try
-                {
-                    // todo edge cases: active selected index?
-
-                    Slide slide = (Slide)parameters.ElementAt(0);
-                    MediaGroupItemInstance currentItem = (MediaGroupItemInstance)parameters.ElementAt(1);
-
-                    MediaGroupItemInstance newSlidesGroupItem = currentItem.slice(currentItem._Slides.IndexOf(slide));
-
-                    if (newSlidesGroupItem != null)
-                        Playlist.Items.Insert(Playlist.Items.IndexOf(currentItem) + 1, newSlidesGroupItem);
-                }
-                catch (Exception e)
-                {
-                    Log.Error(e.Message);
-                }
-            }
-        });
-
         DeleteSlideCommand = ReactiveCommand.CreateFromTask<object>(async (object x) =>
         {
             if (x is ReadOnlyCollection<object> parameters)
@@ -347,29 +324,6 @@ public class MainViewModel : ViewModelBase
                 {
                     Log.Error(e.Message);
                 }
-            }
-        });
-
-        SplitGroupFromHereCommand = ReactiveCommand.Create<object>(x =>
-        {
-            if (x is not ReadOnlyCollection<object> parameters) return;
-            try
-            {
-                var slide = (Slide)parameters.ElementAt(0);
-                if (parameters.ElementAt(1) is SlideBlockItemInstance block5) { OpenBlockEditorInstead(block5); return; }
-                if (parameters.ElementAt(1) is not MediaGroupItem group) return;
-
-                var index = group is MediaGroupItemInstance mgi
-                    ? mgi.ItemIndexOfSlide(slide)
-                    : (group as IItemInstance)?.Slides.IndexOf(slide) ?? -1;
-                var playlist = GroupSlideEdits.PlaylistOf(group);
-                if (playlist == null || !SplitMediaGroupAction.CanSplit(group, index)) return;
-
-                playlist.UndoStack.Execute(new SplitMediaGroupAction(playlist, group, index));
-            }
-            catch (Exception e)
-            {
-                Log.Error(e, "Split media group failed");
             }
         });
 
@@ -959,13 +913,12 @@ public class MainViewModel : ViewModelBase
     }
 
     public Interaction<FilePickerOpenOptions?, IReadOnlyList<IStorageFile>?> ShowOpenFileDialog { get; }
-    public ReactiveCommand<object, Unit> SlideSplitFromHere { get; }
     /// <summary>The app-wide marked slides, exposed so the slide context menu (in HandsLiftedApp.Controls, which cannot see Core) can bind its headers and visibility through the window's DataContext.</summary>
     public SlideMarks SlideMarks => SlideMarks.Instance;
 
     /// <summary>
     /// A slide block's slides are shared by every playlist that uses it. Adding to one from a playlist (hover "+",
-    /// dropped files) and splitting it open the block's editor instead. The slide menu's delete, duplicate, hide and
+    /// dropped files) opens the block's editor instead. The slide menu's delete, duplicate, hide and
     /// change media act on the block directly (<see cref="SlideBlockEdits"/>).
     /// </summary>
     internal static void OpenBlockEditorInstead(SlideBlockItemInstance instance, int selectItemIndex = -1)
@@ -986,7 +939,6 @@ public class MainViewModel : ViewModelBase
     public ReactiveCommand<object, Unit> ToggleSlideHiddenCommand { get; }
 
     /// <summary>Splits the slide's media group in two, the second starting at that slide. Parameter: (slide, group).</summary>
-    public ReactiveCommand<object, Unit> SplitGroupFromHereCommand { get; }
 
     private PlaylistInstance _playlist = new();
 
