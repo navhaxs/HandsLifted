@@ -21,6 +21,8 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Core;
+using HandsLiftedApp.Core.Controls;
+using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Undo;
@@ -30,6 +32,7 @@ using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
+using HandsLiftedApp.Data.SlideTheme;
 using Material.Icons;
 using Material.Icons.Avalonia;
 using ReactiveUI;
@@ -145,7 +148,102 @@ namespace HandsLiftedApp.Controls
 
         private void ItemBorder_OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            ((Border)sender).Classes.Add("fade-in");
+            var border = (Border)sender!;
+            border.Classes.Add("fade-in");
+            SetupDesignDrop(border);
+        }
+
+        // ---- a design dragged from the gallery ----
+
+        // what is showing a design overlay
+        private readonly List<Control> _designTargets = new();
+
+        // The whole item block takes the drag: its header as well as its slides.
+        private void SetupDesignDrop(Border border)
+        {
+            foreach (var routedEvent in new[]
+                     {
+                         DragDrop.DragEnterEvent, DragDrop.DragOverEvent, DragDrop.DragLeaveEvent, DragDrop.DropEvent
+                     })
+            {
+                // the border may be attached again: removing first subscribes once
+                border.RemoveHandler(routedEvent, OnItemDrag);
+                border.AddHandler(routedEvent, OnItemDrag);
+            }
+        }
+
+        private void OnItemDrag(object? sender, DragEventArgs e)
+        {
+            var border = (Border)sender!;
+            var path = ((e.Source as Visual)?.GetSelfAndVisualAncestors() ?? Enumerable.Empty<Visual>())
+                .TakeWhile(v => v != border)
+                .ToList();
+
+            if (e.DataTransfer.TryGetValue(DesignDragData.Format) is not { } dragged)
+            {
+                // drops are allowed on the whole block for designs: the rest stays refused outside the slides
+                if (!path.Any(v => v is Grid { Name: "DropContainer" })) e.DragEffects = DragDropEffects.None;
+                return;
+            }
+
+            e.Handled = true;
+            if (e.RoutedEvent == DragDrop.DragLeaveEvent)
+            {
+                ShowDesignOverlays(Array.Empty<Control>(), "");
+                return;
+            }
+
+            var playlist = Globals.Instance.MainViewModel.Playlist;
+            var theme = playlist.Designs.FirstOrDefault(t => t.Id == dragged.ThemeId);
+            var item = border.DataContext as Item;
+            var (plan, targets) = theme != null && item != null
+                ? PlanDesignDrop(theme, item, border, path)
+                : default;
+
+            if (plan == null)
+            {
+                ShowDesignOverlays(Array.Empty<Control>(), "");
+                e.DragEffects = DragDropEffects.None;
+                return;
+            }
+
+            e.DragEffects &= DragDropEffects.Copy;
+            if (e.RoutedEvent == DragDrop.DropEvent)
+            {
+                ShowDesignOverlays(Array.Empty<Control>(), "");
+                DesignDropApply.Execute(playlist, item!, theme!, plan);
+                return;
+            }
+
+            ShowDesignOverlays(targets!, plan.Text);
+        }
+
+        // What a drop here would do, and what to draw it over. A group takes a design on its header (every slide) or
+        // on a thumbnail (that slide, or the marked ones); any other item anywhere in its block.
+        private static (DesignDropPlan? Plan, Control[]? Targets) PlanDesignDrop(BaseSlideTheme theme, Item item,
+            Border border, IReadOnlyList<Visual> path)
+        {
+            if (item is not MediaGroupItemInstance group || path.Any(v => v is Grid { Name: "ItemHeaderArea" }))
+                return (DesignDrop.Plan(theme, item), new Control[] { border });
+
+            if (path.OfType<ListBoxItem>().FirstOrDefault() is not { DataContext: CustomSlide slide } thumbnail
+                || thumbnail.FindAncestorOfType<ListBoxWithoutKey>() is not { } list)
+                return default;
+
+            var marked = SlideMarks.Instance.Resolve(slide, group).OfType<CustomSlide>().ToList();
+            var plan = DesignDrop.Plan(theme, group, slide, marked);
+            return (plan, plan?.Slides.Select(s => list.ContainerFromItem(s)).OfType<Control>().ToArray());
+        }
+
+        private void ShowDesignOverlays(IReadOnlyList<Control> targets, string text)
+        {
+            foreach (var old in _designTargets.Except(targets)) DesignDropOverlay.Clear(old);
+            _designTargets.Clear();
+            foreach (var target in targets)
+            {
+                DesignDropOverlay.Show(target, text);
+                _designTargets.Add(target);
+            }
         }
 
         private int FindItemIndexOf(Grid dropContainer, DragEventArgs e)
@@ -249,8 +347,11 @@ namespace HandsLiftedApp.Controls
                 lastAdornerElement = target;
             }
 
+            // A design is the item block's business (OnItemDrag): these handlers leave it alone.
             void DragOver(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                     e.DragEffects = e.DragEffects & DragDropEffects.Move;
                 else
@@ -273,11 +374,15 @@ namespace HandsLiftedApp.Controls
 
             void DragLeave(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 ClearAdorner();
             }
 
             async void Drop(object? sender, DragEventArgs e)
             {
+                if (e.DataTransfer.Contains(DesignDragData.Format)) return;
+
                 if (e.Source is Control c && c.Name == "MoveTarget")
                     e.DragEffects = e.DragEffects & DragDropEffects.Move;
                 else

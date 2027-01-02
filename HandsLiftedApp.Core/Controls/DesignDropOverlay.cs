@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace HandsLiftedApp.Core.Controls;
 
@@ -103,7 +104,9 @@ public static class DesignDropOverlay
 
         protected override Size ArrangeOverride(Size finalSize)
         {
-            _tint.Arrange(new Rect(finalSize));
+            // the layer does not clip (for the label), so a tall target's tint is kept to what is on screen
+            var visible = VisiblePart(finalSize);
+            _tint.Arrange(visible);
 
             var label = _label.DesiredSize;
             // the layer's own bounds may be empty: what is on screen is the window
@@ -111,11 +114,24 @@ public static class DesignDropOverlay
             var origin = (window == null ? null : _target.TranslatePoint(default, window)) ?? default;
             // centred, but never off the left of the window, nor out of sight on a tall target
             var x = Math.Max((finalSize.Width - label.Width) / 2, -origin.X);
-            var top = Math.Max(0, -origin.Y);
-            var bottom = Math.Min(finalSize.Height, (window?.ClientSize.Height ?? double.MaxValue) - origin.Y);
-            var y = (top + Math.Max(top, bottom) - label.Height) / 2;
+            var y = visible.Center.Y - label.Height / 2;
             _label.Arrange(new Rect(new Point(x, y), label));
             return finalSize;
+        }
+
+        // The part of the target not cut off by a scroll view or the window, in its own coordinates.
+        private Rect VisiblePart(Size size)
+        {
+            var visible = new Rect(size);
+            foreach (var ancestor in _target.GetVisualAncestors())
+            {
+                if (ancestor is not TopLevel && !ancestor.ClipToBounds) continue;
+                var bounds = ancestor is TopLevel window ? window.ClientSize : ancestor.Bounds.Size;
+                if (ancestor.TransformToVisual(_target) is { } transform)
+                    visible = visible.Intersect(new Rect(bounds).TransformToAABB(transform));
+            }
+
+            return visible;
         }
     }
 }
