@@ -171,7 +171,7 @@ Layout: one horizontal `ScrollViewer`, left aligned; per non-empty type (`ThemeP
   - `Gallery_HasNoUndoButtons`.
   - `Fab_AddsAScriptureDesign_AndScrollsItIntoView` (`FindFlyoutMenuItem("Scripture design")`, `ClickInPopup`); the playlist stack can undo.
   - `Gallery_FollowsRenameAndTypeChange`.
-  - `DoubleClick_OpensDesignerOnThatDesign` (port the window assertions of the old test: maximized, right list selection, editor visible and refits).
+  - `DoubleClick_OpensDesignerOnThatDesign`, and Enter on a focused tile does the same (port the window assertions of the old test: maximized, right list selection, editor visible and refits).
   - `ContextMenu_Remove_RefusesADefault`.
   - Keep `Panel_KeepsTheLogoAndCaptionsTabs`.
 - [ ] **Step 2:** `tools\test.ps1 -Project UiTests -Filter DesignerPanel` → FAIL.
