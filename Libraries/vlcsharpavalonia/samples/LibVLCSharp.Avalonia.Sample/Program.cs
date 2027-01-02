@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using AvaloniaUI.DiagnosticsSupport;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 
 namespace LibVLCSharp.Avalonia.Sample
 {

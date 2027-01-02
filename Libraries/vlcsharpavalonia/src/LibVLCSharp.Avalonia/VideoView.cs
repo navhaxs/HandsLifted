@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Primitives.Reactive.Concurrency;
 using LibVLCSharp.Shared;
 using System;
 using System.Reactive.Linq;

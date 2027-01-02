@@ -1,6 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using HandsLiftedApp.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Reactive.Disposables;
 using System.Linq;
@@ -47,7 +47,7 @@ namespace HandsLiftedApp.Data.Slides
 
             Theme = ResolveTheme(parentSongItem?.Design ?? Guid.Empty, parentSongItem?.HasMotionBackground ?? false);
 
-            _outliving.Add(parentSongItem?.WhenAnyValue(x => x.Design)
+            _outliving.Add(parentSongItem is null ? Disposable.Empty : parentSongItem.WhenAnyValue(x => x.Design)
                 .Weakly()
                 .Skip(1)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -59,7 +59,7 @@ namespace HandsLiftedApp.Data.Slides
 
             // Motion background presence flips which playlist default applies when Design is
             // unset (Guid.Empty), so this must re-resolve Theme, not just re-render.
-            _outliving.Add(parentSongItem?.WhenAnyValue(x => x.ResolvedMotionBackgroundVideoPath)
+            _outliving.Add(parentSongItem is null ? Disposable.Empty : parentSongItem.WhenAnyValue(x => x.ResolvedMotionBackgroundVideoPath)
                 .Weakly()
                 .Skip(1)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -99,7 +99,7 @@ namespace HandsLiftedApp.Data.Slides
 
             this.WhenAnyValue(x => x.Theme)
                 .Select(t => t?.WhenAnyPropertyChanged().Weakly() ?? Observable.Never<BaseSlideTheme?>())
-                .Switch()
+                .SwitchLatest()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => RequestRender());
 

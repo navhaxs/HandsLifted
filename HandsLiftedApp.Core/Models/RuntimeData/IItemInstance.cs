@@ -4,11 +4,15 @@ using System.ComponentModel;
 using Avalonia.Media.Imaging;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData
 {
-    public interface IItemInstance
+    /// <remarks>
+    /// Notifies, because PlaylistInstance observes the live item through this interface (ActiveSlide,
+    /// SelectedSlideIndex, Slides). ReactiveUI's generated observation (25+) goes by the declared type.
+    /// </remarks>
+    public interface IItemInstance : INotifyPropertyChanged
     {
         public PlaylistInstance? ParentPlaylist { get; set; }
         public int SelectedSlideIndex { get; set; }

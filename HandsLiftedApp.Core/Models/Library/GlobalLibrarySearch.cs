@@ -9,7 +9,7 @@ using System.Reactive.Subjects;
 using System.Threading.Tasks;
 using HandsLiftedApp.Comparer;
 using HandsLiftedApp.Core.Utils;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Models.Library
@@ -188,7 +188,7 @@ namespace HandsLiftedApp.Core.Models.Library
         public IObservable<Unit> ObserveChanges() => _librariesReplaced
             .StartWith(Unit.Default)
             .Select(_ => LibraryChanges(_libraries()))
-            .Switch()
+            .SwitchLatest()
             .Merge(_scanned);
 
         private static IObservable<Unit> LibraryChanges(IReadOnlyList<Library> libraries)

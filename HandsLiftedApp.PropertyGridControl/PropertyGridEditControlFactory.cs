@@ -2,7 +2,7 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Layout;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.PropertyGridControl
 {

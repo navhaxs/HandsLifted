@@ -24,9 +24,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.Reactive" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Skia" />
-    <PackageReference Include="ReactiveUI.Avalonia" />
     <PackageReference Include="NDILibDotNetCoreBase" />
     <PackageReference Include="Serilog" />
   </ItemGroup>

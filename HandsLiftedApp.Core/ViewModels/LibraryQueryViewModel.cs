@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Data;
 using HandsLiftedApp.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.ViewModels
 {

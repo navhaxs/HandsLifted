@@ -5,6 +5,11 @@
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
+    <!-- ImplicitUsings is off here, so the ReactiveUI packages add none of their global usings. -->
+    <ItemGroup>
+        <Using Include="ReactiveUI.Binding.Reactive" />
+    </ItemGroup>
+
     <ItemGroup>
       <AvaloniaXaml Remove="Assets\AddItemFlyoutResourceDictionary.axaml" />
     </ItemGroup>
@@ -12,7 +17,8 @@
 
     <ItemGroup>
         <PackageReference Include="Avalonia" />
-        <PackageReference Include="ReactiveUI.Avalonia" />
+        <PackageReference Include="DynamicData" />
+        <PackageReference Include="ReactiveUI.Avalonia.Reactive" />
         <PackageReference Include="Avalonia.Themes.Fluent" />
         <PackageReference Include="Avalonia.Fonts.Inter" />
         <!--Condition below is needed to remove AvaloniaUI.DiagnosticsSupport package from build output in Release configuration.-->

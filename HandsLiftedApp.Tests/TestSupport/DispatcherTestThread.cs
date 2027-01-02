@@ -80,7 +80,7 @@ internal static class DispatcherTestThread
             {
                 SynchronizationContext.SetSynchronizationContext(new QueueSynchronizationContext(Queue));
                 Avalonia.Skia.SkiaPlatform.Initialize();
-                ReactiveUI.Builder.RxAppBuilder.CreateReactiveUIBuilder().WithPlatformServices().BuildApp();
+                ReactiveUI.Reactive.Builder.RxAppBuilder.CreateReactiveUIBuilder().WithPlatformServices().BuildApp();
 
                 // Use the app's own main-thread scheduler (posts to Dispatcher.UIThread, which is bound to this
                 // thread just below, and which tests drain with Dispatcher.UIThread.RunJobs()), as the app and
@@ -94,7 +94,7 @@ internal static class DispatcherTestThread
                 // RunJobs(), so tests that wait for derived properties (CustomSlideTextLayoutTests,
                 // InlineTextEditorTests, TextElementAlignmentTests) fail deterministically.
                 // Must be set before any ReactiveObject that uses MainThreadScheduler is constructed.
-                ReactiveUI.RxSchedulers.MainThreadScheduler = ReactiveUI.Avalonia.AvaloniaScheduler.Instance;
+                ReactiveUI.Reactive.RxSchedulers.MainThreadScheduler = HandsLiftedApp.Core.Utils.ImmediateAvaloniaScheduler.Instance;
 
                 // Dispatcher.UIThread is lazily constructed on whichever thread first accesses it -
                 // SkiaPlatform.Initialize() only registers render services, it does not itself touch

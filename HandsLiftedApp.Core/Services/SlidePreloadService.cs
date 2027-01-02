@@ -5,7 +5,7 @@ using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using HandsLiftedApp.Rendering;
 
 namespace HandsLiftedApp.Core.Services;

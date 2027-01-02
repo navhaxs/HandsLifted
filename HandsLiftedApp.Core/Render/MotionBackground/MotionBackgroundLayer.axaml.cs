@@ -2,7 +2,7 @@ using System;
 using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Avalonia.Threading;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Data.Models.Items;

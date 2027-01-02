@@ -2,7 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Primitives.Reactive.Concurrency;
 using Avalonia.Rendering.SceneGraph;
 using System;
 using System.Collections.Generic;

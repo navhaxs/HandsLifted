@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using Avalonia.Controls;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.ViewModels
 {

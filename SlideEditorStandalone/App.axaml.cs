@@ -1,12 +1,10 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.ViewModels.Editor;
 using HandsLiftedApp.Core.Views;
-using HandsLiftedApp.Data.Data.Models.Slides;
-using ReactiveUI;
 
 namespace SlideEditorStandalone;
 
@@ -16,8 +14,6 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
     }
-    
-    public const string APP_STATE_FILEPATH = "appstate.xml";
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -25,12 +21,6 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            RxSuspension.SuspensionHost.CreateNewAppState = () => new CustomSlide();
-            RxSuspension.SuspensionHost.SetupDefaultSuspendResume(
-                new XmlSuspensionDriver<CustomSlide>(APP_STATE_FILEPATH));
-
-            // Load the saved view model state.
-            CustomSlide data = RxSuspension.SuspensionHost.GetAppState<CustomSlide>();
 
             // PlaylistInstance x = Globals.Instance.MainViewModel.Playlist;
             // var window = new SongEditorWindow() { DataContext = new SongEditorViewModel(new SongItemInstance(x), x) };

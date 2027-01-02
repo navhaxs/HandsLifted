@@ -9,7 +9,7 @@ using HandsLiftedApp.XTransitioningContentControl;
 using LibMpv.Client;
 using LibMpv.Context;
 using LibMpv.Context.MVVM;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System.Threading;
 using Serilog;
 

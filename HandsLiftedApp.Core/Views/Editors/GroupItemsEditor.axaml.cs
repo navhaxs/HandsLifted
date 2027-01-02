@@ -13,7 +13,7 @@ using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Views.Editors
@@ -30,16 +30,7 @@ namespace HandsLiftedApp.Core.Views.Editors
             if (Design.IsDesignMode)
                 return;
 
-            // When the window is activated, registers a handler for the ShowOpenFileDialog interaction.
-            // this.WhenActivated(d => d(ViewModel.ShowOpenFileDialog.RegisterHandler(ShowOpenFileDialog)));
             this.DataContextChanged += GroupItemsEditorWindow_DataContextChanged;
-        }
-
-        private async Task ShowOpenFileDialog(InteractionContext<Unit, string[]?> interaction)
-        {
-            // var dialog = new OpenFileDialog() { AllowMultiple = true }; // TODO Pass as flag
-            // var fileNames = await dialog.ShowAsync(this);
-            // interaction.SetOutput(fileNames);
         }
 
         private void GroupItemsEditorWindow_DataContextChanged(object? sender, EventArgs e)

@@ -13,6 +13,11 @@
     <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
       <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
+    <!-- ImplicitUsings is off here, so the ReactiveUI packages add none of their global usings. -->
+    <ItemGroup>
+        <Using Include="ReactiveUI.Binding.Reactive" />
+    </ItemGroup>
+
     <ItemGroup>
         <None Remove="Assets\avalonia-logo.ico"/>
     </ItemGroup>
@@ -48,7 +53,8 @@
         <PackageReference Include="Avalonia.Controls.ColorPicker"/>
         <PackageReference Include="PanAndZoom" />
         <PackageReference Include="Avalonia.Markup.Xaml.Loader" />
-        <PackageReference Include="ReactiveUI.Avalonia"/>
+        <PackageReference Include="DynamicData" />
+        <PackageReference Include="ReactiveUI.Avalonia.Reactive"/>
         <PackageReference Include="Avalonia.Themes.Fluent"/>
         <PackageReference Include="Avalonia.Fonts.Inter"/>
         <!--Condition below is needed to remove AvaloniaUI.DiagnosticsSupport package from build output in Release configuration.-->

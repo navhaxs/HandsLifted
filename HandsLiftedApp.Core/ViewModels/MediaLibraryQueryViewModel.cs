@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using HandsLiftedApp.Comparer;
 using HandsLiftedApp.Core.Models.Library;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.ViewModels

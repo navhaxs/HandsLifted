@@ -13,7 +13,7 @@ using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Tests.ViewModels;
 
@@ -44,7 +44,7 @@ public class SlideMenuCommandsTests
     private static ReadOnlyCollection<object> Param(Slide slide, MediaGroupItemInstance g) =>
         new(new object[] { slide, g });
 
-    private static async Task Run(ReactiveUI.ReactiveCommand<object, System.Reactive.Unit> command, object parameter) =>
+    private static async Task Run(ReactiveUI.Reactive.ReactiveCommand<object, System.Reactive.Unit> command, object parameter) =>
         await command.Execute(parameter).FirstAsync();
 
     [TestMethod]

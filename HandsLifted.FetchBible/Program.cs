@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 using System;
 
 namespace HandsLifted.FetchBible

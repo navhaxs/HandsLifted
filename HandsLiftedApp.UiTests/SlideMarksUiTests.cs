@@ -12,7 +12,7 @@ using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.UiTests.Support;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.UiTests;
 

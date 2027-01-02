@@ -13,7 +13,7 @@
     <ItemGroup>
       <PackageReference Include="Avalonia" />
       <PackageReference Include="Avalonia.Desktop" />
-      <PackageReference Include="ReactiveUI.Avalonia" />
+      <PackageReference Include="ReactiveUI.Avalonia.Reactive" />
       <PackageReference Include="Material.Icons.Avalonia" />
       <PackageReference Include="Avalonia.Controls.WebView" />
     </ItemGroup>

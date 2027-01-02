@@ -4,7 +4,7 @@ using System.Reactive.Linq;
 using System.Threading;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Rendering;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Services

@@ -9,9 +9,13 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Using Include="ReactiveUI.Binding.Reactive" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Desktop" />
-        <PackageReference Include="ReactiveUI.Avalonia" />
+        <PackageReference Include="ReactiveUI.Avalonia.Reactive" />
         <PackageReference Include="Avalonia.Themes.Fluent" />
         <!--Condition below is needed to remove AvaloniaUI.DiagnosticsSupport package from build output in Release configuration.-->
         <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="AvaloniaUI.DiagnosticsSupport" />

@@ -8,7 +8,7 @@ using TextAlignment = HandsLiftedApp.Data.Data.Models.Types.SlideTextAlignment;
 using VerticalAlignment = HandsLiftedApp.Data.Data.Models.Types.SlideVerticalAlignment;
 using FontWeight = HandsLiftedApp.Data.Data.Models.Types.SlideFontWeight;
 using Newtonsoft.Json;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Data.Models.SlideElement
 {

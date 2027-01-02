@@ -65,7 +65,7 @@ namespace HandsLiftedApp.Core.Utils
                 && !RelativeFilePathResolver.IsUnderDirectory(Path.GetFullPath(mediaLibraryPath), Path.GetFullPath(filePath)))
             {
                 var relativeDir = Path.GetRelativePath(Path.GetFullPath(mediaLibraryPath), Path.GetDirectoryName(result) ?? "");
-                ReactiveUI.MessageBus.Current.SendMessage(new Models.UI.ToastMessage
+                ReactiveUI.Reactive.MessageBus.Current.SendMessage(new Models.UI.ToastMessage
                 {
                     Text = $"Copied \"{Path.GetFileName(filePath)}\" into the Media Library ({relativeDir})",
                     DurationMs = 4000

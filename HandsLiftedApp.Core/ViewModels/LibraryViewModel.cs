@@ -22,7 +22,7 @@ using HandsLiftedApp.Core.Views.Editors.Song;
 using HandsLiftedApp.Models.PlaylistActions;
 using HandsLiftedApp.Models.UI;
 using HandsLiftedApp.Utils;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;

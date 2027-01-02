@@ -1,9 +1,9 @@
 ﻿using Avalonia.Collections;
 using Avalonia.Controls;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Primitives.Reactive.Concurrency;
 using Avalonia.Threading;
 using LibVLCSharp.Shared;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Collections;
 using System.IO;

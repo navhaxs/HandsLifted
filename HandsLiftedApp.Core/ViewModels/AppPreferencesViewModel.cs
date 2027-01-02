@@ -8,7 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Utils;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.ViewModels

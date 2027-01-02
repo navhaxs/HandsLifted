@@ -3,7 +3,7 @@ using HandsLiftedApp.Data;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Importer.PowerPointLib;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using System;
 using System.Collections.Generic;

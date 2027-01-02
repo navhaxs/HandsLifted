@@ -4,9 +4,14 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <!-- UI-free: no Avalonia here (checked by HandsLiftedApp.Tests DataProjectIsUiFreeTests). Plain ReactiveUI (no UI framework) keeps the models reactive. -->
+    <!-- UI-free: no Avalonia here (checked by HandsLiftedApp.Tests DataProjectIsUiFreeTests). ReactiveUI.Reactive (no UI framework) keeps the models reactive. -->
+    <!-- ImplicitUsings is off here, so the ReactiveUI packages add none of their global usings. -->
     <ItemGroup>
-        <PackageReference Include="ReactiveUI" />
+        <Using Include="ReactiveUI.Binding.Reactive" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ReactiveUI.Reactive" />
         <PackageReference Include="Newtonsoft.Json" />
     </ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using HandsLiftedApp.Data.Slides;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
@@ -8,6 +9,13 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         public BlankItemInstance(PlaylistInstance parentPlaylist)
         {
             ParentPlaylist = parentPlaylist;
+        }
+
+        // A blank item never changes, so there is nothing to raise.
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add { }
+            remove { }
         }
 
         public PlaylistInstance ParentPlaylist { get; set; }

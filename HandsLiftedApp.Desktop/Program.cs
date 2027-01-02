@@ -3,7 +3,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Rendering.Composition;
 using HandsLiftedApp.Core;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Desktop;

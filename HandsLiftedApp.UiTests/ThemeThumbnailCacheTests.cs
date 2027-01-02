@@ -4,7 +4,7 @@ using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.UiTests.Support;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.UiTests;
 
@@ -75,11 +75,11 @@ public class ThemeThumbnailCacheTests
         Assert.IsTrue(ThemeThumbnailCache.IsRelevantChange(""));
     }
 
-    /// <remarks>Reflects on ReactiveUI's <c>ReactiveObject.PropertyChangedHandler</c> field: expect to adjust it on a ReactiveUI upgrade.</remarks>
+    /// <remarks>Reflects on ReactiveUI's <c>ReactiveObject._propertyChangedHandler</c> field: expect to adjust it on a ReactiveUI upgrade.</remarks>
     private static int PropertyChangedHandlerCount(object target)
     {
-        var field = typeof(ReactiveObject).GetField("PropertyChangedHandler", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
-                    ?? throw new AssertFailedException("ReactiveObject no longer has a PropertyChangedHandler field to count handlers on");
+        var field = typeof(ReactiveObject).GetField("_propertyChangedHandler", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                    ?? throw new AssertFailedException("ReactiveObject no longer has a _propertyChangedHandler field to count handlers on");
         return (field.GetValue(target) as MulticastDelegate)?.GetInvocationList().Length ?? 0;
     }
 

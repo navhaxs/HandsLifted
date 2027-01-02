@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data.SlideTheme;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Controls;
 

@@ -1,6 +1,6 @@
 using TextAlignment = HandsLiftedApp.Data.Data.Models.Types.SlideTextAlignment;
 using FontStyle = HandsLiftedApp.Data.Data.Models.Types.SlideFontStyle;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Linq;
 using System.Reactive.Linq;

@@ -15,7 +15,7 @@ using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Data.Models;
 using HandsLiftedApp.Extensions;
 using HandsLiftedApp.Models.UI;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Rect = Avalonia.Rect;
 
 namespace HandsLiftedApp.Core.Views

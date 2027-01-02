@@ -14,7 +14,7 @@ using HandsLiftedApp.Core.ViewModels.AddItem.Pages;
 using HandsLiftedApp.Core.Views.Editors;
 using HandsLiftedApp.Importer.GoogleSlides;
 using HandsLiftedApp.Models.PlaylistActions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views.AddItem.Pages
 {

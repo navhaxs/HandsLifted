@@ -2,7 +2,7 @@ using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Services.RemoteControl;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Tests.Services.RemoteControl;
 

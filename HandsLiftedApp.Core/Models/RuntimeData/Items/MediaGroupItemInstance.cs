@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reactive.Linq;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 {

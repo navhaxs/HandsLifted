@@ -1,5 +1,5 @@
 using HandsLiftedApp.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Data.Slides
 {

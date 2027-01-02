@@ -10,7 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 using HandsLiftedApp.Controls;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.UI;
@@ -21,7 +21,7 @@ using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Models.UI;
 using HandsLiftedApp.Utils;
 using HandsLiftedApp.Views.App;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Views;

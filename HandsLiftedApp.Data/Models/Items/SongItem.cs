@@ -1,6 +1,6 @@
 using HandsLiftedApp.Data.Data.Models.Types;
 using HandsLiftedApp.Utils;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;

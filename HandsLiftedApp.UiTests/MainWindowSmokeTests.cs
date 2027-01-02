@@ -45,7 +45,7 @@ public class MainWindowSmokeTests
         {
             var window = UiTestHelpers.OpenMainWindow();
 
-            ReactiveUI.MessageBus.Current.SendMessage(new HandsLiftedApp.Core.Models.UI.ToastMessage { Text = "Playlist saved" });
+            ReactiveUI.Reactive.MessageBus.Current.SendMessage(new HandsLiftedApp.Core.Models.UI.ToastMessage { Text = "Playlist saved" });
             UiTestHelpers.Settle();
 
             var text = window.FindByText<TextBlock>("Playlist saved");

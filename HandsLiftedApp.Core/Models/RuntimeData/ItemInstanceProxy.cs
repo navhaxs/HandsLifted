@@ -2,7 +2,7 @@
 using System.Linq;
 using HandsLiftedApp.Data;
 using HandsLiftedApp.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData
 {

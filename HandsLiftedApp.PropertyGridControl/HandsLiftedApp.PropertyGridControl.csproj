@@ -9,7 +9,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" />
-    <PackageReference Include="ReactiveUI.Avalonia" />
+    <PackageReference Include="ReactiveUI.Avalonia.Reactive" />
   </ItemGroup>
 
   <ItemGroup>

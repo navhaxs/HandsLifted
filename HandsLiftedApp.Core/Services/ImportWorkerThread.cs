@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Threading;
 using ConcurrentPriorityQueue.Core;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Services

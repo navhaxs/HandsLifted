@@ -17,7 +17,7 @@ using HandsLiftedApp.Core.Views.Confirmation;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Importer.OnlineSongLyrics;
 using HandsLiftedApp.Models.UI;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using Window = Avalonia.Controls.Window;
 
@@ -235,29 +235,6 @@ namespace HandsLiftedApp.Core.Views.Editors
                         memoryStream.WriteTo(stream);
                     }
                 }
-            }
-        }
-
-        private async Task ShowOpenFileDialog(InteractionContext<Unit, string[]?> interaction)
-        {
-            try
-            {
-                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-                {
-                    AllowMultiple = true
-                });
-
-                var fileNames = files.Select(f => f.TryGetLocalPath())
-                    .Where(p => !string.IsNullOrEmpty(p))
-                    .Select(p => p!)
-                    .ToArray();
-
-                interaction.SetOutput(fileNames);
-            }
-            catch (Exception e)
-            {
-                Log.Error(e, "Error showing open file dialog");
-                interaction.SetOutput(null);
             }
         }
 

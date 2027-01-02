@@ -3,7 +3,7 @@ using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.UiTests.Support;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.UiTests;
 

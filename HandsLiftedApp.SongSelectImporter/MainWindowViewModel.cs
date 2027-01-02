@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Reactive;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using WebViewControl;
 
 namespace HandsLiftedApp.SongSelectImporter {

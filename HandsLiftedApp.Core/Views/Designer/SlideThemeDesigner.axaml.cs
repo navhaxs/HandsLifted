@@ -12,7 +12,7 @@ using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

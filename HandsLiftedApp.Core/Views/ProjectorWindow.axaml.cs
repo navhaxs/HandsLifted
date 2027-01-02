@@ -25,7 +25,7 @@ using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Extensions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using HandsLiftedApp.Rendering;
 

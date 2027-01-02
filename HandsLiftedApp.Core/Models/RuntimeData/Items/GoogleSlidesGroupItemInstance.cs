@@ -9,7 +9,7 @@ using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Utils;
 using NaturalSort.Extension;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using System;
 using System.Collections.Generic;

@@ -150,7 +150,7 @@ C:\VisionScreens Data\avares:\HandsLiftedApp.Core\Assets\DefaultTheme\logo-defau
 
 ---
 
-## Avalonia 12 API traps (the app is on Avalonia 12.1.1; full history in `AVALONIA_12_UPGRADE_NOTES.md`)
+## Avalonia 12 API traps (the app is on Avalonia 12.2.2; full history in `AVALONIA_12_UPGRADE_NOTES.md`)
 
 Version lives in `Directory.Build.props` (`AvaloniaVersion`). Before bumping, check the third-party package floors listed in the upgrade notes. Things that compile in older Avalonia/blog-post code but not here:
 
@@ -158,7 +158,7 @@ Version lives in `Directory.Build.props` (`AvaloniaVersion`). Before bumping, ch
 - **Drag and drop** uses `DataTransfer` / `DataTransferItem` / `DataFormat` (`DataObject`, `DataFormats` are error-stubs); `DragDrop.DoDragDropAsync` needs the original `PointerPressedEventArgs`, not a later `PointerMoved` one.
 - **Compiled bindings are stricter:** a view with `{Binding ...}` needs `x:DataType` (or `x:CompileBindings="False"`).
 - Renamed or removed: `Window.SystemDecorations` -> `WindowDecorations` (also as an AXAML attribute), `ExtendClientAreaChromeHints` (removed), `PlacementMode` -> `Placement` on `Popup`/`ContextMenu`, `RadioButton.Checked`/`Unchecked` -> `IsCheckedChanged`, `OpenFileDialog` -> `StorageProvider.OpenFilePickerAsync`, `ItemContainerGenerator.IndexFromContainer/ContainerFromIndex` -> same methods on `ItemsControl`, `GotFocusEventArgs` -> `FocusChangedEventArgs`, clipboard `GetTextAsync` -> `TryGetTextAsync`.
-- Package/namespace renames: `ReactiveUI.Avalonia` (namespace `ReactiveUI.Avalonia`, `UseReactiveUI(_ => { })`), `Xaml.Behaviors.*` (the C# namespaces did **not** change, only the `assembly=` in AXAML xmlns), `PanAndZoom`. `DisposeWith` now needs `System.Reactive.Disposables.Fluent`.
+- Package/namespace renames: `ReactiveUI.Avalonia.Reactive` (namespace `ReactiveUI.Avalonia.Reactive`, `UseReactiveUI(_ => { })`; see "ReactiveUI 29" below), `Xaml.Behaviors.*` (the C# namespaces did **not** change, only the `assembly=` in AXAML xmlns), `PanAndZoom`. `DisposeWith` now needs `System.Reactive.Disposables.Fluent`.
 - Windows draw their own chrome (`WindowDrawnDecorations`); custom title bars mark interactive regions with `WindowDecorationProperties.ElementRole="DecorationsElement"`.
 - A full non-incremental build after a merge is the only reliable check: errors surface in waves as each project first compiles.
 
@@ -184,9 +184,16 @@ Give a graceful fallback (e.g. a non-modal `.Show()`) for the `parentWindow == n
 
 If you add code that opens a dialog/window from inside a flyout or context menu, **you must actually click through it in a running app** (or have someone who can) before considering the task done — this class of bug produces zero compiler errors, zero test failures, and zero exceptions; the button just does nothing.
 
-### ReactiveUI's no-selector `WhenAnyValue` caps at 7 properties
+### ReactiveUI 29 (`ReactiveUI.Reactive`)
 
-`this.WhenAnyValue(a, b, c, d, e, f, g)` (7 property expressions, no trailing selector) compiles; adding an 8th argument in the same no-selector form did not on ReactiveUI 20.1.1. The project is now on ReactiveUI 23.2.28 (the Avalonia 12 upgrade forced it) and this cap has **not been re-verified** on 23.x — the selector form below is safe either way. Note also `RxApp.MainThreadScheduler` became `RxSchedulers.MainThreadScheduler` in 23.x. Once you need to watch an 8th (or more) property in one subscription, add an explicit selector: `this.WhenAnyValue(a, b, c, d, e, f, g, h, (_1,_2,_3,_4,_5,_6,_7,_8) => Unit.Default)` — the selector-based overloads go higher. A no-op `Unit.Default` selector doesn't change the underlying combine-latest firing semantics; it only changes what the (usually discarded) emitted value is.
+The app uses `ReactiveUI.Reactive` 29 and `ReactiveUI.Avalonia.Reactive`, not the plain `ReactiveUI` packages (those drop System.Reactive). Never reference both families. `ReactiveObject`, `ReactiveCommand`, `MessageBus` and `RxSchedulers` are in `ReactiveUI.Reactive`.
+
+- **`WhenAny*`, `ToProperty`, `ObservableAsPropertyHelper` and `Interaction` are source-generated** (`ReactiveUI.Binding.Reactive`). A project with `ImplicitUsings` off needs `<Using Include="ReactiveUI.Binding.Reactive" />`; `HandsLiftedApp.Rendering` stays free of ReactiveUI.
+- **The generator reads declared types, not runtime objects.** Every step of an observed path must be declared as a type that notifies (e.g. `IItemInstance : INotifyPropertyChanged`), or it reads once or throws at run time. `Directory.Build.props` makes the generator's warnings errors; fix the declared type, don't silence them.
+- `x?.WhenAnyValue(...)` and a parenthesised lambda (`(x => x.A)`) can't be generated (error RXUIBIND021): test for null separately and drop the brackets.
+- A bare `.Switch()` is ambiguous: use `.SwitchLatest()` (`Core/Utils`).
+- **The main-thread scheduler is `ImmediateAvaloniaScheduler`** (`Core/Utils`), set in `App.OnFrameworkInitializationCompleted` and `DispatcherTestThread`. Don't replace it with the package's `AvaloniaScheduler`, which posts even from the UI thread: a moved or replaced slide must be live before the next statement runs.
+- `RxSchedulers.MainThreadScheduler`, not `RxApp.MainThreadScheduler`.
 
 ### Element-name path bindings don't track intermediate object changes
 
@@ -221,7 +228,7 @@ private void SyncEditorToSelection()
 var innerChanges = outer
     .WhenAnyValue(o => o.InnerObject)
     .Select(inner => inner?.Changed.Select(_ => Unit.Default) ?? Observable.Never<Unit>())
-    .Switch();
+    .SwitchLatest();
 ```
 
 ---
@@ -299,7 +306,7 @@ Boots the real `App` + real windows with `Avalonia.Headless` (real Skia renderin
 - One `Application` and dispatcher serve the whole run (`AvaloniaTestIsolationLevel.PerAssembly`). Don't go back to per-test: it resets `Dispatcher.UIThread` between tests and a background thread of the app can claim it ("a different thread owns it"). Never post to the dispatcher in a tight loop: nothing discards the queue.
 - **Debounce with `Debouncer`** (`Core/Utils`), not DebounceThrottle's `DebounceDispatcher` (package removed): it silently drops a call made while its previous action is running.
 - **Unit tests don't render slides** (`SlideRenderQueue.RendersSlides = false`, set for the whole of `HandsLiftedApp.Tests`): a test that needs background renders turns it on and restores it. Pixel behaviour belongs in the golden and UI tests.
-- **`tools\test.ps1` builds once and runs the batches side by side** (`-Parallel`, default 4), so tests must not share files or folders across classes, and waits need generous upper bounds.
+- **`tools\test.ps1` builds once and runs the batches side by side** (`-Parallel`, default 4), so tests must not share files or folders across classes, and waits need generous upper bounds. With `-Repeat`, add `-Parallel 1`: repeats of the screenshot tests fight over the PNG files.
 - **Memory builds up in testhost** (rendered slides; many GB for a whole suite), so `tools\test.ps1` runs UiTests and `HandsLiftedApp.Tests` in batches of classes; testhost kills itself over 3 GB. A plain `dotnet test` or a full run from the IDE hits that limit.
 - **Slides and items must not be kept alive by what outlives them** (themes, the playlist, the parent song item): subscribe with `.Weakly()` (`Core/Utils/WeakObservable.cs`) and hold the returned subscription. A `WeakReference` inside a lambda is not enough: lambdas of one method share a closure. `SlideLeakTests` checks this.
 - **Async test bodies:** `HeadlessSession.Run(async () => ...)` now pumps the dispatcher like `RunAsync` (it used to bind to `Dispatch<Task>(Func<T>)` and return after the first `await`, so assertions after it could never fail: two `DevToolsApiTests` were silently false-green that way). Wait for async UI work with a bounded poll, not a single `Settle()` or a fixed sleep.
@@ -346,7 +353,7 @@ Raw: `curl http://127.0.0.1:9333/` lists every endpoint; POST ones need `-X POST
 
 ## `HandsLiftedApp.Data` is Avalonia-free (so the web/WASM host can share it)
 
-`HandsLiftedApp.Data` references only `ReactiveUI` (plain, not `ReactiveUI.Avalonia`) and `Newtonsoft.Json`. Check with `dotnet list HandsLiftedApp.Data package --include-transitive` (no Avalonia); `DataTypeParityTests.DataProject_HasNoAvaloniaReference` also fails if Data's assembly references Avalonia. Never add an Avalonia type, `Design.IsDesignMode`, `Bitmap` or `IPageTransition` to a Data model: put it on the Core runtime instance instead (e.g. `VideoSlideInstance.PageTransition`).
+`HandsLiftedApp.Data` references only `ReactiveUI.Reactive` (not `ReactiveUI.Avalonia.Reactive`) and `Newtonsoft.Json`. Check with `dotnet list HandsLiftedApp.Data package --include-transitive` (no Avalonia); `DataTypeParityTests.DataProject_HasNoAvaloniaReference` also fails if Data's assembly references Avalonia. Never add an Avalonia type, `Design.IsDesignMode`, `Bitmap` or `IPageTransition` to a Data model: put it on the Core runtime instance instead (e.g. `VideoSlideInstance.PageTransition`).
 
 - **Data owns its value types** (`HandsLiftedApp.Data.Data.Models.Types`): `ArgbColor` (uint ARGB, `Parse`/`ToString` mirror Avalonia's colour names and `#aarrggbb`), `SlideFontWeight`, `SlideFontStyle`, `SlideTextAlignment`, `SlideVerticalAlignment` (same names and numbers as Avalonia's, so saved XML/JSON text is unchanged; pinned by `DataTypePinningTests` / `DataTypeParityTests`). `XmlColor`, `XmlFontWeight`, `XmlFontFamily` wrap them. `default(ArgbColor)` is NOT transparent: use `ArgbColor.Transparent`.
 - **Model properties** are `TextArgb`, `BackgroundArgb`, `DropShadowArgb`, `ForegroundArgb`, `ItemGroupArgb`, `FontFamilyAsText`. The old `*AvaloniaColour` / `FontFamilyAsAvalonia` views are gone.

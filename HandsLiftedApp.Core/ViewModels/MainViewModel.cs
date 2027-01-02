@@ -32,7 +32,7 @@ using HandsLiftedApp.Data.Data.Models.Slides;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Data.SlideTheme;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using Item = HandsLiftedApp.Data.Models.Items.Item;
 
@@ -395,7 +395,7 @@ public class MainViewModel : ViewModelBase
             .Select(playlist => Observable.FromEventPattern(
                 handler => playlist.Changed += handler,
                 handler => playlist.Changed -= handler))
-            .Switch()
+            .SwitchLatest()
             .Throttle(TimeSpan.FromMilliseconds(DIRTY_REFRESH_DEBOUNCE_MS), RxSchedulers.MainThreadScheduler)
             .Subscribe(_ => Playlist.DirtyTracker.Refresh());
 
@@ -405,7 +405,7 @@ public class MainViewModel : ViewModelBase
             .Select(playlist => Observable.FromEventPattern(
                 handler => playlist.Changed += handler,
                 handler => playlist.Changed -= handler))
-            .Switch()
+            .SwitchLatest()
             .Throttle(TimeSpan.FromSeconds(AUTOSAVE_CHANGE_DEBOUNCE_SECONDS), RxSchedulers.MainThreadScheduler)
             .Subscribe(_ => AutoSaveInBackground("change"));
 

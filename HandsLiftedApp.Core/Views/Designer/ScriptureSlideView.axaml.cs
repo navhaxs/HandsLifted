@@ -7,7 +7,8 @@ using Avalonia.Controls;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using HandsLiftedApp.Core.Utils;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views.Designer;
 
@@ -50,7 +51,7 @@ public partial class ScriptureSlideView : UserControl
         var themePropertyChanges = slide
             .WhenAnyValue(s => s.Theme)
             .Select(t => t?.Changed.Select(_ => Unit.Default) ?? Observable.Never<Unit>())
-            .Switch();
+            .SwitchLatest();
 
         // In preview mode, RebuildSpec below WRITES slide.Lines each time it runs (from a fresh
         // Paginate call), so this subscription must NOT also watch Lines - doing so would re-fire

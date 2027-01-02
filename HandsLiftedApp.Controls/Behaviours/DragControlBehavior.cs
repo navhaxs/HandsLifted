@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Extensions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Linq;
 

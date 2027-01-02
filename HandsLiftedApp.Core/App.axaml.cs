@@ -8,9 +8,11 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using HandsLiftedApp.Core.Services;
+using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Core.ViewModels;
 using Newtonsoft.Json;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core;
@@ -114,7 +116,11 @@ public partial class App : Application
         {
             return;
         }
-        
+
+        // UseReactiveUI installed a scheduler that always posts (see ImmediateAvaloniaScheduler). Replace it before
+        // anything captures it.
+        RxSchedulers.MainThreadScheduler = ImmediateAvaloniaScheduler.Instance;
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;

@@ -1,7 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData
 {

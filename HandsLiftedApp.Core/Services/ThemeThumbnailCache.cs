@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Media.Imaging;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.SlideTheme;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Services;

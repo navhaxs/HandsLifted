@@ -12,7 +12,7 @@ using HandsLiftedApp.Comparer;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models.Library.Config;
 using HandsLiftedApp.Models.PlaylistActions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Models.Library

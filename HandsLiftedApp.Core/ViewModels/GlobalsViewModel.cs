@@ -1,6 +1,6 @@
 ﻿using System.Reactive.Linq;
 using Avalonia.Media.Imaging;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.ViewModels
 {

@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using HandsLiftedApp.Importer.OnlineSongLyrics.Clipboard;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Importer.OnlineSongLyrics
 {

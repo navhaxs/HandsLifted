@@ -6,7 +6,7 @@ using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Importer.PowerPointLib;
 using HandsLiftedApp.Utils;
 using NaturalSort.Extension;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using System;
 using System.Collections.Generic;

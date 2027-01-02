@@ -7,9 +7,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 using HandsLiftedApp.Core.ViewModels.AddItem;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Views

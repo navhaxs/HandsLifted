@@ -1,7 +1,7 @@
 ﻿using Avalonia.Threading;
 using DynamicData.Binding;
 using LibMpv.Client;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 
 namespace Avalonia.Controls.LibMpv;

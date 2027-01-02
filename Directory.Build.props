@@ -1,8 +1,10 @@
 <Project>
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <AvaloniaVersion>12.1.1</AvaloniaVersion>
+    <AvaloniaVersion>12.2.2</AvaloniaVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- A binding path the ReactiveUI generator cannot follow reads once or throws: fail the build. -->
+    <WarningsAsErrors>$(WarningsAsErrors);RXUIBIND003;RXUIBIND006;RXUIBIND010;RXUIBIND012;RXUIBIND013;RXUIBIND015;RXUIBIND016</WarningsAsErrors>
     <AppCopyright>© Jeremy Wong 2015-2027</AppCopyright>
   </PropertyGroup>
 </Project>

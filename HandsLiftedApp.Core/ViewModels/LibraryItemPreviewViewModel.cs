@@ -1,6 +1,6 @@
 ﻿using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.ViewModels
 {

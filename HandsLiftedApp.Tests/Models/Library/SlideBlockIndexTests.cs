@@ -58,8 +58,21 @@ namespace HandsLiftedApp.Tests.Models.Library
 
         private static SlideBlockItem ParseFile(string path)
         {
-            using var stream = File.OpenRead(path);
-            return (SlideBlockItem)new XmlSerializer(typeof(SlideBlockItem)).Deserialize(stream)!;
+            using var reader = new StringReader(SharedFile.ReadAllText(path));
+            return (SlideBlockItem)new XmlSerializer(typeof(SlideBlockItem)).Deserialize(reader)!;
+        }
+
+        /// <summary>For polling a save in progress: -1 while the file is only partly written.</summary>
+        private static int SavedItemCount(string path)
+        {
+            try
+            {
+                return ParseFile(path).Items.Count;
+            }
+            catch (InvalidOperationException)
+            {
+                return -1;
+            }
         }
 
         private static bool WaitFor(Func<bool> condition, int timeoutMs = 5000)
@@ -165,7 +178,7 @@ namespace HandsLiftedApp.Tests.Models.Library
 
             block.Items.Add(new MediaGroupItem.SlideItem());
             Assert.AreEqual(2, changed.Count, "an in-place slide edit is announced too");
-            Assert.IsTrue(WaitFor(() => ParseFile(file).Items.Count == 1), "added slide was not written through");
+            Assert.IsTrue(WaitFor(() => SavedItemCount(file) == 1), "added slide was not written through");
         }
 
         [TestMethod]

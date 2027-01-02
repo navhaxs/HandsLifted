@@ -5,7 +5,7 @@ using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Utils;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Reactive.Linq;
 using HandsLiftedApp.Core.Models.Thumbnail;

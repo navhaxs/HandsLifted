@@ -14,7 +14,7 @@ using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.SlideTheme;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using HandsLiftedApp.Core.Utils;
 using LibMpv.Thumbnailing;
 using Serilog;
@@ -44,7 +44,7 @@ namespace HandsLiftedApp.Data.Slides
             Log.Verbose("Creating slide instance");
             Theme = ResolveTheme(parentSongItem?.Design ?? Guid.Empty, parentSongItem?.HasMotionBackground ?? false);
 
-            _outliving.Add(parentSongItem?.WhenAnyValue(x => x.Design)
+            _outliving.Add(parentSongItem is null ? Disposable.Empty : parentSongItem.WhenAnyValue(x => x.Design)
                 .Weakly()
                 .Skip(1)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -57,7 +57,7 @@ namespace HandsLiftedApp.Data.Slides
             // Motion background presence flips which playlist default applies when Design is
             // unset (Guid.Empty), so this must re-resolve Theme, not just re-render (this
             // subscription previously only re-rendered).
-            _outliving.Add(parentSongItem?.WhenAnyValue(x => x.ResolvedMotionBackgroundVideoPath)
+            _outliving.Add(parentSongItem is null ? Disposable.Empty : parentSongItem.WhenAnyValue(x => x.ResolvedMotionBackgroundVideoPath)
                 .Weakly()
                 .Skip(1)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -97,7 +97,7 @@ namespace HandsLiftedApp.Data.Slides
 
             this.WhenAnyValue(x => x.Theme)
                 .Select(t => t?.WhenAnyPropertyChanged().Weakly() ?? Observable.Never<BaseSlideTheme?>())
-                .Switch()
+                .SwitchLatest()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ => RequestRender());
 

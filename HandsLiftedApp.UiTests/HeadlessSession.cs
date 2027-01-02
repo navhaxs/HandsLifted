@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using HandsLiftedApp.Core;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 
 namespace HandsLiftedApp.UiTests;
 

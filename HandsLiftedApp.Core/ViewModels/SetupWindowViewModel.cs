@@ -10,7 +10,7 @@ using HandsLiftedApp.Core.Models.Library.Config;
 using HandsLiftedApp.Core.Views.Setup;
 using HandsLiftedApp.Extensions;
 using HandsLiftedApp.Utils;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.ViewModels
 {

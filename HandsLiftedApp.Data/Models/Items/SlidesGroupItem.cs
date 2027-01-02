@@ -1,5 +1,5 @@
 ﻿using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Xml.Serialization;
 using HandsLiftedApp.Data.Data.Models.Items;

@@ -8,7 +8,7 @@ using Avalonia.Threading;
 using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.ViewModels.AddItem.Pages;
 using HandsLiftedApp.Models.PlaylistActions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views.AddItem.Pages
 {

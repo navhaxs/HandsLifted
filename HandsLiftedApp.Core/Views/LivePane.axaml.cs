@@ -11,7 +11,7 @@ using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Data.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using System;
 using System.Linq;

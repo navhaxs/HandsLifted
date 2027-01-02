@@ -8,7 +8,7 @@ using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Views.Editors;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Models.PlaylistActions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views.LibraryView
 {

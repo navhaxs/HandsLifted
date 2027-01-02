@@ -1,10 +1,10 @@
-﻿using System.Reactive;
+﻿using System;
+using System.Reactive;
 using System.Reactive.Disposables;
-using System.Reactive.Disposables.Fluent;
 using System.Windows.Input;
 using HandsLiftedApp.Core.ViewModels.AddItem.Pages;
 using HandsLiftedApp.Core.ViewModels.Search;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.ViewModels.AddItem
 {
@@ -57,12 +57,11 @@ namespace HandsLiftedApp.Core.ViewModels.AddItem
             Page = new StartViewModel(this);
             
             Activator = new ViewModelActivator();
-            this.WhenActivated((CompositeDisposable disposables) =>
+            this.WhenActivated((Action<IDisposable> register) =>
             {
                 /* handle activation */
-                Disposable
-                    .Create(() => { /* handle deactivation */ })
-                    .DisposeWith(disposables);
+                var deactivation = Disposable.Create(() => { /* handle deactivation */ });
+                register(deactivation);
             });
             
             // The ShowOpenFileDialog interaction requests the UI to show the file open dialog.

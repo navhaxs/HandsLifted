@@ -18,7 +18,7 @@ using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Importer.Scripture;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using HandsLiftedApp.Rendering;
 
@@ -102,7 +102,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             // range — no need to re-read and re-parse the book from disk.
             this.WhenAnyValue(x => x.ResolvedDesignTheme)
                 .Select(t => t?.WhenAnyPropertyChanged().Weakly() ?? Observable.Never<BaseSlideTheme?>())
-                .Switch()
+                .SwitchLatest()
                 .Subscribe(_2 => _themeChangeDebounce.Debounce(() => RepaginateFromCache(true)));
 
             // ReactiveUI's no-selector WhenAnyValue only goes up to 7 properties; an 8th property

@@ -9,7 +9,7 @@ using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Core.Views.Setup;
 using HandsLiftedApp.Views.Editor;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using System;
 using HandsLiftedApp.Core.Utils;

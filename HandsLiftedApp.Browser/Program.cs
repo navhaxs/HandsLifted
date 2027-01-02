@@ -2,7 +2,7 @@
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Browser;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 using BrowserTest;
 
 [assembly: SupportedOSPlatform("browser")]

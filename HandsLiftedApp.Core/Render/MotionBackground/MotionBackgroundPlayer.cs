@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using HandsLiftedApp.Core.Services;
 using LibMpv.Client;
-using ReactiveUI.Avalonia;
+using HandsLiftedApp.Core.Utils;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Render.MotionBackground;
@@ -37,7 +37,7 @@ public sealed class MotionBackgroundPlayer : IDisposable
     public MotionBackgroundPlayer(Func<TimeSpan, Action, IDisposable>? schedule = null, Action<Action>? post = null)
     {
         _schedule = schedule ?? ((delay, action) =>
-            Observable.Timer(delay).ObserveOn(AvaloniaScheduler.Instance).Subscribe(_ => action()));
+            Observable.Timer(delay).ObserveOn(ImmediateAvaloniaScheduler.Instance).Subscribe(_ => action()));
         _post = post ?? (action => Dispatcher.UIThread.Post(action));
     }
 

@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Models.PlaylistActions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views
 {

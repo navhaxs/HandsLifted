@@ -5,7 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Extensions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using System;
 using System.Diagnostics;

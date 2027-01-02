@@ -4,7 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Data.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views.ItemEditDock
 {

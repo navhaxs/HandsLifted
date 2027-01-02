@@ -28,7 +28,7 @@ using HandsLiftedApp.Extensions;
 using HandsLiftedApp.Models.PlaylistActions;
 using HandsLiftedApp.Models.UI;
 using HandsLiftedApp.Utils;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Models
@@ -74,7 +74,7 @@ namespace HandsLiftedApp.Core.Models
             // the previous item. SelectedItemIndex is only ever set from the UI thread already, so
             // dropping the hop is safe.
             _selectedItem = this.WhenAnyValue(
-                    (x => x.SelectedItemIndex),
+                    x => x.SelectedItemIndex,
                     (int selectedIndex) =>
                     {
                         if (selectedIndex != -1)
@@ -96,7 +96,7 @@ namespace HandsLiftedApp.Core.Models
             });
 
             _selectedItemAsIItemInstance = this.WhenAnyValue(
-                    (x => x.SelectedItemIndex),
+                    x => x.SelectedItemIndex,
                     (int selectedIndex) =>
                     {
                         if (selectedIndex != -1)

@@ -6,7 +6,7 @@ using System.Reactive.Linq;
 using Avalonia.Controls;
 using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.Models.Library.Config;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.ViewModels.AddItem.Pages
 {

@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Models.PlaylistActions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -39,7 +39,8 @@ namespace HandsLiftedApp.Core.Controls
             AddButton.PointerEntered += (object? sender, PointerEventArgs e) => { AddButtonTooltip.IsVisible = true; };
             AddButton.PointerExited += (object? sender, PointerEventArgs e) => { AddButtonTooltip.IsVisible = false; };
 
-            Globals.Instance?.MainViewModel?.Playlist?.WhenAnyValue(x => x.ActiveItemInsertIndex)
+            if (Globals.Instance?.MainViewModel?.Playlist is { } playlist)
+                playlist.WhenAnyValue(x => x.ActiveItemInsertIndex)
                 .Subscribe((int? x) =>
                 {
                     if (ItemInsertIndex == x && x != null)

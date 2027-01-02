@@ -8,7 +8,7 @@ using HandsLiftedApp.Core.Render.Skia;
 using HandsLiftedApp.Core.Render.Skia.Builders;
 using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Tests.TestSupport;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using SkiaSharp;
 using HandsLiftedApp.Rendering;
 
@@ -68,11 +68,11 @@ public class ThemePreviewSpecBuilderTests
     });
 
     /// <summary>Number of handlers currently attached to the object's INotifyPropertyChanged.PropertyChanged event.</summary>
-    /// <remarks>Reflects on ReactiveUI's <c>ReactiveObject.PropertyChangedHandler</c> field: expect to adjust it on a ReactiveUI upgrade.</remarks>
+    /// <remarks>Reflects on ReactiveUI's <c>ReactiveObject._propertyChangedHandler</c> field: expect to adjust it on a ReactiveUI upgrade.</remarks>
     private static int PropertyChangedHandlerCount(object target)
     {
-        var field = typeof(ReactiveObject).GetField("PropertyChangedHandler", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
-                    ?? throw new AssertFailedException("ReactiveObject no longer has a PropertyChangedHandler field to count handlers on");
+        var field = typeof(ReactiveObject).GetField("_propertyChangedHandler", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                    ?? throw new AssertFailedException("ReactiveObject no longer has a _propertyChangedHandler field to count handlers on");
         return (field.GetValue(target) as MulticastDelegate)?.GetInvocationList().Length ?? 0;
     }
 

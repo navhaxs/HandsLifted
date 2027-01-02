@@ -8,7 +8,7 @@ using HandsLiftedApp.Behaviours;
 using HandsLiftedApp.Controls.Messages;
 using HandsLiftedApp.Models.PlaylistActions;
 using HandsLiftedApp.Models.UI;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using System;
 using System.Collections.Generic;
 using System.Linq;

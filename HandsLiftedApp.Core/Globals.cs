@@ -10,7 +10,7 @@ using HandsLiftedApp.Core.Utils;
 using HandsLiftedApp.Core.ViewModels;
 using LibMpv.Client;
 using Newtonsoft.Json;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core

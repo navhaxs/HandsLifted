@@ -8,7 +8,7 @@ using Avalonia.Platform.Storage;
 using HandsLiftedApp.Models.PlaylistActions;
 using HandsLiftedApp.Core.Models.Library;
 using HandsLiftedApp.Core.ViewModels;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views.LibraryView
 {

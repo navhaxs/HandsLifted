@@ -8,7 +8,7 @@
 	
   <ItemGroup>
     <PackageReference Include="Avalonia" />
-    <PackageReference Include="ReactiveUI.Avalonia" />
+    <PackageReference Include="System.Reactive" />
     <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="BmpSharp" />
   </ItemGroup>

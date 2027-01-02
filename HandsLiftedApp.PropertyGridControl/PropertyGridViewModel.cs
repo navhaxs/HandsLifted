@@ -1,4 +1,4 @@
-﻿using ReactiveUI;
+﻿using ReactiveUI.Reactive;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;

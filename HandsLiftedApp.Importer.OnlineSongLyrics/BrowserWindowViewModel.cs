@@ -1,7 +1,7 @@
 using System.Reactive;
 using System.Reactive.Linq;
 using Avalonia.Controls;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Importer.OnlineSongLyrics
 {

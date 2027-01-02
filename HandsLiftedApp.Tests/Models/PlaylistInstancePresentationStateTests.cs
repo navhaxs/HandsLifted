@@ -5,7 +5,7 @@ using HandsLiftedApp.Core.Models.AppState;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Tests.TestSupport;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Tests.Models;
 

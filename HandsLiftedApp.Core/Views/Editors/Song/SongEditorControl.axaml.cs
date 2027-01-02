@@ -9,7 +9,7 @@ using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.ViewModels.Editor;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Importer.OnlineSongLyrics;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 
 namespace HandsLiftedApp.Core.Views.Editors.Song

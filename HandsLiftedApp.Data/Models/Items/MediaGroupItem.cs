@@ -6,7 +6,7 @@ using System.IO;
 using System.Xml.Serialization;
 using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.Data.Models.Slides;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Data.Models.Items
 {

@@ -16,7 +16,7 @@ using HandsLiftedApp.Data.SlideTheme;
 using HandsLiftedApp.Data.Slides;
 using HandsLiftedApp.Core.Utils;
 using LibMpv.Thumbnailing;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Serilog;
 using ShellThumbs;
 using SkiaSharp;
@@ -343,7 +343,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
             // Design repoints to a different theme entirely.
             this.WhenAnyValue(x => x.ResolvedDesignTheme)
                 .Select(theme => theme?.Changed.Weakly().Select(_ => Unit.Default) ?? Observable.Never<Unit>())
-                .Switch()
+                .SwitchLatest()
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowMotionBackgroundVideoButton)));
 
             // An item with no explicit Design rides the playlist/app default song themes, so the

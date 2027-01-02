@@ -22,7 +22,7 @@ using HandsLiftedApp.Core.Models.UI;
 using HandsLiftedApp.Core.Services.GoogleSignIn;
 using HandsLiftedApp.Core.ViewModels;
 using HandsLiftedApp.Importer.OnlineSongLyrics;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Views.Setup
 {

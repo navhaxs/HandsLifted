@@ -2,7 +2,7 @@
 using System.IO;
 using System.Linq;
 using System.Reactive.Linq;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace PowerPointConverterSampleApp
 {
@@ -39,8 +39,8 @@ namespace PowerPointConverterSampleApp
             this.WhenAnyValue(x => x.FilePath)
                 .Select(s => s != null && SUPPORTED_POWERPOINT.Any(x => s.ToLower().EndsWith(x)))
                 .ToProperty(this, x => x.IsPPTX, out _isPptx);
-            this.WhenAnyValue(x => x.ProgressValue, x => x.Status)
-                .Select(x => x is { Item1: 0, Item2: ApplicationState.Busy })
+            this.WhenAnyValue(x => x.ProgressValue, x => x.Status,
+                    (progress, status) => progress == 0 && status == ApplicationState.Busy)
                 .ToProperty(this, x => x.ProgressIsIndeterminate, out _progressIsIndeterminate);
             this.WhenAnyValue(x => x.FilePath)
                 .Select(x => x != null ? Path.GetFileName(x) : null)

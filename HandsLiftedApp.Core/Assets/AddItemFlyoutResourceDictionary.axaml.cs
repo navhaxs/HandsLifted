@@ -9,7 +9,7 @@ using HandsLiftedApp.Core.Controls;
 using HandsLiftedApp.Core.Views;
 using HandsLiftedApp.Data.Models.Items;
 using HandsLiftedApp.Extensions;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using HandsLiftedApp.Core.ViewModels.AddItem.Pages;

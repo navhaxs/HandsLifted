@@ -4,7 +4,8 @@ using System.Collections.Specialized;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
-using ReactiveUI;
+using HandsLiftedApp.Core.Utils;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Models.Library
 {
@@ -60,7 +61,7 @@ namespace HandsLiftedApp.Core.Models.Library
             return terms
                 .CombineLatest(indexChanges, listChanges, (term, _, _) => term)
                 .Select(term => Observable.FromAsync(ct => Task.Run(() => Run(libraries, term), ct)))
-                .Switch();
+                .SwitchLatest();
         }
     }
 }

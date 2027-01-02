@@ -3,7 +3,7 @@ using System.Reactive.Disposables;
 using HandsLiftedApp.Core.Undo;
 using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.Models.Items;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 {

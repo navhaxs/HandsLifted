@@ -1,6 +1,6 @@
 using System;
 using System.Xml.Serialization;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Data.Models.Items
 {

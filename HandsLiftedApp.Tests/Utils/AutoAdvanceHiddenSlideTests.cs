@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using HandsLiftedApp.Core.Models;
 using HandsLiftedApp.Core.Models.RuntimeData;
@@ -17,6 +18,12 @@ public class AutoAdvanceHiddenSlideTests
         public int SelectedSlideIndex { get; set; }
         public Slide ActiveSlide => Slides[SelectedSlideIndex];
         public ObservableCollection<Slide> Slides { get; } = new();
+
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add { }
+            remove { }
+        }
     }
 
     /// <summary>"x" = visible, "h" = hidden.</summary>

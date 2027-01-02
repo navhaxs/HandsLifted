@@ -1,6 +1,6 @@
 ﻿using Avalonia;
 using System;
-using ReactiveUI.Avalonia;
+using ReactiveUI.Avalonia.Reactive;
 
 namespace SlideEditorStandalone;
 

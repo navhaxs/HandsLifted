@@ -1,7 +1,7 @@
 ﻿using HandsLiftedApp.Data.Slides;
 using System.Xml.Serialization;
 using System;
-using ReactiveUI;
+using ReactiveUI.Reactive;
 
 namespace HandsLiftedApp.Data.Models.Slides
 {
