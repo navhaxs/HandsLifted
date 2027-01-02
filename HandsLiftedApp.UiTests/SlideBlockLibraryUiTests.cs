@@ -88,6 +88,55 @@ public class SlideBlockLibraryUiTests
     });
 
     [TestMethod]
+    public Task PreviewSizeSlider_ResizesTheSlideThumbnails() => HeadlessSession.Run(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "SlideBlockLibUi_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var window = UiTestHelpers.OpenMainWindow();
+            var library = NewLibrary(dir);
+            WriteBlock(library, "Confession");
+            var vm = new LibraryQueryViewModel(new List<Library> { library });
+            var view = new LibraryQueryView { DataContext = vm };
+            window.Content = view;
+            Assert.IsTrue(WaitFor(() => vm.SearchResults?.Any() == true), "the block never listed");
+            vm.SelectedLibraryItem = vm.SearchResults!.First();
+            Assert.IsTrue(WaitFor(() => vm.SelectedSlideBlock != null), "the preview never resolved the block");
+            UiTestHelpers.Settle();
+
+            var preview = view.GetVisualDescendants().OfType<SlideBlockPreview>().First();
+            var slider = preview.GetVisualDescendants().OfType<HandsLiftedApp.Controls.ThumbnailSizeSlider>().Single();
+            var thumb = preview.GetVisualDescendants()
+                .OfType<HandsLiftedApp.Core.Render.CustomSlide.CustomSlideThumbnail>().First();
+            var preferences = Globals.Instance.AppPreferences;
+            var original = preferences.SlideBlockPreviewSizeMultiplier;
+            try
+            {
+                slider.Value = 80;
+                UiTestHelpers.Settle();
+                Assert.AreEqual(64, thumb.Bounds.Height, 0.5, "default size changed");
+
+                slider.Value = 150;
+                UiTestHelpers.Settle();
+                Assert.AreEqual(150, preferences.SlideBlockPreviewSizeMultiplier, "the size is not saved");
+                Assert.AreEqual(120, thumb.Bounds.Height, 0.5, "the thumbnail did not grow");
+
+                WaitFor(() => thumb.Source != null, 3000);
+                window.Screenshot("slide-block-library-large-preview");
+            }
+            finally
+            {
+                preferences.SlideBlockPreviewSizeMultiplier = original;
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    });
+
+    [TestMethod]
     public Task NewSlideBlock_CreatesFile_ListsIt_AndOpensEditor() => HeadlessSession.Run(() =>
     {
         var dir = Path.Combine(Path.GetTempPath(), "SlideBlockLibUi_" + Guid.NewGuid().ToString("N"));

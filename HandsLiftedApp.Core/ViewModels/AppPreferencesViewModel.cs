@@ -334,6 +334,15 @@ namespace HandsLiftedApp.Core.ViewModels
             set => this.RaiseAndSetIfChanged(ref _mediaLibraryThumbnailSizeMultiplier, value);
         }
 
+        // Slide thumbnail height in the slide block library's preview pane; 100 = 80 high.
+        private double _slideBlockPreviewSizeMultiplier = 80;
+        [DataMember]
+        public double SlideBlockPreviewSizeMultiplier
+        {
+            get => _slideBlockPreviewSizeMultiplier;
+            set => this.RaiseAndSetIfChanged(ref _slideBlockPreviewSizeMultiplier, value);
+        }
+
         private double _mainNavPaneWidth = 260;
         [DataMember]
         public double MainNavPaneWidth

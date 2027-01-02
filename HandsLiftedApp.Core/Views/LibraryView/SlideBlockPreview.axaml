@@ -5,13 +5,20 @@
     x:Class="HandsLiftedApp.Core.Views.LibraryView.SlideBlockPreview"
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
+    xmlns:app="clr-namespace:HandsLiftedApp.Core"
     xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
     xmlns:common="clr-namespace:HandsLiftedApp.Common;assembly=HandsLiftedApp.Common"
+    xmlns:controls="clr-namespace:HandsLiftedApp.Controls"
+    xmlns:converters="using:HandsLiftedApp.Converters"
     xmlns:customSlide="clr-namespace:HandsLiftedApp.Core.Render.CustomSlide"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:items="clr-namespace:HandsLiftedApp.Data.Models.Items;assembly=HandsLiftedApp.Data"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <converters:PercentageScaleConverter x:Key="PercentageScaleConverter" />
+    </UserControl.Resources>
+
     <DockPanel>
         <StackPanel
             DockPanel.Dock="Bottom"
@@ -32,6 +39,11 @@
                 VerticalAlignment="Bottom"
                 x:Name="AddToPlaylistButton" />
         </StackPanel>
+        <controls:ThumbnailSizeSlider
+            DockPanel.Dock="Top"
+            HorizontalAlignment="Right"
+            Margin="6,0"
+            Value="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.SlideBlockPreviewSizeMultiplier}" />
         <ScrollViewer>
             <StackPanel>
                 <TextBlock
@@ -53,7 +65,9 @@
                     <ItemsControl.ItemTemplate>
                         <common:MyTemplateSelector>
                             <DataTemplate x:DataType="items:MediaGroupItem+MediaItem" x:Key="MediaItem">
-                                <Viewbox Height="64" Margin="2">
+                                <Viewbox
+                                    Height="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.SlideBlockPreviewSizeMultiplier, Converter={StaticResource PercentageScaleConverter}, ConverterParameter=80}"
+                                    Margin="2">
                                     <Grid Background="Black" Height="720" Width="1280">
                                         <Image
                                             HorizontalAlignment="Stretch"
@@ -66,9 +80,9 @@
                             <DataTemplate x:DataType="items:MediaGroupItem+SlideItem" x:Key="SlideItem">
                                 <customSlide:CustomSlideThumbnail
                                     DataContext="{Binding SlideData}"
-                                    Height="64"
+                                    Height="{Binding Source={x:Static app:Globals.Instance}, Path=AppPreferences.SlideBlockPreviewSizeMultiplier, Converter={StaticResource PercentageScaleConverter}, ConverterParameter=80}"
                                     Margin="2"
-                                    RenderWidth="256" />
+                                    RenderWidth="384" />
                             </DataTemplate>
                         </common:MyTemplateSelector>
                     </ItemsControl.ItemTemplate>
