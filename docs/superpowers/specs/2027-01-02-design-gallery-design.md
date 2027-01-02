@@ -18,7 +18,7 @@ in the designer window.
    that the preview is playing.
 4. One floating "+" button, bottom right, whose menu chooses the kind of design to create.
 5. Drag a design onto the playlist outline or the centre slides view to put it on a song, a scripture reading, a Slide
-   Block or one Slide Block slide.
+   Block, a media group or one custom slide in either.
 6. The overlay shown while dragging says **Link** or **Apply**, whichever will happen.
 7. No undo/redo buttons in the panel.
 
@@ -26,12 +26,11 @@ in the designer window.
 
 - The designer window (`SlideDesignerWindow` / `SlideThemeDesigner`) keeps its layout, vertical list, settings and
   its own undo/redo buttons.
-- No new kind of link: Slide Blocks still get a one-off copy of a layout.
-- No designs on ordinary (non-Slide Block) media groups. They have no "Apply layout" today **(my call)**.
+- No new kind of link: Slide Blocks and media groups still get a one-off copy of a layout.
 - No unlinking by drag; the existing theme pickers do that.
 - No designs on PDF, PowerPoint, Google Slides, online-video, image or video content.
 - Choosing a specific layout at drop time. "Apply layout" in the Slide Block editor window still does that; the main
-  window has no such menu and does not gain one.
+  window has no such menu and does not gain one, and media group editors do not gain it either **(my call)**.
 - Reordering designs in the gallery.
 
 ## Anti-goals
@@ -39,6 +38,13 @@ in the designer window.
 - A drop that silently does something other than what the overlay said.
 - A drop that breaks the existing drags (slides, files, playlist reordering).
 - Dragging that changes what is live other than by the theme change itself.
+
+## Media groups
+
+An ordinary media group (a group embedded in the playlist, holding pictures, videos and custom slides) is treated
+as a Slide Block, except that it lives in the playlist: a change to it affects that playlist only. Everything below
+that says "Slide Block" includes it. Only its custom slides can take a design. PDF, PowerPoint and Google Slides
+groups are not included.
 
 ## Approaches
 
@@ -80,8 +86,8 @@ in-process data format of its own; there was no real alternative.
 |---|---|---|---|---|---|
 | Song item | yes | yes | no | link | Link "X" to song |
 | Scripture item | yes | no | yes | link | Link "X" to scripture |
-| Slide Block, whole | yes | yes | yes | copy | Apply "X" to N slides |
-| One custom slide in a Slide Block | yes | yes | yes | copy | Apply "X" to slide |
+| Slide Block or media group, whole | yes | yes | yes | copy | Apply "X" to N slides |
+| One custom slide in either | yes | yes | yes | copy | Apply "X" to slide |
 | Anything else | no | no | no | - | no-drop cursor |
 
 - One shared, UI-free rule decides, for a design and a target, whether it is accepted, the effect, the verb, and the
@@ -106,7 +112,7 @@ in-process data format of its own; there was no real alternative.
 - **Link** sets the item's `Design`. A song's theme lives on the library song, so every playlist using the song
   changes, as with the theme picker today.
 - **Apply** copies the layout once (`SlideThemeApply` / `SlideThemeApplier`). A Slide Block is shared, so every
-  playlist using it changes. The media-library rule for layout pictures and its error message apply as today.
+  playlist using it changes; a media group changes in this playlist only. The media-library rule for layout pictures and its error message apply as today.
 - Every drop is exactly one undo step. Thumbnails update straight away.
 - **Live output follows today's behaviour for a theme or slide edit** **(my call)**: a drop adds no new path that
   pushes the live slide. Where the edit happens in place, the projector, NDI and previews keep the old look until the
@@ -128,6 +134,9 @@ in-process data format of its own; there was no real alternative.
   history with `ExternalSlideEdit`); undo steps must survive items being rebuilt; non-`Focusable` rules and popup
   traps for flyouts; no slide instances for previews.
 - Design drags use their own data format, so existing file, text and slide drop handlers ignore them.
+
+- Applying a layout to a media group from the playlist is new: its undo step goes on the playlist's history and must
+  still work after the group has been deleted and restored (see "Items are found again by UUID" in CLAUDE.md).
 
 ## Testing
 
