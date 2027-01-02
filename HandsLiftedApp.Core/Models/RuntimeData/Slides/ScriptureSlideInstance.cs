@@ -1,5 +1,5 @@
+using HandsLiftedApp.Core.Utils;
 using Avalonia.Media.Imaging;
-using DebounceThrottle;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models.RuntimeData;
 using HandsLiftedApp.Core.Models.RuntimeData.Items;
@@ -20,7 +20,7 @@ namespace HandsLiftedApp.Data.Slides
 {
     public class ScriptureSlideInstance : ScriptureSlide, ISlideInstance, IRenderable
     {
-        private readonly DebounceDispatcher debounceDispatcher = new(200);
+        private readonly Debouncer debounceDispatcher = new(200);
 
         public ScriptureSlideInstance(ScriptureItem? parentScriptureItem, string id, string? text = null, string? label = null)
             : base(parentScriptureItem, id)

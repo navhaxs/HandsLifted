@@ -1,3 +1,4 @@
+using HandsLiftedApp.Tests.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -160,7 +161,7 @@ namespace HandsLiftedApp.Tests.Models.Library
             block.Title = "After";
 
             CollectionAssert.AreEqual(new[] { block.UUID }, changed);
-            Assert.IsTrue(WaitFor(() => File.ReadAllText(file).Contains("After")), "debounced save never landed");
+            Assert.IsTrue(WaitFor(() => SharedFile.ReadAllText(file).Contains("After")), "debounced save never landed");
 
             block.Items.Add(new MediaGroupItem.SlideItem());
             Assert.AreEqual(2, changed.Count, "an in-place slide edit is announced too");
@@ -234,7 +235,7 @@ namespace HandsLiftedApp.Tests.Models.Library
 
             Assert.AreEqual(first.UUID, second.UUID);
             Assert.AreSame(first, index.Resolve(first.UUID));
-            Assert.IsTrue(WaitFor(() => File.ReadAllText(file).Contains($"<UUID>{first.UUID}</UUID>")),
+            Assert.IsTrue(WaitFor(() => SharedFile.ReadAllText(file).Contains($"<UUID>{first.UUID}</UUID>")),
                 "file was never stamped with its UUID");
         }
 

@@ -87,6 +87,7 @@ public class SlideLeakTests
     private static Task WithViewModel(Func<MainViewModel, Task> body) => DispatcherTestThread.Run(async () =>
     {
         var previous = Globals.Instance.MainViewModel;
+        var previousRenders = Globals.Instance.SlideRenderQueue.RendersSlides;
         try
         {
             var vm = new MainViewModel();
@@ -96,6 +97,7 @@ public class SlideLeakTests
         finally
         {
             Globals.Instance.MainViewModel = previous;
+            Globals.Instance.SlideRenderQueue.RendersSlides = previousRenders;
         }
     });
 
@@ -150,6 +152,7 @@ public class SlideLeakTests
     [TestMethod]
     public Task LiveSongSlide_StillReRendersOnThemeEdit_AfterGarbageCollection() => WithViewModel(async vm =>
     {
+        Globals.Instance.SlideRenderQueue.RendersSlides = true; // restored by WithViewModel
         var theme = new BaseSlideTheme();
         var slide = new SongSlideInstance(null, new SongStanza(), "live", text: "hello") { Theme = theme };
         var renders = 0;

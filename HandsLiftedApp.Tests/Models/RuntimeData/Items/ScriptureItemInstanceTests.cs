@@ -349,7 +349,7 @@ public class ScriptureItemInstanceTests
 
         playlist.DefaultScriptureThemeId = newTheme.Id;
 
-        // The repagination subscription debounces via a real DebounceDispatcher(200ms) timer
+        // The repagination subscription debounces via a real Debouncer(200ms) timer
         // (not the Avalonia Dispatcher), so give it time to fire before pumping the UI-thread
         // jobs its continuation posts (RepaginateFromCache -> UpdatePages -> Dispatcher.UIThread.Post).
         await Task.Delay(400);

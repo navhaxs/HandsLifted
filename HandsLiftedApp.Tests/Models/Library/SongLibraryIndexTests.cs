@@ -1,3 +1,4 @@
+using HandsLiftedApp.Tests.TestSupport;
 using System;
 using System.IO;
 using System.Reactive.Linq;
@@ -215,10 +216,10 @@ namespace HandsLiftedApp.Tests.Models.Library
             // NotifyChanged's write-through save is debounced (500ms); wait for it to land, then
             // confirm the file was actually rewritten to now include the UUID.
             var stamped = false;
-            for (var i = 0; i < 30 && !stamped; i++)
+            for (var i = 0; i < 200 && !stamped; i++) // generous: test processes run side by side
             {
                 await Task.Delay(50);
-                stamped = File.Exists(filePath) && File.ReadAllText(filePath).Contains("<UUID>");
+                stamped = File.Exists(filePath) && SharedFile.ReadAllText(filePath).Contains("<UUID>");
             }
 
             Assert.IsTrue(stamped, "Expected the debounced save to stamp <UUID> onto the file");

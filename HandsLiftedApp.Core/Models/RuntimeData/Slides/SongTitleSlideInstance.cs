@@ -4,7 +4,6 @@ using System.Linq;
 using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using Avalonia.Media.Imaging;
-using DebounceThrottle;
 using DynamicData.Binding;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models.RuntimeData;
@@ -27,7 +26,7 @@ namespace HandsLiftedApp.Data.Slides
 {
     public class SongTitleSlideInstance : SongTitleSlide, ISlideInstance, IRenderable
     {
-        private DebounceDispatcher debounceDispatcher = new(200);
+        private Debouncer debounceDispatcher = new(200);
 
         // Subscriptions to things that outlive this slide; see WeakObservable.Weakly.
         private readonly CompositeDisposable _outliving = new();

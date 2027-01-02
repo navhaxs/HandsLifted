@@ -83,6 +83,7 @@ public class ImporterBrowserProfileTests
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
-        StringAssert.StartsWith(ImporterBrowserProfile.UserDataFolder, appData);
+        // Not UserDataFolder: the test run redirects that to a temp profile with HANDSLIFTED_DATA_DIR.
+        StringAssert.StartsWith(ImporterBrowserProfile.UserDataFolderFor(null), appData);
     }
 }

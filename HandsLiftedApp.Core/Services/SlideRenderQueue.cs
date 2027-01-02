@@ -45,13 +45,23 @@ public sealed class SlideRenderQueue
     public Task EnqueueBatchAsync(IEnumerable<Action> workItems)
         => Task.WhenAll(workItems.Select(RunWithGate).ToList());
 
+    /// <summary>
+    /// Test seam: false makes <see cref="Enqueue"/> and <see cref="EnqueueBatch"/> do nothing. Unit tests are about
+    /// items and slides, not pixels, and every real render allocates full-size bitmaps.
+    /// </summary>
+    public bool RendersSlides { get; set; } = true;
+
     /// <summary>Fire-and-forget convenience overload for production use.</summary>
     public void Enqueue(IRenderable renderable)
-        => _ = EnqueueAsync(renderable.Render);
+    {
+        if (RendersSlides) _ = EnqueueAsync(renderable.Render);
+    }
 
     /// <summary>Fire-and-forget batch convenience overload for production use.</summary>
     public void EnqueueBatch(IEnumerable<IRenderable> renderables)
-        => _ = EnqueueBatchAsync(renderables.Select<IRenderable, Action>(r => r.Render));
+    {
+        if (RendersSlides) _ = EnqueueBatchAsync(renderables.Select<IRenderable, Action>(r => r.Render));
+    }
 
     // Busy-period bookkeeping, only used to log how long a burst of renders took (see LogDrainedIfNotable).
     private readonly object _statsLock = new();

@@ -21,7 +21,6 @@ public static class ThirdPartyNotices
             new("BmpSharp",                  "MIT",             "© BmpSharp contributors"),
             new("ByteSize",                  "MIT",             "© Omar Khudeira"),
             new("Config.Net",                "MIT",             "© Ivan Gavryliuk"),
-            new("DebounceThrottle",          "MIT",             "© DebounceThrottle contributors"),
             new("DynamicData",               "MIT",             "© Roland Pheasant",                 "https://github.com/reactivemarbles/DynamicData"),
             new("Google APIs (Drive/Slides)", "Apache 2.0",     "© Google LLC",                      "https://github.com/googleapis/google-api-dotnet-client"),
             new("HidApi.Net",                "MIT",             "© HidApi.Net contributors"),

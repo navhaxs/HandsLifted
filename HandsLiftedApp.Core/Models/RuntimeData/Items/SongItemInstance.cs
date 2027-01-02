@@ -9,7 +9,6 @@ using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using System.Xml.Serialization;
 using Avalonia.Media.Imaging;
-using DebounceThrottle;
 using HandsLiftedApp.Core.Services;
 using HandsLiftedApp.Data;
 using HandsLiftedApp.Data.Models.Items;
@@ -288,7 +287,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
         }
 
         private SongTitleSlide titleSlide;
-        private DebounceDispatcher debounceDispatcher = new(200);
+        private Debouncer debounceDispatcher = new(200);
 
         public event EventHandler ItemDataModified;
 
