@@ -43,6 +43,13 @@ internal static class DispatcherTestThread
     private static readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> Queue = new();
     private static readonly object InitLock = new();
     private static bool _started;
+    private static Timer? _memoryGuard;
+
+    /// <summary>
+    /// Slides rendered by earlier tests stay in memory (playlists that no test disposes keep them), so the suite
+    /// does not fit in one process: tools\test.ps1 runs it in batches. A runaway testhost must not exhaust the machine.
+    /// </summary>
+    private const long MemoryLimitBytes = 3L * 1024 * 1024 * 1024;
 
     public static void EnsureStarted()
     {
@@ -50,6 +57,16 @@ internal static class DispatcherTestThread
         {
             if (_started) return;
             _started = true;
+
+            _memoryGuard = new Timer(_ =>
+            {
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                if (process.PrivateMemorySize64 <= MemoryLimitBytes) return;
+                Console.Error.WriteLine(
+                    $"Unit tests used over {MemoryLimitBytes >> 30} GB of memory: stopping testhost. Run them with tools\\test.ps1.");
+                // Kill, not FailFast: a crash dump of a multi-gigabyte process takes minutes.
+                process.Kill();
+            }, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(250));
 
             using var ready = new ManualResetEventSlim();
             var thread = new Thread(() =>
