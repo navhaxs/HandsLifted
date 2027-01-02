@@ -863,40 +863,21 @@ public class MainViewModel : ViewModelBase
                         return;
                     }
 
+                    // in the order given, inserted as one run: dropping several files is one undo step
+                    var added = command.SourceFiles.OfType<IStorageFile>()
+                        .Select(file => (MediaGroupItem.GroupItem)new MediaGroupItem.MediaItem
+                        {
+                            SourceMediaFilePath = PortableAssetCopier.ImportIntoMediaLibrary(
+                                file.Path.LocalPath, addFilesLibraryPath)
+                        })
+                        .ToList();
+
                     // a slide block is shared, and its edits find slides by object (see SlideBlockEdits)
                     if (destItemInstance is SlideBlockItemInstance droppedOnBlock)
-                    {
-                        var added = command.SourceFiles.OfType<IStorageFile>()
-                            .Select(file => (MediaGroupItem.GroupItem)new MediaGroupItem.MediaItem
-                            {
-                                SourceMediaFilePath = PortableAssetCopier.ImportIntoMediaLibrary(
-                                    file.Path.LocalPath, addFilesLibraryPath)
-                            })
-                            .ToList();
                         SlideBlockEdits.Insert(droppedOnBlock, command.DestSlideIndex, added, "Add Block Media");
-                        return;
-                    }
-
-                    // dropping several files is one undo step
-                    using (GroupSlideEdits.BeginTransaction(destItemInstance, "Add Media"))
-                    {
-                        foreach (var item in command.SourceFiles)
-                        {
-                            if (item is IStorageFile file)
-                            {
-                                var localizedMediaPath = PortableAssetCopier.ImportIntoMediaLibrary(
-                                    file.Path.LocalPath, addFilesLibraryPath);
-                                GroupSlideEdits.Insert(destItemInstance, command.DestSlideIndex,
-                                    new MediaGroupItem.MediaItem { SourceMediaFilePath = localizedMediaPath },
-                                    "Add Media", regenerate: false);
-                            }
-                            // else if (item is IStorageFolder folder)
-                            // {
-                            // }
-                        }
-                    }
-
-                    destItemInstance.GenerateSlides();
+                    else
+                        GroupSlideEdits.InsertRange(destItemInstance,
+                            Math.Clamp(command.DestSlideIndex, 0, destItemInstance.Items.Count), added, "Add Media");
                 }
             });
 

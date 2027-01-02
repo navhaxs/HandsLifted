@@ -178,4 +178,48 @@ public class SlideBlockHoverAddUiTests
             try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
         }
     });
+
+    [TestMethod]
+    public Task FilesDroppedOnAMediaGroup_AreAddedInOrder() => HeadlessSession.RunAsync(async () =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "MediaGroupDrop_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var main = UiTestHelpers.OpenMainWindow();
+        var preferences = Globals.Instance.AppPreferences!;
+        var previous = preferences.MediaLibraryPath;
+        try
+        {
+            preferences.MediaLibraryPath = dir;
+            var playlist = Globals.Instance.MainViewModel!.Playlist;
+            playlist.Items.Clear();
+            var group = new MediaGroupItemInstance(playlist) { Title = "Notices" };
+            playlist.Items.Add(group);
+            UiTestHelpers.Settle();
+            playlist.UndoStack.Clear();
+
+            var files = new List<IStorageItem>();
+            foreach (var name in new[] { "one.png", "two.png", "three.png" })
+            {
+                var path = Path.Combine(dir, name);
+                File.WriteAllBytes(path, new byte[] { 1 });
+                files.Add((await main.StorageProvider.TryGetFileFromPathAsync(new Uri(path)))!);
+            }
+
+            MessageBus.Current.SendMessage(new AddFilesToGroupItemCommand
+                { SourceFiles = files, DestItemUUID = group.UUID, DestSlideIndex = 0 });
+            UiTestHelpers.Settle();
+
+            CollectionAssert.AreEqual(new[] { "one.png", "two.png", "three.png" }, group.Items
+                .Select(i => Path.GetFileName(((MediaGroupItem.MediaItem)i).SourceMediaFilePath)).ToArray());
+            Assert.AreEqual(3, group.Slides.Count);
+            Assert.IsTrue(playlist.UndoStack.Undo(), "one step for all the files");
+            Assert.AreEqual(0, group.Items.Count);
+        }
+        finally
+        {
+            preferences.MediaLibraryPath = previous;
+            main.Close();
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    });
 }
