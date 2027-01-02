@@ -186,7 +186,7 @@ namespace HandsLiftedApp.Core.Views
 
         // ---- drag over the outline: scroll to where it is held ----
 
-        private static readonly TimeSpan DragDwellTime = TimeSpan.FromSeconds(1);
+        private static readonly TimeSpan DragDwellTime = TimeSpan.FromMilliseconds(500);
         private readonly DispatcherTimer _dwellTimer;
         private int? _hoverSlot;
         private bool _hoverIsItem;

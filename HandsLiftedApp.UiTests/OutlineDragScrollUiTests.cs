@@ -13,7 +13,7 @@ using HandsLiftedApp.UiTests.Support;
 
 namespace HandsLiftedApp.UiTests;
 
-/// <summary>Holding a drag on one outline slot for a second scrolls the slides view there.</summary>
+/// <summary>Holding a drag on one outline slot for a moment scrolls the slides view there.</summary>
 [TestClass]
 public class OutlineDragScrollUiTests
 {
@@ -88,7 +88,7 @@ public class OutlineDragScrollUiTests
         var before = s.SlidesScroll.Offset.Y;
 
         Drag(s, DragDrop.DragOverEvent, Gap(s, 12));
-        await Pump(400);
+        await Pump(200);
         Assert.AreEqual(before, s.SlidesScroll.Offset.Y, "scrolled before the dwell time");
 
         await PumpUntil(() => IsVisibleGap(s, 12));
