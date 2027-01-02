@@ -406,16 +406,6 @@ namespace HandsLiftedApp.Core.Views.Designer
             else action.Do();
         }
 
-        private void MoveToGroup_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Control { DataContext: BaseSlideTheme item, Tag: string tagText } &&
-                Enum.TryParse<SlideThemeType>(tagText, out var type))
-            {
-                item.Type = type;
-                SelectDesign(item);
-            }
-        }
-
         private void SetDefaultSongTheme_OnClick(object? sender, RoutedEventArgs e)
         {
             if (this.DataContext is MainViewModel mainViewModel && sender is Control control &&
@@ -481,20 +471,16 @@ namespace HandsLiftedApp.Core.Views.Designer
             }
         }
 
-        private void DuplicateItem_OnClick(object? sender, RoutedEventArgs e)
+        private async void DuplicateItem_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (this.DataContext is MainViewModel mainViewModel)
-            {
-                if (sender is Control control)
-                {
-                    if (control.DataContext is BaseSlideTheme item)
-                    {
-                        var copy = DesignActions.CopyOf(item);
-                        mainViewModel.Playlist.Designs.Add(copy);
-                        SelectDesign(copy);
-                    }
-                }
-            }
+            if (sender is not Control { DataContext: BaseSlideTheme item }
+                || TopLevel.GetTopLevel(this) is not Window owner) return;
+            if (await new DuplicateDesignDialog(item).ShowDialog<SlideThemeType?>(owner) is not { } type) return;
+            if (DataContext is not MainViewModel mainViewModel) return;
+
+            var copy = DesignActions.CopyOf(item, type);
+            mainViewModel.Playlist.Designs.Add(copy);
+            SelectDesign(copy);
         }
 
         private async void ExportItem_OnClick(object? sender, RoutedEventArgs e)

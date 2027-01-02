@@ -26,7 +26,6 @@
         <converters2:IsGeneralThemeTypeConverter x:Key="IsGeneralThemeTypeConverter" />
         <converters2:IsSongThemeTypeConverter x:Key="IsSongThemeTypeConverter" />
         <converters2:IsScriptureThemeTypeConverter x:Key="IsScriptureThemeTypeConverter" />
-        <converters2:RadioMenuIconConverter x:Key="RadioMenuIconConverter" />
         <converters2:IsDifferentThemeTypeConverter x:Key="IsDifferentThemeTypeConverter" />
         <converters2:IsMotionBackgroundModeConverter x:Key="IsMotionBackgroundModeConverter" />
 
@@ -46,49 +45,26 @@
                     <avalonia:MaterialIcon Foreground="#888888" Kind="Times" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Move to">
-                <MenuItem.Icon>
-                    <avalonia:MaterialIcon Foreground="#888888" Kind="SwapHorizontal" />
-                </MenuItem.Icon>
-                <MenuItem
-                    Click="MoveToGroup_OnClick"
-                    Header="General"
-                    IsEnabled="{Binding Type, Converter={StaticResource IsDifferentThemeTypeConverter}, ConverterParameter=General}"
-                    Tag="General">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Foreground="#888888" Kind="{Binding Type, Converter={StaticResource RadioMenuIconConverter}, ConverterParameter=General}" />
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem
-                    Click="MoveToGroup_OnClick"
-                    Header="Song Theme"
-                    IsEnabled="{Binding Type, Converter={StaticResource IsDifferentThemeTypeConverter}, ConverterParameter=SongTheme}"
-                    Tag="SongTheme">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Foreground="#888888" Kind="{Binding Type, Converter={StaticResource RadioMenuIconConverter}, ConverterParameter=SongTheme}" />
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem
-                    Click="MoveToGroup_OnClick"
-                    Header="Scripture Theme"
-                    IsEnabled="{Binding Type, Converter={StaticResource IsDifferentThemeTypeConverter}, ConverterParameter=ScriptureTheme}"
-                    Tag="ScriptureTheme">
-                    <MenuItem.Icon>
-                        <avalonia:MaterialIcon Foreground="#888888" Kind="{Binding Type, Converter={StaticResource RadioMenuIconConverter}, ConverterParameter=ScriptureTheme}" />
-                    </MenuItem.Icon>
-                </MenuItem>
-            </MenuItem>
-            <MenuItem Click="SetDefaultSongTheme_OnClick" Header="Set as default for Songs">
+            <MenuItem
+                Click="SetDefaultSongTheme_OnClick"
+                Header="Set as default for Songs"
+                IsVisible="{Binding Type, Converter={StaticResource IsDifferentThemeTypeConverter}, ConverterParameter=ScriptureTheme}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Foreground="#888888" Kind="Star" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Click="SetDefaultSongMotionTheme_OnClick" Header="Set as default for Songs (motion bg)">
+            <MenuItem
+                Click="SetDefaultSongMotionTheme_OnClick"
+                Header="Set as default for Songs (motion bg)"
+                IsVisible="{Binding Type, Converter={StaticResource IsDifferentThemeTypeConverter}, ConverterParameter=ScriptureTheme}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Foreground="#888888" Kind="Star" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Click="SetDefaultScriptureTheme_OnClick" Header="Set as default for Scripture">
+            <MenuItem
+                Click="SetDefaultScriptureTheme_OnClick"
+                Header="Set as default for Scripture"
+                IsVisible="{Binding Type, Converter={StaticResource IsDifferentThemeTypeConverter}, ConverterParameter=SongTheme}">
                 <MenuItem.Icon>
                     <avalonia:MaterialIcon Foreground="#888888" Kind="Star" />
                 </MenuItem.Icon>

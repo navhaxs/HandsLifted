@@ -263,19 +263,10 @@ public partial class DesignGallery : UserControl
     {
         var theme = tile.Design;
 
-        var moveTo = Item("Move to", MaterialIconKind.SwapHorizontal);
-        var types = new[]
-        {
-            (SlideThemeType.General, "General"),
-            (SlideThemeType.SongTheme, "Song Theme"),
-            (SlideThemeType.ScriptureTheme, "Scripture Theme"),
-        }.Select(t =>
-        {
-            var item = Item(t.Item2, MaterialIconKind.RadioboxBlank, vm => new DesignActions(vm.Playlist).MoveTo(theme, t.Item1));
-            item.Tag = t.Item1;
-            return item;
-        }).ToList();
-        foreach (var item in types) moveTo.Items.Add(item);
+        var songDefault = SetDefaultItem("Set as default for Songs", theme, DefaultThemeKind.Song);
+        var motionDefault = SetDefaultItem("Set as default for Songs (motion bg)", theme,
+            DefaultThemeKind.SongMotionBackground);
+        var scriptureDefault = SetDefaultItem("Set as default for Scripture", theme, DefaultThemeKind.Scripture);
 
         var menu = new ContextMenu
         {
@@ -283,27 +274,23 @@ public partial class DesignGallery : UserControl
             {
                 Item("Open in designer", MaterialIconKind.OpenInNew, _ => OpenDesigner(theme)),
                 Item("Export", MaterialIconKind.ContentSave, _ => Export(theme)),
-                Item("Duplicate", MaterialIconKind.ContentCopy,
-                    vm => Reveal(new DesignActions(vm.Playlist).Duplicate(theme))),
+                Item("Duplicate", MaterialIconKind.ContentCopy, _ => Duplicate(theme)),
                 Item("Remove", MaterialIconKind.Times, vm =>
                 {
                     if (new DesignActions(vm.Playlist).Remove(theme) is { } refusal)
                         MessageBus.Current.SendMessage(new MessageWindowViewModel { Title = refusal });
                 }),
-                moveTo,
-                SetDefaultItem("Set as default for Songs", theme, DefaultThemeKind.Song),
-                SetDefaultItem("Set as default for Songs (motion bg)", theme, DefaultThemeKind.SongMotionBackground),
-                SetDefaultItem("Set as default for Scripture", theme, DefaultThemeKind.Scripture),
+                songDefault,
+                motionDefault,
+                scriptureDefault,
             },
         };
         menu.Opening += (_, _) =>
         {
-            foreach (var item in types)
-            {
-                var current = (SlideThemeType)item.Tag! == theme.Type;
-                item.IsEnabled = !current;
-                item.Icon = Icon(current ? MaterialIconKind.RadioboxMarked : MaterialIconKind.RadioboxBlank);
-            }
+            // a song theme can't be the scripture default and vice versa; a General theme can be either
+            songDefault.IsVisible = motionDefault.IsVisible = theme.Type != SlideThemeType.ScriptureTheme;
+            scriptureDefault.IsVisible = theme.Type != SlideThemeType.SongTheme;
+
         };
         return menu;
     }
@@ -339,6 +326,13 @@ public partial class DesignGallery : UserControl
 
         new DesignActions(vm.Playlist).AddImported(theme);
         Reveal(theme);
+    }
+
+    private async void Duplicate(BaseSlideTheme theme)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (await new DuplicateDesignDialog(theme).ShowDialog<SlideThemeType?>(owner) is not { } type) return;
+        if (DataContext is MainViewModel vm) Reveal(new DesignActions(vm.Playlist).Duplicate(theme, type));
     }
 
     private async void Export(BaseSlideTheme theme)

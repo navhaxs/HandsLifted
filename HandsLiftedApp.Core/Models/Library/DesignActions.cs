@@ -26,7 +26,7 @@ public sealed class DesignActions
 
     public BaseSlideTheme Add(SlideThemeType type) => AddTheme(new BaseSlideTheme { Type = type });
 
-    public BaseSlideTheme Duplicate(BaseSlideTheme theme) => AddTheme(CopyOf(theme));
+    public BaseSlideTheme Duplicate(BaseSlideTheme theme, SlideThemeType type) => AddTheme(CopyOf(theme, type));
 
     public void AddImported(BaseSlideTheme theme)
     {
@@ -43,13 +43,6 @@ public sealed class DesignActions
         if (index >= 0)
             _playlist.UndoStack.Execute(StructureStep(_playlist.Designs, theme, index, add: false, "Delete Theme"));
         return null;
-    }
-
-    public void MoveTo(BaseSlideTheme theme, SlideThemeType type)
-    {
-        if (theme.Type == type) return;
-        _playlist.UndoStack.Execute(new ExternalThemeAction(
-            new ThemeTypeAction(_playlist, theme.Id, theme.Type, type)));
     }
 
     public void SetDefault(BaseSlideTheme theme, DefaultThemeKind kind) =>
@@ -72,12 +65,13 @@ public sealed class DesignActions
         return playlist.Designs.Count > 1 ? null : "Must have at least one slide theme";
     }
 
-    public static BaseSlideTheme CopyOf(BaseSlideTheme theme)
+    public static BaseSlideTheme CopyOf(BaseSlideTheme theme, SlideThemeType type)
     {
         var copy = new BaseSlideTheme();
         copy.CopyFrom(theme);
         copy.Id = Guid.NewGuid();
         copy.Name = $"{theme.Name} (Copy)";
+        copy.Type = type;
         return copy;
     }
 
@@ -155,33 +149,5 @@ public sealed class DesignActions
             // the same rule as for removing it by hand
             () => themes.FirstOrDefault(t => t.Id == id) is { } current
                   && RemoveRefusal(current, _playlist, Globals.Instance.AppPreferences) != null);
-    }
-
-    // Writes the type alone: a whole-theme snapshot would also take back what a designer window changed since.
-    private sealed class ThemeTypeAction : IUndoableAction
-    {
-        private readonly PlaylistInstance _playlist;
-        private readonly Guid _id;
-        private readonly SlideThemeType _before;
-        private readonly SlideThemeType _after;
-
-        public ThemeTypeAction(PlaylistInstance playlist, Guid id, SlideThemeType before, SlideThemeType after)
-        {
-            _playlist = playlist;
-            _id = id;
-            _before = before;
-            _after = after;
-        }
-
-        public string Description => "Move Theme";
-
-        public void Do() => Write(_after);
-        public void Undo() => Write(_before);
-
-        private void Write(SlideThemeType type)
-        {
-            // it may have been removed in a designer window since
-            if (_playlist.Designs.FirstOrDefault(t => t.Id == _id) is { } theme) theme.Type = type;
-        }
     }
 }
