@@ -25,7 +25,7 @@ namespace HandsLiftedApp.Core.Models.Library
 
         private readonly ConcurrentDictionary<Guid, Entry> _byId = new();
         private readonly ConcurrentDictionary<string, Guid> _uuidByPath = new(StringComparer.OrdinalIgnoreCase);
-        private readonly ConcurrentDictionary<Guid, SaveDebouncer> _saveDebouncers = new();
+        private readonly ConcurrentDictionary<Guid, Debouncer> _saveDebouncers = new();
         private readonly Subject<Guid> _changed = new();
         private readonly Subject<Guid> _removed = new();
         private readonly Subject<Guid> _registered = new();
@@ -206,7 +206,7 @@ namespace HandsLiftedApp.Core.Models.Library
             if (!_byId.ContainsKey(id))
                 return;
 
-            var debouncer = _saveDebouncers.GetOrAdd(id, _ => new SaveDebouncer(500));
+            var debouncer = _saveDebouncers.GetOrAdd(id, _ => new Debouncer(500));
             debouncer.Debounce(() =>
             {
                 // Re-read: the item may have been unregistered, or re-registered with a new path, meanwhile.

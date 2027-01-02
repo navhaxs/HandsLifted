@@ -28,7 +28,7 @@ namespace HandsLiftedApp.Core.Models.Library
             public string LastName = "";
             public byte[] LastBytes = Array.Empty<byte>();
             public IDisposable? ChangedSubscription;
-            public readonly SaveDebouncer Debouncer = new(500);
+            public readonly Debouncer Debouncer = new(500);
         }
 
         private readonly Dictionary<Guid, Entry> _entries = new();

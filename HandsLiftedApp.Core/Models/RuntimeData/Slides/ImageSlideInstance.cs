@@ -1,5 +1,5 @@
-﻿using Avalonia.Media.Imaging;
-using DebounceThrottle;
+﻿using HandsLiftedApp.Core.Utils;
+using Avalonia.Media.Imaging;
 using HandsLiftedApp.Common;
 using HandsLiftedApp.Data.Data.Models.Items;
 using HandsLiftedApp.Data.Models.Items;
@@ -16,7 +16,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Slides
 {
     public class ImageSlideInstance : ImageSlide, ISlideInstance, IRenderable, IDisposable
     {
-        private DebounceDispatcher debounceDispatcher = new(200);
+        private Debouncer debounceDispatcher = new(200);
         private static readonly object loadDataLock = new object();
 
         // Cached comes from the shared, path-keyed BitmapLoader.Cache - this lease is what makes

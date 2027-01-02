@@ -8,7 +8,6 @@ using System.Reactive;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Avalonia.Threading;
-using DebounceThrottle;
 using DynamicData.Binding;
 using HandsLiftedApp.Core;
 using HandsLiftedApp.Core.Models;
@@ -33,7 +32,7 @@ namespace HandsLiftedApp.Core.Models.RuntimeData.Items
 
         private readonly ScriptureLocalUsxStore? _injectedStore;
 
-        private readonly DebounceDispatcher _themeChangeDebounce = new(200);
+        private readonly Debouncer _themeChangeDebounce = new(200);
 
         // Last verses + reference label successfully extracted by GenerateSlidesAsync, kept so
         // theme-triggered repagination (below) can re-run ScriptureParagraphLayoutEngine.Paginate
